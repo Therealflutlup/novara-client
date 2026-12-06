@@ -1,0 +1,20 @@
+name: Unpack
+on:
+  push:
+    paths: ['novara-src.tgz']
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quellcode entpacken
+        run: |
+          tar xzf novara-src.tgz
+          git rm -q novara-src.tgz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Novara Client Quellcode"
+          git push
