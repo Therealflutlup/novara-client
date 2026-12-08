@@ -14,6 +14,28 @@ const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const SESSION_SERVER = process.env.SESSION_SERVER || 'https://sessionserver.mojang.com';
 const ONLINE_WINDOW_MS = 3 * 60 * 1000; // wer sich 3 Minuten nicht meldet, gilt als offline
 
+// Katalog – die IDs muessen mit der Mod (CosmeticRegistry.java) uebereinstimmen.
+const CATALOG = {
+  hats: [
+    { id: 'crown', name: 'Krone' }, { id: 'tophat', name: 'Zylinder' }, { id: 'halo', name: 'Heiligenschein' },
+    { id: 'horns', name: 'Teufelshörner' }, { id: 'partyhat', name: 'Partyhut' }, { id: 'catears', name: 'Katzenohren' },
+  ],
+  wings: [
+    { id: 'angel', name: 'Engelsflügel' }, { id: 'dragon', name: 'Drachenflügel' },
+    { id: 'fairy', name: 'Feenflügel' }, { id: 'demon', name: 'Dämonenflügel' },
+  ],
+  pets: [
+    { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
+    { id: 'axolotl', name: 'Axolotl' }, { id: 'bee', name: 'Biene' }, { id: 'allay', name: 'Allay' },
+    { id: 'frog', name: 'Frosch' }, { id: 'rabbit', name: 'Hase' }, { id: 'panda', name: 'Panda' },
+  ],
+  auras: [
+    { id: 'hearts', name: 'Herzen' }, { id: 'notes', name: 'Noten' }, { id: 'flames', name: 'Flammen' },
+    { id: 'stars', name: 'Sterne' }, { id: 'snow', name: 'Schnee' }, { id: 'magic', name: 'Magie' },
+  ],
+};
+const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras' };
+
 // ---------- Daten ----------
 let data = { users: {}, news: [] };
 try {
@@ -81,13 +103,26 @@ function auth(req) {
   return tokens.get(t) || null;
 }
 
+function pngSize(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(24);
+    fs.readSync(fd, b, 0, 24, 0);
+    fs.closeSync(fd);
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  } catch { return { w: 64, h: 32 }; }
+}
+
 function listCapes() {
   try {
     return fs.readdirSync(CAPES_DIR)
       .filter((f) => /^[a-z0-9_-]+\.png$/.test(f))
       .map((f) => f.slice(0, -4))
       .sort()
-      .map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ') }));
+      .map((id) => {
+        const { w, h } = pngSize(path.join(CAPES_DIR, id + '.png'));
+        return { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' '), animated: h > w / 2 };
+      });
   } catch { return []; }
 }
 
@@ -152,7 +187,7 @@ async function handle(req, res) {
     lastSeen.set(uuid, Date.now());
     save();
     console.log(`[login] ${profile.name} (${uuid})`);
-    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape });
+    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null });
   }
 
   if (req.method === 'POST' && p === '/api/heartbeat') {
@@ -174,7 +209,10 @@ async function handle(req, res) {
       const id = normUuid(raw);
       if (!id || !data.users[id]) continue;
       const online = now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
-      users[raw] = { online, cape: online ? data.users[id].cape || null : null };
+      const u = data.users[id];
+      users[raw] = online
+        ? { online, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null }
+        : { online: false };
     }
     return send(res, 200, { users, online: onlineCount() });
   }
@@ -183,15 +221,27 @@ async function handle(req, res) {
     return send(res, 200, { capes: listCapes() });
   }
 
+  if (req.method === 'GET' && p === '/api/catalog') {
+    return send(res, 200, { capes: listCapes(), ...CATALOG });
+  }
+
+  // Body z. B. {"hat":"crown"} oder {"pet":""} zum Ablegen; mehrere Plaetze gleichzeitig moeglich
   if (req.method === 'POST' && p === '/api/cosmetics') {
     const uuid = auth(req);
     if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
     const body = await readBody(req);
-    const cape = String(body.cape || '');
-    if (cape && !listCapes().some((c) => c.id === cape)) return send(res, 400, { error: 'Unbekanntes Cape' });
-    data.users[uuid].cape = cape || null;
+    const user = data.users[uuid];
+    for (const [slot, list] of Object.entries(SLOTS)) {
+      if (!(slot in body)) continue;
+      const value = String(body[slot] || '');
+      if (value) {
+        const valid = slot === 'cape' ? listCapes().some((c) => c.id === value) : CATALOG[list].some((c) => c.id === value);
+        if (!valid) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` });
+      }
+      user[slot] = value || null;
+    }
     save();
-    return send(res, 200, { ok: true, cape: cape || null });
+    return send(res, 200, { ok: true, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null });
   }
 
   const capeMatch = p.match(/^\/capes\/([a-z0-9_-]+)\.png$/);

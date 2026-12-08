@@ -2,7 +2,7 @@
   "name": "novara-launcher",
   "productName": "Novara Launcher",
   "version": "1.0.0",
-  "description": "Launcher für den Novara Minecraft Client",
+  "description": "Novara Launcher \u2013 eigener Minecraft-Launcher mit Profilen, Modrinth und Cosmetics",
   "author": "flutlup",
   "license": "MIT",
   "main": "src/main.js",
@@ -56,5 +56,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Therealflutlup/novara-client.git"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
   }
 }

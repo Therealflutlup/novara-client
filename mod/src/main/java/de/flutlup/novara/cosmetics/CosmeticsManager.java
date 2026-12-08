@@ -23,14 +23,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * Anmeldung ueber den offiziellen Mojang-Sessionserver, Online-Status, Capes.
  */
 public final class CosmeticsManager {
-    public record UserInfo(boolean online, String cape, long fetchedAt) {}
+    public record UserInfo(boolean online, String cape, String hat, String wings, String pet, String aura, long fetchedAt) {}
     public record CapeEntry(String id, String name) {}
+    /** Ein Eintrag im Katalog: Typ (cape, hat, wings, pet, aura), ID und Anzeigename. */
+    public record CatalogEntry(String slot, String id, String name) {}
 
     public enum Status { OFFLINE, CONNECTING, CONNECTED, FAILED }
 
     private static final MinecraftClient mc = MinecraftClient.getInstance();
     private static final Map<UUID, UserInfo> USERS = new ConcurrentHashMap<>();
-    private static final Map<String, Identifier> TEXTURES = new ConcurrentHashMap<>();
+    private static final Map<String, Identifier[]> TEXTURES = new ConcurrentHashMap<>();
+    private static final List<CatalogEntry> CATALOG = new ArrayList<>();
     private static final Set<String> LOADING = ConcurrentHashMap.newKeySet();
     private static final List<CapeEntry> CAPES = new ArrayList<>();
 
@@ -48,6 +51,12 @@ public final class CosmeticsManager {
     public static String getStatusText() { return statusText; }
     public static int getOnlineCount() { return onlineCount; }
     public static synchronized List<CapeEntry> getCapes() { return new ArrayList<>(CAPES); }
+    public static synchronized List<CatalogEntry> getCatalog() { return new ArrayList<>(CATALOG); }
+
+    public static UserInfo getInfo(UUID id) {
+        UserInfo u = USERS.get(id);
+        return u != null && u.online() ? u : null;
+    }
 
     // ---------------- Anmeldung ----------------
 
@@ -55,7 +64,7 @@ public final class CosmeticsManager {
         if (status == Status.CONNECTING) return;
         lastAuthTry = System.currentTimeMillis();
         status = Status.CONNECTING;
-        statusText = "Verbinde mit " + BackendClient.base() + " …";
+        statusText = "Verbinde …";
         BackendClient.get("/api/challenge", null).thenCompose(ch -> {
             String serverId = ch.get("serverId").getAsString();
             var session = mc.getSession();
@@ -100,17 +109,55 @@ public final class CosmeticsManager {
             }
             for (CapeEntry c : list) getCapeTexture(c.id()); // Vorschau laden
         }).exceptionally(e -> null);
-    }
-
-    public static void selectCape(String capeId) {
-        if (token == null) return;
-        JsonObject body = new JsonObject();
-        body.addProperty("cape", capeId == null ? "" : capeId);
-        BackendClient.post("/api/cosmetics", body, token).thenAccept(res -> {
-            if (mc.player != null) {
-                USERS.put(mc.player.getUuid(), new UserInfo(true, capeId, System.currentTimeMillis()));
+        BackendClient.get("/api/catalog", null).thenAccept(res -> {
+            List<CatalogEntry> list = new ArrayList<>();
+            for (String slot : new String[]{"hat", "wings", "pet", "aura"}) {
+                String key = slot.equals("wings") ? "wings" : slot + "s";
+                if (!res.has(key)) continue;
+                for (JsonElement e : res.getAsJsonArray(key)) {
+                    JsonObject o = e.getAsJsonObject();
+                    list.add(new CatalogEntry(slot, o.get("id").getAsString(), o.get("name").getAsString()));
+                }
+            }
+            synchronized (CosmeticsManager.class) {
+                CATALOG.clear();
+                CATALOG.addAll(list);
             }
         }).exceptionally(e -> null);
+    }
+
+    public static void selectCape(String capeId) { select("cape", capeId); }
+
+    /** Cosmetic fuer einen Platz (cape, hat, wings, pet, aura) waehlen; leere ID = ablegen. */
+    public static void select(String slot, String id) {
+        if (token == null) return;
+        String value = id == null ? "" : id;
+        JsonObject body = new JsonObject();
+        body.addProperty(slot, value);
+        BackendClient.post("/api/cosmetics", body, token).thenAccept(res -> {
+            if (mc.player == null) return;
+            UUID me = mc.player.getUuid();
+            UserInfo o = USERS.getOrDefault(me, new UserInfo(true, null, null, null, null, null, 0));
+            String v = value.isEmpty() ? null : value;
+            USERS.put(me, new UserInfo(true,
+                    slot.equals("cape") ? v : o.cape(), slot.equals("hat") ? v : o.hat(),
+                    slot.equals("wings") ? v : o.wings(), slot.equals("pet") ? v : o.pet(),
+                    slot.equals("aura") ? v : o.aura(), System.currentTimeMillis()));
+        }).exceptionally(e -> null);
+    }
+
+    public static String getOwn(String slot) {
+        if (mc.player == null) return null;
+        UserInfo u = USERS.get(mc.player.getUuid());
+        if (u == null) return null;
+        return switch (slot) {
+            case "cape" -> u.cape();
+            case "hat" -> u.hat();
+            case "wings" -> u.wings();
+            case "pet" -> u.pet();
+            case "aura" -> u.aura();
+            default -> null;
+        };
     }
 
     // ---------------- Laufender Betrieb ----------------
@@ -159,14 +206,20 @@ public final class CosmeticsManager {
                 UUID id = UUID.fromString(key);
                 if (users.has(key)) {
                     JsonObject u = users.getAsJsonObject(key);
-                    String cape = u.has("cape") && !u.get("cape").isJsonNull() ? u.get("cape").getAsString() : null;
-                    USERS.put(id, new UserInfo(u.get("online").getAsBoolean(), cape, t));
+                    USERS.put(id, new UserInfo(u.get("online").getAsBoolean(), str(u, "cape"), str(u, "hat"),
+                            str(u, "wings"), str(u, "pet"), str(u, "aura"), t));
                 } else {
-                    USERS.put(id, new UserInfo(false, null, t));
+                    USERS.put(id, new UserInfo(false, null, null, null, null, null, t));
                 }
             }
             if (res.has("online")) onlineCount = res.get("online").getAsInt();
         }).whenComplete((r, e) -> queryRunning = false);
+    }
+
+    private static String str(JsonObject o, String k) {
+        if (!o.has(k) || o.get(k).isJsonNull()) return null;
+        String v = o.get(k).getAsString();
+        return v.isEmpty() ? null : v;
     }
 
     public static void onDisconnect() { USERS.clear(); }
@@ -180,27 +233,50 @@ public final class CosmeticsManager {
 
     public static Identifier getCape(UUID id) {
         UserInfo u = USERS.get(id);
-        if (u == null || u.cape() == null || u.cape().isEmpty()) return null;
+        if (u == null || !u.online() || u.cape() == null || u.cape().isEmpty()) return null;
         return getCapeTexture(u.cape());
     }
 
-    /** Liefert die Textur eines Capes; laedt sie bei Bedarf im Hintergrund. */
+    /** Liefert die (bei animierten Capes: aktuelle) Textur eines Capes; laedt sie bei Bedarf im Hintergrund. */
     public static Identifier getCapeTexture(String capeId) {
-        Identifier id = TEXTURES.get(capeId);
-        if (id != null) return id;
+        Identifier[] frames = TEXTURES.get(capeId);
+        if (frames != null) {
+            if (frames.length == 1) return frames[0];
+            return frames[(int) ((System.currentTimeMillis() / 100) % frames.length)];
+        }
         if (!capeId.matches("[a-z0-9_\\-]+") || !LOADING.add(capeId)) return null;
         BackendClient.download("/capes/" + capeId + ".png").thenAccept(in -> {
             try (InputStream stream = in) {
                 NativeImage img = NativeImage.read(stream);
-                mc.execute(() -> {
-                    Identifier tex = Identifier.of("novara", "capes/" + capeId);
-                    mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(img));
-                    TEXTURES.put(capeId, tex);
-                });
+                mc.execute(() -> registerCape(capeId, img));
             } catch (Exception e) {
                 NovaraClient.LOGGER.warn("[Novara] Cape {} konnte nicht geladen werden", capeId);
             }
         }).exceptionally(e -> null);
         return null;
+    }
+
+    /** Hoehere Bilder (64x32 * n) werden als Animation mit n Bildern behandelt. */
+    private static void registerCape(String capeId, NativeImage img) {
+        int w = img.getWidth(), frameH = Math.max(1, w / 2);
+        int count = Math.max(1, img.getHeight() / frameH);
+        if (count == 1) {
+            Identifier tex = Identifier.of("novara", "capes/" + capeId);
+            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(img));
+            TEXTURES.put(capeId, new Identifier[]{tex});
+            return;
+        }
+        Identifier[] frames = new Identifier[count];
+        for (int f = 0; f < count; f++) {
+            NativeImage frame = new NativeImage(w, frameH, true);
+            for (int y = 0; y < frameH; y++) {
+                for (int x = 0; x < w; x++) frame.setColorArgb(x, y, img.getColorArgb(x, f * frameH + y));
+            }
+            Identifier tex = Identifier.of("novara", "capes/" + capeId + "/" + f);
+            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(frame));
+            frames[f] = tex;
+        }
+        img.close();
+        TEXTURES.put(capeId, frames);
     }
 }

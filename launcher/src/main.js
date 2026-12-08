@@ -1,141 +1,242 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
-const installer = require('./installer');
+const P = require('./core/paths');
+const profiles = require('./core/profiles');
+const versions = require('./core/versions');
+const modrinth = require('./core/modrinth');
+const content = require('./core/content');
+const game = require('./core/game');
+const official = require('./core/official');
+const auth = require('./core/auth');
+const { getJson, postJson } = require('./core/http');
+
+// Adresse des Novara-Dienstes – bewusst nicht in der Oberflaeche sichtbar
+const BACKEND = 'https://dcl.tailafcfe1.ts.net:8443';
 
 let win;
+let running = null;      // laufender Spielprozess
+let backendToken = null; // Anmeldung am Novara-Dienst (ueber das Microsoft-Konto)
+let loginCancelled = false;
+
+// ---------------- Einstellungen ----------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-
 const DEFAULTS = {
-  ram: 4,
-  backendUrl: 'https://linux-therealflutlup.tailafcfe1.ts.net:8443',
-  githubRepo: 'Therealflutlup/novara-client',
-  localModJar: '',
-  mcDir: '',
-  instanceDir: '',
-  optional: {},
-  closeOnLaunch: false,
+  accent: '#8b5cf6', accent2: '#22d3ee', background: 'nebula',
+  clientId: '', startMode: 'auto', afterLaunch: 'minimize',
+  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false,
 };
-
 function loadSettings() {
-  try {
-    return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
-  } catch {
-    return { ...DEFAULTS };
-  }
+  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { return { ...DEFAULTS }; }
 }
-
 function saveSettings(s) {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  fs.writeFileSync(settingsFile(), JSON.stringify({ ...DEFAULTS, ...s }, null, 2));
+  const clean = { ...DEFAULTS, ...s };
+  delete clean.backendUrl;
+  fs.writeFileSync(settingsFile(), JSON.stringify(clean, null, 2));
 }
 
-function iconDataUrl() {
+// ---------------- Konto (verschluesselt gespeichert) ----------------
+function loadAccount() {
   try {
-    return 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64');
+    const raw = fs.readFileSync(P.accountFile());
+    const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
+    return JSON.parse(json);
   } catch { return null; }
+}
+function saveAccount(a) {
+  fs.mkdirSync(path.dirname(P.accountFile()), { recursive: true });
+  if (!a) { fs.rmSync(P.accountFile(), { force: true }); return; }
+  const json = JSON.stringify(a);
+  fs.writeFileSync(P.accountFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : Buffer.from(json));
+}
+
+/** Gueltiges Minecraft-Token holen (erneuert es bei Bedarf). */
+async function getAccount() {
+  const a = loadAccount();
+  if (!a) return null;
+  if (a.mc && a.mc.expiresAt > Date.now()) return a.mc;
+  const s = loadSettings();
+  const ms = await auth.refresh(s.clientId, a.msRefresh);
+  const mc = await auth.toMinecraft(ms.access_token);
+  saveAccount({ msRefresh: ms.refresh_token || a.msRefresh, mc });
+  return mc;
+}
+
+function send(channel, data) { if (win && !win.isDestroyed()) win.webContents.send(channel, data); }
+function progress(text, fraction) { send('progress', { text, percent: fraction == null ? null : Math.round(fraction * 100) }); }
+
+function iconDataUrl() {
+  try { return 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); } catch { return null; }
 }
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1100,
-    height: 680,
-    minWidth: 900,
-    minHeight: 560,
-    frame: false,
-    backgroundColor: '#0b0b10',
+    width: 1180, height: 720, minWidth: 960, minHeight: 600, frame: false, backgroundColor: '#0b0b10',
     icon: path.join(__dirname, 'icon.png'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
-/** Startet den offiziellen Minecraft Launcher (klassisch oder Microsoft-Store-Version). */
-function startOfficialLauncher() {
-  if (process.platform !== 'win32') {
-    shell.openExternal('minecraft://');
-    return 'Minecraft Launcher wird geöffnet …';
-  }
-  const candidates = [
-    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-  ];
-  for (const exe of candidates) {
-    if (exe && fs.existsSync(exe)) {
-      spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
-      return 'Minecraft Launcher gestartet';
-    }
-  }
-  // Microsoft-Store-/Xbox-App-Version
-  spawn('explorer.exe', ['shell:AppsFolder\\Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft'], { detached: true, stdio: 'ignore' }).unref();
-  return 'Minecraft Launcher (Store-Version) gestartet';
-}
+// ---------------- IPC ----------------
+const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => fn(...args));
 
-async function fetchJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
-
-ipcMain.handle('settings:get', () => ({
-  settings: loadSettings(),
-  required: installer.REQUIRED_MODS,
-  optional: installer.OPTIONAL_MODS,
-  gameVersion: installer.GAME_VERSION,
-  defaults: { mcDir: installer.defaultMinecraftDir(), instanceDir: installer.defaultInstanceDir() },
-  version: app.getVersion(),
-}));
-
-ipcMain.handle('settings:save', (_e, s) => { saveSettings(s); return true; });
-
-ipcMain.handle('game:play', async () => {
-  const s = loadSettings();
-  const result = await installer.install(s, (p) => win && win.webContents.send('progress', p), iconDataUrl());
-  const msg = startOfficialLauncher();
-  if (s.closeOnLaunch) setTimeout(() => app.quit(), 3000);
-  return { ...result, message: msg };
-});
-
-ipcMain.handle('game:install', async () => {
-  const s = loadSettings();
-  return installer.install(s, (p) => win && win.webContents.send('progress', p), iconDataUrl());
-});
-
-ipcMain.handle('backend:news', async () => {
-  const s = loadSettings();
-  const base = s.backendUrl.replace(/\/+$/, '');
-  const [news, capes] = await Promise.all([
-    fetchJson(base + '/api/news').catch(() => null),
-    fetchJson(base + '/api/capes').catch(() => null),
-  ]);
-  return { online: !!news, news: news ? news.news : [], players: news ? news.online : 0, capes: capes ? capes.capes : [], base };
-});
-
-ipcMain.handle('open:folder', (_e, which) => {
-  const s = loadSettings();
-  const inst = s.instanceDir || installer.defaultInstanceDir();
-  const map = {
-    instance: inst,
-    mods: path.join(inst, 'mods'),
-    screenshots: path.join(inst, 'screenshots'),
-    logs: path.join(inst, 'logs'),
+handle('app:init', async () => {
+  const acc = loadAccount();
+  return {
+    settings: loadSettings(),
+    profiles: await profiles.list(),
+    account: acc && acc.mc ? { name: acc.mc.name, uuid: acc.mc.uuid } : null,
+    version: app.getVersion(),
+    novaraVersion: profiles.NOVARA_VERSION,
+    running: !!running,
   };
-  const dir = map[which] || inst;
+});
+
+handle('settings:save', (s) => { saveSettings(s); return loadSettings(); });
+
+handle('profiles:list', () => profiles.list());
+handle('profiles:save', (p) => profiles.upsert(p));
+handle('profiles:delete', (id) => profiles.remove(id));
+handle('profiles:duplicate', (id) => profiles.duplicate(id));
+handle('profiles:select', (id) => profiles.select(id));
+handle('profiles:folder', (id, sub) => {
+  const dir = path.join(P.instance(id), sub || '');
   fs.mkdirSync(dir, { recursive: true });
   shell.openPath(dir);
 });
 
-ipcMain.handle('open:url', (_e, url) => {
-  if (/^https?:\/\//.test(url)) shell.openExternal(url);
+handle('versions:list', (snap) => versions.listVersions(!!snap));
+
+handle('modrinth:search', (params) => modrinth.search(params));
+handle('modrinth:install', async (profileId, projectId, type) => {
+  const profile = await profiles.get(profileId);
+  const added = await modrinth.install(profile, P.instance(profileId), projectId, type);
+  return profiles.update(profileId, (p) => {
+    p.mods = p.mods || [];
+    for (const m of added) {
+      const i = p.mods.findIndex((x) => x.projectId === m.projectId);
+      if (i >= 0) p.mods[i] = m; else p.mods.push(m);
+    }
+  });
 });
+handle('mods:toggle', async (profileId, projectId, enabled) => profiles.update(profileId, async (p) => {
+  const m = (p.mods || []).find((x) => x.projectId === projectId);
+  if (!m) return;
+  await modrinth.setEnabled(P.instance(profileId), m, enabled);
+  m.enabled = enabled;
+}));
+handle('mods:remove', async (profileId, projectId) => profiles.update(profileId, async (p) => {
+  const m = (p.mods || []).find((x) => x.projectId === projectId);
+  if (m) await modrinth.removeFile(P.instance(profileId), m);
+  p.mods = (p.mods || []).filter((x) => x.projectId !== projectId);
+}));
+
+// ---- Anmeldung ----
+handle('auth:login', async () => {
+  const s = loadSettings();
+  const dc = await auth.startDeviceCode(s.clientId);
+  loginCancelled = false;
+  shell.openExternal(dc.verification_uri);
+  (async () => {
+    try {
+      const ms = await auth.pollDeviceCode(s.clientId, dc.device_code, dc.interval, dc.expires_in, () => loginCancelled);
+      const mc = await auth.toMinecraft(ms.access_token);
+      saveAccount({ msRefresh: ms.refresh_token, mc });
+      backendToken = null;
+      send('auth:done', { name: mc.name, uuid: mc.uuid });
+    } catch (e) {
+      send('auth:error', { message: e.message, notApproved: e instanceof auth.NotApprovedError });
+    }
+  })();
+  return { userCode: dc.user_code, url: dc.verification_uri };
+});
+handle('auth:cancel', () => { loginCancelled = true; });
+handle('auth:logout', () => { saveAccount(null); backendToken = null; return true; });
+
+// ---- Spielen ----
+handle('game:play', async (profileId) => {
+  if (running) throw new Error('Minecraft läuft bereits');
+  const s = loadSettings();
+  const profile = await profiles.get(profileId);
+  if (!profile) throw new Error('Profil nicht gefunden');
+
+  let account = null;
+  let note = null;
+  if (s.startMode !== 'official') {
+    try {
+      account = await getAccount();
+    } catch (e) {
+      note = e instanceof auth.NotApprovedError ? e.message : `Anmeldung fehlgeschlagen: ${e.message}`;
+    }
+    if (!account && s.startMode === 'own') throw new Error(note || 'Bitte zuerst unter Einstellungen → Konto anmelden');
+  }
+
+  progress('Mods werden vorbereitet …', 0.01);
+  const problems = await content.ensure(profile, BACKEND, (t) => progress(t, null));
+  await profiles.update(profileId, (p) => { p.lastPlayed = new Date().toISOString(); });
+
+  if (!account) {
+    await official.prepare(profile, iconDataUrl());
+    official.start();
+    progress('Fertig – im Minecraft Launcher das Profil „Novara – ' + profile.name + '“ wählen.', 1);
+    return { mode: 'official', problems, note };
+  }
+
+  const prep = await game.prepare(profile, progress);
+  progress('Minecraft startet …', 1);
+  const child = await game.launch(prep, profile, account, { width: s.width, height: s.height, fullscreen: s.fullscreen });
+  running = child;
+  send('game:state', { running: true, profileId });
+  if (s.afterLaunch === 'minimize' && win) win.minimize();
+  if (s.afterLaunch === 'close') setTimeout(() => app.quit(), 4000);
+  child.on('close', (code) => {
+    running = null;
+    send('game:state', { running: false, code, profileId });
+    if (win && s.afterLaunch === 'minimize') win.restore();
+  });
+  return { mode: 'own', problems };
+});
+handle('game:stop', () => { if (running) running.kill(); });
+
+// ---- Novara-Dienst (Neuigkeiten, Cosmetics) ----
+async function backendLogin() {
+  if (backendToken) return backendToken;
+  const mc = await getAccount();
+  if (!mc) throw new Error('Für Cosmetics im Launcher bitte zuerst anmelden – oder im Spiel: Rechte Shift → Cosmetics');
+  const ch = await getJson(`${BACKEND}/api/challenge`);
+  await auth.joinServer(mc.accessToken, mc.uuid, ch.serverId);
+  const res = await postJson(`${BACKEND}/api/login`, { username: mc.name, serverId: ch.serverId });
+  backendToken = res.token;
+  return backendToken;
+}
+
+handle('backend:overview', async () => {
+  const [news, catalog] = await Promise.all([
+    getJson(`${BACKEND}/api/news`).catch(() => null),
+    getJson(`${BACKEND}/api/catalog`).catch(() => null),
+  ]);
+  return { online: !!news, news: news ? news.news : [], players: news ? news.online : 0, catalog, capeBase: `${BACKEND}/capes/` };
+});
+
+handle('cosmetics:own', async () => {
+  const token = await backendLogin().catch(() => null);
+  if (!token) return null;
+  const mc = await getAccount();
+  const res = await postJson(`${BACKEND}/api/users`, { uuids: [mc.uuid] }, { Authorization: `Bearer ${token}` }).catch(() => null);
+  const key = Object.keys((res && res.users) || {})[0];
+  return key ? res.users[key] : {};
+});
+
+handle('cosmetics:select', async (slot, id) => {
+  const token = await backendLogin();
+  return postJson(`${BACKEND}/api/cosmetics`, { [slot]: id || '' }, { Authorization: `Bearer ${token}` });
+});
+
+handle('open:url', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 
 ipcMain.on('win:minimize', () => win && win.minimize());
 ipcMain.on('win:maximize', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));

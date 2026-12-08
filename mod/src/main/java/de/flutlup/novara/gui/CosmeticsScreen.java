@@ -1,6 +1,5 @@
 package de.flutlup.novara.gui;
 
-import de.flutlup.novara.config.ConfigManager;
 import de.flutlup.novara.cosmetics.CosmeticsManager;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -11,11 +10,17 @@ import net.minecraft.util.Identifier;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Cosmetics-Auswahl mit Reitern: Capes, Huete, Fluegel, Haustiere, Auren. */
 public class CosmeticsScreen extends Screen {
+    private static final String[] SLOTS = {"cape", "hat", "wings", "pet", "aura"};
+    private static final String[] TITLES = {"Capes", "Hüte", "Flügel", "Haustiere", "Auren"};
+    private static final int[] ICON_COLORS = {0xFF8B5CF6, 0xFFF5C542, 0xFFE3E8F0, 0xFFF97316, 0xFFF472B6};
+
+    private static int tab;
     private final Screen parent;
     private final List<int[]> boxes = new ArrayList<>();
-    private final List<String> boxIds = new ArrayList<>();
-    private String selected;
+    private final List<String> actions = new ArrayList<>();
+    private double scroll;
 
     public CosmeticsScreen(Screen parent) {
         super(Text.literal("Cosmetics"));
@@ -27,88 +32,132 @@ public class CosmeticsScreen extends Screen {
     @Override
     protected void init() {
         if (CosmeticsManager.getStatus() == CosmeticsManager.Status.CONNECTED) CosmeticsManager.refreshCapeList();
-        if (client != null && client.player != null) {
-            Identifier own = CosmeticsManager.getCape(client.player.getUuid());
-            selected = own == null ? "" : own.getPath().replace("capes/", "");
-        }
+    }
+
+    private void click(int x, int y, int w, int h, String action) {
+        boxes.add(new int[]{x, y, w, h});
+        actions.add(action);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
         boxes.clear();
-        boxIds.clear();
+        actions.clear();
 
-        int w = Math.min(470, width - 20), h = Math.min(290, height - 20);
+        int w = Math.min(500, width - 20), h = Math.min(300, height - 20);
         int x = (width - w) / 2, y = (height - h) / 2;
         ctx.fill(x, y, x + w, y + h, Theme.BG);
         Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
         ctx.drawText(textRenderer, "✦ Cosmetics", x + 12, y + 12, Theme.TEXT, true);
 
         CosmeticsManager.Status st = CosmeticsManager.getStatus();
+        String info = switch (st) {
+            case CONNECTED -> "Verbunden • " + CosmeticsManager.getOnlineCount() + " Novara-Spieler online";
+            case CONNECTING -> "Verbinde …";
+            default -> "Novara-Dienst gerade nicht erreichbar";
+        };
         int stColor = st == CosmeticsManager.Status.CONNECTED ? 0xFF4ADE80 : st == CosmeticsManager.Status.CONNECTING ? 0xFFFACC15 : 0xFFF87171;
-        String info = CosmeticsManager.getStatusText();
-        if (st == CosmeticsManager.Status.CONNECTED) info += " • " + CosmeticsManager.getOnlineCount() + " Novara-Spieler online";
-        ctx.drawText(textRenderer, info, x + 12, y + 26, stColor, false);
-        ctx.drawText(textRenderer, "Server: " + ConfigManager.backendUrl, x + 12, y + h - 14, Theme.MUTED, false);
+        ctx.drawText(textRenderer, info, x + 12, y + 25, stColor, false);
 
-        // Button "Neu verbinden"
         String rc = "Neu verbinden";
         int rw = textRenderer.getWidth(rc) + 14;
         boolean rh = Theme.inside(mouseX, mouseY, x + w - rw - 10, y + 10, rw, 16);
         Theme.roundRect(ctx, x + w - rw - 10, y + 10, rw, 16, rh ? 0xFF2A2140 : 0xFF1A1A24);
         ctx.drawText(textRenderer, rc, x + w - rw - 3, y + 14, Theme.TEXT, false);
-        boxes.add(new int[]{x + w - rw - 10, y + 10, rw, 16});
-        boxIds.add("#reconnect");
+        click(x + w - rw - 10, y + 10, rw, 16, "#reconnect");
+
+        // Reiter
+        int tx = x + 12, ty = y + 40;
+        for (int i = 0; i < SLOTS.length; i++) {
+            int tw = textRenderer.getWidth(TITLES[i]) + 16;
+            boolean sel = i == tab;
+            Theme.roundRect(ctx, tx, ty, tw, 16, sel ? 0xFF2A2140 : Theme.inside(mouseX, mouseY, tx, ty, tw, 16) ? 0xFF1F1F2B : 0xFF16161E);
+            if (sel) ctx.fill(tx + 3, ty + 14, tx + tw - 3, ty + 16, Theme.ACCENT);
+            ctx.drawText(textRenderer, TITLES[i], tx + 8, ty + 4, sel ? Theme.TEXT : Theme.MUTED, false);
+            click(tx, ty, tw, 16, "#tab" + i);
+            tx += tw + 4;
+        }
 
         if (st != CosmeticsManager.Status.CONNECTED) {
-            ctx.drawText(textRenderer, "Capes sind verfügbar, sobald der Novara-Server erreichbar ist.", x + 12, y + 50, Theme.MUTED, false);
+            ctx.drawText(textRenderer, "Cosmetics sind verfügbar, sobald die Verbindung steht.", x + 12, y + 70, Theme.MUTED, false);
             return;
         }
 
-        int cardW = 64, cardH = 92, gap = 10;
-        int cx = x + 12, cy = y + 44;
-        List<CosmeticsManager.CapeEntry> capes = new ArrayList<>();
-        capes.add(new CosmeticsManager.CapeEntry("", "Kein Cape"));
-        capes.addAll(CosmeticsManager.getCapes());
-        for (CosmeticsManager.CapeEntry c : capes) {
-            if (cx + cardW > x + w - 10) { cx = x + 12; cy += cardH + gap; }
-            boolean sel = c.id().equals(selected);
-            boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH);
+        String slot = SLOTS[tab];
+        List<String[]> items = new ArrayList<>();
+        items.add(new String[]{"", "Nichts"});
+        if (slot.equals("cape")) {
+            for (CosmeticsManager.CapeEntry c : CosmeticsManager.getCapes()) items.add(new String[]{c.id(), c.name()});
+        } else {
+            for (CosmeticsManager.CatalogEntry c : CosmeticsManager.getCatalog()) {
+                if (c.slot().equals(slot)) items.add(new String[]{c.id(), c.name()});
+            }
+        }
+        String own = CosmeticsManager.getOwn(slot);
+        if (own == null) own = "";
+
+        int top = y + 64, bottom = y + h - 10;
+        int cardW = 74, cardH = slot.equals("cape") ? 92 : 60, gap = 8;
+        int cols = Math.max(1, (w - 24 + gap) / (cardW + gap));
+        int rows = (items.size() + cols - 1) / cols;
+        int contentH = rows * (cardH + gap);
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, contentH - (bottom - top))));
+
+        ctx.enableScissor(x, top, x + w, bottom);
+        for (int i = 0; i < items.size(); i++) {
+            int cx = x + 12 + (i % cols) * (cardW + gap);
+            int cy = top + (i / cols) * (cardH + gap) - (int) scroll;
+            if (cy + cardH < top || cy > bottom) continue;
+            String id = items.get(i)[0], name = items.get(i)[1];
+            boolean sel = id.equals(own);
+            boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
             Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF2A2140 : hover ? Theme.CARD_HOVER : Theme.CARD);
             if (sel) ctx.drawBorder(cx, cy, cardW, cardH, Theme.ACCENT);
-            if (!c.id().isEmpty()) {
-                Identifier tex = CosmeticsManager.getCapeTexture(c.id());
+
+            if (slot.equals("cape") && !id.isEmpty()) {
+                Identifier tex = CosmeticsManager.getCapeTexture(id);
                 if (tex != null) {
-                    // Rueckseite des Capes (10x16 Pixel bei u=1, v=1 in einer 64x32-Textur)
-                    ctx.drawTexture(RenderLayer::getGuiTextured, tex, cx + 17, cy + 8, 1f, 1f, 30, 48, 10, 16, 64, 32);
+                    ctx.drawTexture(RenderLayer::getGuiTextured, tex, cx + 22, cy + 8, 1f, 1f, 30, 48, 10, 16, 64, 32);
                 } else {
-                    ctx.drawText(textRenderer, "lädt…", cx + 18, cy + 30, Theme.MUTED, false);
+                    ctx.drawText(textRenderer, "lädt…", cx + 22, cy + 30, Theme.MUTED, false);
                 }
+            } else if (!id.isEmpty()) {
+                int ic = ICON_COLORS[tab];
+                ctx.fill(cx + cardW / 2 - 10, cy + 8, cx + cardW / 2 + 10, cy + 28, ic);
+                ctx.fill(cx + cardW / 2 - 8, cy + 10, cx + cardW / 2 + 8, cy + 26, (ic & 0x00FFFFFF) | 0x90000000);
+                String letter = name.substring(0, 1).toUpperCase();
+                ctx.drawText(textRenderer, letter, cx + cardW / 2 - textRenderer.getWidth(letter) / 2, cy + 14, Theme.TEXT, true);
             } else {
-                ctx.drawText(textRenderer, "—", cx + 29, cy + 30, Theme.MUTED, false);
+                ctx.drawText(textRenderer, "—", cx + cardW / 2 - 3, cy + (cardH - 24) / 2, Theme.MUTED, false);
             }
-            String name = c.name();
-            while (textRenderer.getWidth(name) > cardW - 6 && name.length() > 3) name = name.substring(0, name.length() - 1);
-            ctx.drawText(textRenderer, name, cx + (cardW - textRenderer.getWidth(name)) / 2, cy + cardH - 16, Theme.TEXT, false);
-            boxes.add(new int[]{cx, cy, cardW, cardH});
-            boxIds.add(c.id());
-            cx += cardW + gap;
+            String n = name;
+            while (textRenderer.getWidth(n) > cardW - 6 && n.length() > 3) n = n.substring(0, n.length() - 1);
+            ctx.drawText(textRenderer, n, cx + (cardW - textRenderer.getWidth(n)) / 2, cy + cardH - 14, Theme.TEXT, false);
+            if (cy >= top - cardH && cy + cardH <= bottom + cardH) click(cx, Math.max(cy, top), cardW, Math.min(cy + cardH, bottom) - Math.max(cy, top), "sel:" + id);
         }
+        ctx.disableScissor();
+        ctx.drawText(textRenderer, "Alle Novara-Spieler sehen deine Auswahl.", x + 12, y + h - 9, Theme.MUTED, false);
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        for (int i = 0; i < boxes.size(); i++) {
+        for (int i = boxes.size() - 1; i >= 0; i--) {
             int[] b = boxes.get(i);
-            if (Theme.inside(mx, my, b[0], b[1], b[2], b[3])) {
-                String id = boxIds.get(i);
-                if (id.equals("#reconnect")) CosmeticsManager.connect();
-                else { selected = id; CosmeticsManager.selectCape(id); }
-                return true;
-            }
+            if (b[3] <= 0 || !Theme.inside(mx, my, b[0], b[1], b[2], b[3])) continue;
+            String a = actions.get(i);
+            if (a.equals("#reconnect")) CosmeticsManager.connect();
+            else if (a.startsWith("#tab")) { tab = Integer.parseInt(a.substring(4)); scroll = 0; }
+            else if (a.startsWith("sel:")) CosmeticsManager.select(SLOTS[tab], a.substring(4));
+            return true;
         }
         return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        scroll = Math.max(0, scroll - v * 20);
+        return true;
     }
 
     @Override

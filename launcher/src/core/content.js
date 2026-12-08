@@ -1,0 +1,97 @@
+'use strict';
+// Sorgt dafuer, dass im Spielordner eines Profils alle Mods liegen:
+// Performance-Mods, der Novara Client und die selbst ausgewaehlten Modrinth-Inhalte.
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+const P = require('./paths');
+const modrinth = require('./modrinth');
+const { PERFORMANCE_MODS } = require('./profiles');
+const { getJson, download, readJson, writeJson } = require('./http');
+
+const GITHUB_API = process.env.NOVARA_GITHUB_API || 'https://api.github.com';
+const GITHUB_REPO = 'Therealflutlup/novara-client';
+
+async function latestNovaraJar() {
+  const rel = await getJson(`${GITHUB_API}/repos/${GITHUB_REPO}/releases/latest`);
+  const asset = (rel.assets || []).find((a) => a.name.endsWith('.jar') && !a.name.includes('sources'));
+  if (!asset) throw new Error('Im neuesten Release liegt keine Novara-.jar');
+  return { url: asset.browser_download_url, filename: asset.name, version: rel.tag_name, size: asset.size };
+}
+
+async function ensure(profile, backendUrl, progress = () => {}) {
+  const dir = P.instance(profile.id);
+  const modsDir = path.join(dir, 'mods');
+  await fsp.mkdir(modsDir, { recursive: true });
+  const manifestFile = path.join(dir, 'novara-managed.json');
+  const manifest = await readJson(manifestFile, { files: {} });
+  const next = { files: {} };
+  const problems = [];
+
+  // 1) Performance-Mods (automatisch aktuell gehalten)
+  if (profile.performance) {
+    let i = 0;
+    for (const slug of PERFORMANCE_MODS) {
+      progress(`Mods werden geprüft (${++i}/${PERFORMANCE_MODS.length}) …`);
+      if ((profile.mods || []).some((m) => m.slug === slug)) continue; // vom Nutzer selbst installiert
+      try {
+        const info = await modrinth.resolveVersion(slug, profile.version, profile.loader);
+        await download(info.url, path.join(modsDir, info.filename), info.sha1);
+        next.files[slug] = info.filename;
+      } catch (e) {
+        if (manifest.files[slug]) next.files[slug] = manifest.files[slug];
+        problems.push(`${slug}: ${e.message}`);
+      }
+    }
+  }
+
+  // 2) Novara Client
+  if (profile.novara) {
+    progress('Novara Client wird geprüft …');
+    try {
+      const nv = await latestNovaraJar();
+      const dest = path.join(modsDir, nv.filename);
+      const stat = fs.existsSync(dest) ? fs.statSync(dest) : null;
+      if (!stat || stat.size !== nv.size) await download(nv.url, dest);
+      next.files.__novara = nv.filename;
+    } catch (e) {
+      if (manifest.files.__novara && fs.existsSync(path.join(modsDir, manifest.files.__novara))) {
+        next.files.__novara = manifest.files.__novara;
+      } else {
+        problems.push(`Novara Client: ${e.message}`);
+      }
+    }
+    // Backend-Adresse fuer die Mod hinterlegen (wird nirgends angezeigt)
+    const cfgFile = path.join(dir, 'config', 'novara', 'config.json');
+    const cfg = await readJson(cfgFile, {});
+    cfg.backendUrl = backendUrl;
+    await writeJson(cfgFile, cfg);
+  }
+
+  // 3) Selbst installierte Inhalte – fehlende Dateien neu laden
+  for (const m of profile.mods || []) {
+    const sub = modrinth.TYPE_DIRS[m.type] || 'mods';
+    const on = path.join(dir, sub, m.filename);
+    if (fs.existsSync(on) || fs.existsSync(on + '.disabled')) continue;
+    try {
+      progress(`${m.title} wird geladen …`);
+      if (m.url) await download(m.url, on, m.sha1);
+      else {
+        const info = await modrinth.resolveVersion(m.projectId, profile.version, profile.loader, m.type);
+        await download(info.url, on, info.sha1);
+      }
+      if (!m.enabled) await fsp.rename(on, on + '.disabled');
+    } catch (e) {
+      problems.push(`${m.title}: ${e.message}`);
+    }
+  }
+
+  // Veraltete automatisch verwaltete Dateien entfernen
+  for (const [key, file] of Object.entries(manifest.files)) {
+    if (next.files[key] !== file) await fsp.rm(path.join(modsDir, file), { force: true });
+  }
+  await writeJson(manifestFile, next);
+  return problems;
+}
+
+module.exports = { ensure, latestNovaraJar };

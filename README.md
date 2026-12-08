@@ -23,9 +23,9 @@ Minecraft **1.21.4**, Fabric, Java 21.
 
 **Werkzeuge:** Wegpunkte (`/wp add <Name>`, `/wp del`, `/wp list`, `/wp clear`) · automatischer Todespunkt · Auto-GG · Screenshot-Ordner öffnen
 
-**Cosmetics (über dein Backend):** Capes (auch auf der Elytra) · ✦-Symbol über dem Kopf und in der Tabliste für alle, die Novara nutzen · Anmeldung sicher über den offiziellen Mojang-Sessionserver
+**Cosmetics (über dein Backend):** Capes (auch animiert, auch auf der Elytra) · Hüte (Krone, Zylinder, Heiligenschein, Hörner, Partyhut, Katzenohren) · Flügel (Engel, Drache, Fee, Dämon) · Haustiere (Hund, Katze, Fuchs, Papagei, Axolotl, Biene, Allay, Frosch, Hase, Panda) · Partikel-Auren · ✦-Symbol über dem Kopf und in der Tabliste für alle, die Novara nutzen · Anmeldung sicher über den offiziellen Mojang-Sessionserver
 
-**Launcher:** installiert Fabric + Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu (optional Iris-Shader, Dynamic FPS, Sodium Extra, Continuity) automatisch von Modrinth und hält alles aktuell · legt das Profil „Novara Client“ im offiziellen Minecraft Launcher an · RAM-Einstellung · News und Cape-Galerie vom Backend
+**Launcher (v2):** eigene Profile wie bei NoRisk (Version, Loader, RAM, eigene Mods, eigener Spielordner) · Versionsauswahl (alle Releases, optional Snapshots) · Mods, Ressourcenpakete und Shader direkt von Modrinth suchen und installieren (inkl. Abhängigkeiten) · eigener Spielstart mit Microsoft-Anmeldung (siehe AZURE.md), bis dahin Start über den offiziellen Launcher · Cosmetics-Auswahl · Akzentfarbe und Hintergrund frei wählbar · installiert Fabric + Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu (optional Iris-Shader, Dynamic FPS, Sodium Extra, Continuity) automatisch von Modrinth und hält alles aktuell · legt das Profil „Novara Client“ im offiziellen Minecraft Launcher an · RAM-Einstellung · News und Cape-Galerie vom Backend
 
 ---
 

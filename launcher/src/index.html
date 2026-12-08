@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>Novara Launcher</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -19,11 +19,16 @@
   <div class="layout">
     <nav class="sidebar">
       <button class="nav active" data-page="home"><span>⌂</span>Start</button>
+      <button class="nav" data-page="profiles"><span>▤</span>Profile</button>
       <button class="nav" data-page="mods"><span>▦</span>Mods</button>
       <button class="nav" data-page="cosmetics"><span>✦</span>Cosmetics</button>
       <button class="nav" data-page="settings"><span>⚙</span>Einstellungen</button>
       <div class="spacer"></div>
-      <div class="server-status" id="server-status"><i></i><span>Server wird geprüft …</span></div>
+      <button class="account" id="account-chip" title="Konto">
+        <img id="account-avatar" alt="">
+        <div><b id="account-name">Nicht angemeldet</b><small id="account-sub">Klicken zum Anmelden</small></div>
+      </button>
+      <div class="server-status" id="server-status"><i></i><span>Verbinde …</span></div>
     </nav>
 
     <main>
@@ -31,11 +36,13 @@
       <section class="page active" id="page-home">
         <div class="hero">
           <div class="hero-text">
-            <h1>Novara <span>Client</span></h1>
-            <p>Minecraft <b id="game-version">1.21.4</b> • Fabric • FPS-Boost • HUD-Editor • Zoom • Freelook • Minimap • Capes</p>
+            <div class="hero-profile" id="hero-profile"></div>
+            <h1 id="hero-title">Novara <span>Client</span></h1>
+            <p id="hero-sub"></p>
           </div>
           <div class="play-box">
             <button id="play" class="play">SPIELEN</button>
+            <select id="profile-select" class="profile-select"></select>
             <div class="progress"><div id="progress-bar"></div></div>
             <div id="progress-text" class="progress-text">Bereit</div>
           </div>
@@ -46,74 +53,181 @@
             <div id="news" class="news"><p class="muted">Lade …</p></div>
           </div>
           <div class="card">
-            <h2>So geht's</h2>
-            <ol class="steps">
-              <li>Auf <b>SPIELEN</b> klicken – Fabric und alle Mods werden installiert.</li>
-              <li>Der offizielle Minecraft Launcher öffnet sich.</li>
-              <li>Unten links das Profil <b>„Novara Client“</b> wählen und <b>Spielen</b> drücken.</li>
-              <li>Im Spiel öffnet die <b>rechte Shift-Taste</b> das Novara-Menü.</li>
-            </ol>
-            <div class="row">
-              <button class="ghost" data-folder="instance">Spielordner</button>
+            <h2>Schnellzugriff</h2>
+            <div class="quick">
+              <button class="ghost" data-folder="">Spielordner</button>
+              <button class="ghost" data-folder="mods">Mods-Ordner</button>
               <button class="ghost" data-folder="screenshots">Screenshots</button>
+              <button class="ghost" data-folder="resourcepacks">Ressourcenpakete</button>
+              <button class="ghost" data-folder="shaderpacks">Shader</button>
               <button class="ghost" data-folder="logs">Logs</button>
             </div>
+            <p class="muted tip">Im Spiel öffnet die <b>rechte Shift-Taste</b> das Novara-Menü.</p>
           </div>
         </div>
       </section>
 
+      <!-- PROFILE -->
+      <section class="page" id="page-profiles">
+        <div class="page-head">
+          <h1 class="page-title">Profile</h1>
+          <button class="primary" id="new-profile">+ Neues Profil</button>
+        </div>
+        <p class="muted">Jedes Profil hat eine eigene Minecraft-Version, eigene Mods und einen eigenen Spielordner.</p>
+        <div id="profile-grid" class="profile-grid"></div>
+      </section>
+
       <!-- MODS -->
       <section class="page" id="page-mods">
-        <h1 class="page-title">Mods</h1>
-        <p class="muted">Diese Mods werden automatisch von Modrinth geladen und aktuell gehalten.</p>
-        <h3>Immer dabei</h3>
-        <div id="mods-required" class="mod-list"></div>
-        <h3>Optional</h3>
-        <div id="mods-optional" class="mod-list"></div>
-        <div class="row"><button class="ghost" data-folder="mods">Mods-Ordner öffnen</button></div>
+        <div class="page-head">
+          <h1 class="page-title">Mods</h1>
+          <select id="mods-profile" class="inline-select"></select>
+        </div>
+        <div class="tabs" id="mods-tabs">
+          <button class="tab active" data-tab="discover">Entdecken</button>
+          <button class="tab" data-tab="installed">Installiert</button>
+        </div>
+        <div id="mods-discover">
+          <div class="search-row">
+            <input type="text" id="mod-search" placeholder="Auf Modrinth suchen …">
+            <select id="mod-type" class="inline-select">
+              <option value="mod">Mods</option>
+              <option value="resourcepack">Ressourcenpakete</option>
+              <option value="shader">Shader</option>
+            </select>
+            <select id="mod-sort" class="inline-select">
+              <option value="relevance">Relevanz</option>
+              <option value="downloads">Downloads</option>
+              <option value="follows">Beliebt</option>
+              <option value="newest">Neu</option>
+              <option value="updated">Aktualisiert</option>
+            </select>
+          </div>
+          <div id="mod-results" class="mod-results"></div>
+          <div class="row center"><button class="ghost" id="mod-more">Mehr laden</button></div>
+        </div>
+        <div id="mods-installed" class="hidden">
+          <div id="installed-list" class="installed-list"></div>
+        </div>
       </section>
 
       <!-- COSMETICS -->
       <section class="page" id="page-cosmetics">
-        <h1 class="page-title">Cosmetics</h1>
-        <p class="muted">Diese Capes gibt es auf deinem Novara-Server. Auswählen kannst du sie im Spiel: <b>Rechte Shift → Cosmetics</b>. Alle Novara-Spieler sehen dein Cape.</p>
-        <div id="capes" class="capes"></div>
+        <div class="page-head">
+          <h1 class="page-title">Cosmetics</h1>
+        </div>
+        <p class="muted" id="cosm-hint"></p>
+        <div class="tabs" id="cosm-tabs">
+          <button class="tab active" data-slot="cape">Capes</button>
+          <button class="tab" data-slot="hat">Hüte</button>
+          <button class="tab" data-slot="wings">Flügel</button>
+          <button class="tab" data-slot="pet">Haustiere</button>
+          <button class="tab" data-slot="aura">Auren</button>
+        </div>
+        <div id="cosm-grid" class="cosm-grid"></div>
       </section>
 
       <!-- EINSTELLUNGEN -->
       <section class="page" id="page-settings">
         <h1 class="page-title">Einstellungen</h1>
-        <div class="form">
-          <label>Arbeitsspeicher für Minecraft: <b id="ram-value">4 GB</b>
-            <input type="range" id="ram" min="2" max="16" step="1">
-          </label>
-          <label>Novara-Server (Backend)
-            <input type="text" id="backendUrl" placeholder="https://linux-therealflutlup.tailafcfe1.ts.net:8443">
-            <small>Adresse deines Backends, z. B. dein Linux-Laptop. Für Freunde außerhalb deines WLANs brauchst du eine öffentliche Adresse.</small>
-          </label>
-          <label>GitHub-Repository mit dem Client
-            <input type="text" id="githubRepo" placeholder="Therealflutlup/novara-client">
-            <small>Der Launcher lädt die .jar aus dem neuesten Release dieses Repositorys.</small>
-          </label>
-          <label>Eigene Client-.jar (optional, statt GitHub)
-            <input type="text" id="localModJar" placeholder="C:\Users\...\novara-client-1.0.0.jar">
-          </label>
-          <label>Minecraft-Ordner (leer = Standard)
-            <input type="text" id="mcDir">
-          </label>
-          <label>Novara-Spielordner (leer = Standard)
-            <input type="text" id="instanceDir">
-          </label>
-          <label class="check"><input type="checkbox" id="closeOnLaunch"> Launcher nach dem Start schließen</label>
-          <div class="row">
-            <button id="save" class="primary">Speichern</button>
-            <button id="reinstall" class="ghost">Nur installieren / reparieren</button>
+        <div class="settings">
+          <div class="card">
+            <h2>Konto</h2>
+            <div id="acc-box"></div>
+            <label>Azure-Client-ID (eigene App)
+              <input type="text" id="set-clientId" placeholder="00000000-0000-0000-0000-000000000000">
+              <small>Wird für den eigenen Spielstart gebraucht. Bis Mojang deine App freischaltet, startet Minecraft automatisch über den offiziellen Launcher.</small>
+            </label>
           </div>
-          <p id="save-msg" class="muted"></p>
+          <div class="card">
+            <h2>Start</h2>
+            <label>Wie soll Minecraft starten?
+              <select id="set-startMode">
+                <option value="auto">Automatisch (eigener Start, sonst offizieller Launcher)</option>
+                <option value="own">Immer eigener Start</option>
+                <option value="official">Immer über den offiziellen Launcher</option>
+              </select>
+            </label>
+            <label>Nach dem Start
+              <select id="set-afterLaunch">
+                <option value="minimize">Launcher minimieren</option>
+                <option value="keep">Launcher offen lassen</option>
+                <option value="close">Launcher schließen</option>
+              </select>
+            </label>
+          </div>
+          <div class="card">
+            <h2>Spiel</h2>
+            <label>Standard-Arbeitsspeicher für neue Profile: <b id="ram-value">4 GB</b>
+              <input type="range" id="set-defaultRam" min="2" max="16" step="1">
+            </label>
+            <div class="two">
+              <label>Fensterbreite <input type="number" id="set-width" placeholder="automatisch" min="0"></label>
+              <label>Fensterhöhe <input type="number" id="set-height" placeholder="automatisch" min="0"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="set-fullscreen"> Im Vollbild starten</label>
+            <label class="check"><input type="checkbox" id="set-showSnapshots"> Snapshots in der Versionsauswahl zeigen</label>
+          </div>
+          <div class="card">
+            <h2>Design</h2>
+            <label>Akzentfarbe</label>
+            <div class="swatches" id="accent-swatches"></div>
+            <label>Hintergrund</label>
+            <div class="swatches" id="bg-swatches"></div>
+          </div>
         </div>
+        <p class="muted" id="about"></p>
       </section>
     </main>
   </div>
+
+  <!-- Profil-Editor -->
+  <div class="modal hidden" id="profile-modal">
+    <div class="modal-box">
+      <h2 id="pm-title">Profil</h2>
+      <label>Name <input type="text" id="pm-name" maxlength="32"></label>
+      <label>Symbol</label>
+      <div class="swatches" id="pm-icons"></div>
+      <label>Farbe</label>
+      <div class="swatches" id="pm-colors"></div>
+      <div class="two">
+        <label>Minecraft-Version <select id="pm-version"></select></label>
+        <label>Mod-Loader
+          <select id="pm-loader"><option value="fabric">Fabric</option><option value="vanilla">Vanilla (ohne Mods)</option></select>
+        </label>
+      </div>
+      <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"> Novara Client (HUD, Zoom, Cosmetics …)</label>
+      <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"> FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
+      <label>Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
+      <label>Eigene Java-Argumente <input type="text" id="pm-jvm" placeholder="optional"></label>
+      <div class="row space">
+        <div class="row">
+          <button class="danger" id="pm-delete">Löschen</button>
+          <button class="ghost" id="pm-duplicate">Duplizieren</button>
+        </div>
+        <div class="row">
+          <button class="ghost" id="pm-cancel">Abbrechen</button>
+          <button class="primary" id="pm-save">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anmeldung -->
+  <div class="modal hidden" id="login-modal">
+    <div class="modal-box small">
+      <h2>Mit Microsoft anmelden</h2>
+      <p class="muted">Im Browser hat sich die Microsoft-Seite geöffnet. Gib dort diesen Code ein:</p>
+      <div class="code" id="login-code">––––</div>
+      <div class="row center">
+        <button class="ghost" id="login-copy">Code kopieren</button>
+        <button class="ghost" id="login-open">Seite erneut öffnen</button>
+      </div>
+      <p class="muted" id="login-status">Warte auf Bestätigung …</p>
+      <div class="row center"><button class="ghost" id="login-cancel">Abbrechen</button></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
   <script src="renderer.js"></script>
 </body>

@@ -1,7 +1,9 @@
 package de.flutlup.novara;
 
 import de.flutlup.novara.config.ConfigManager;
+import de.flutlup.novara.cosmetics.CosmeticFeatureRenderer;
 import de.flutlup.novara.cosmetics.CosmeticsManager;
+import de.flutlup.novara.cosmetics.PetManager;
 import de.flutlup.novara.gui.ClickGuiScreen;
 import de.flutlup.novara.gui.HudEditorScreen;
 import de.flutlup.novara.hud.HudElement;
@@ -21,6 +23,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -45,6 +49,7 @@ public class NovaraClient implements ClientModInitializer {
     private static final Map<Module, Boolean> KEY_STATE = new HashMap<>();
     private static boolean started;
     private static boolean wasDead;
+    private static int auraTick;
 
     @Override
     public void onInitializeClient() {
@@ -54,7 +59,14 @@ public class NovaraClient implements ClientModInitializer {
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "category.novara"));
         freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.novara"));
 
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
+            if (entityRenderer instanceof PlayerEntityRenderer playerRenderer) {
+                helper.register(new CosmeticFeatureRenderer(playerRenderer));
+            }
+        });
+
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            CosmeticFeatureRenderer.initTexture();
             ConfigManager.load();
             started = true;
             LOGGER.info("Novara Client gestartet – {} Module geladen", ModuleManager.all().size());
@@ -88,6 +100,7 @@ public class NovaraClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> TpsTracker.reset());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            PetManager.clear();
             CosmeticsManager.onDisconnect();
             ConfigManager.save();
         });
@@ -135,6 +148,12 @@ public class NovaraClient implements ClientModInitializer {
             }
             wasDead = dead;
             CosmeticsManager.tick();
+        }
+        try {
+            PetManager.tick();
+            PetManager.tickAuras(++auraTick);
+        } catch (Exception e) {
+            LOGGER.error("Fehler bei Haustieren/Auren", e);
         }
     }
 }
