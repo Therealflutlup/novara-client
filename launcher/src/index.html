@@ -2,73 +2,81 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:">
   <title>Novara Launcher</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="titlebar">
-    <div class="brand"><img src="icon.png" alt=""> <span>NOVARA</span> <small>LAUNCHER</small></div>
-    <div class="win-buttons">
-      <button id="btn-min" title="Minimieren">—</button>
-      <button id="btn-max" title="Maximieren">▢</button>
-      <button id="btn-close" class="close" title="Schließen">✕</button>
-    </div>
-  </header>
+<div class="app">
+  <!-- Linke Icon-Leiste -->
+  <nav class="rail">
+    <div class="rail-logo"><img src="icon.png" alt="Novara"></div>
+    <button class="nav active" data-page="home"><span>▶</span>SPIELEN</button>
+    <button class="nav" data-page="profiles"><span>▤</span>PROFILE</button>
+    <button class="nav" data-page="mods"><span>▦</span>MODS</button>
+    <button class="nav" data-page="skins"><span>☺</span>SKINS</button>
+    <button class="nav" data-page="cosmetics"><span>✦</span>COSMETICS</button>
+    <div class="spacer"></div>
+    <button class="nav small" data-page="settings" title="Einstellungen"><span>⚙</span></button>
+  </nav>
 
-  <div class="layout">
-    <nav class="sidebar">
-      <button class="nav active" data-page="home"><span>⌂</span>Start</button>
-      <button class="nav" data-page="profiles"><span>▤</span>Profile</button>
-      <button class="nav" data-page="mods"><span>▦</span>Mods</button>
-      <button class="nav" data-page="cosmetics"><span>✦</span>Cosmetics</button>
-      <button class="nav" data-page="settings"><span>⚙</span>Einstellungen</button>
-      <div class="spacer"></div>
-      <button class="account" id="account-chip" title="Konto">
-        <img id="account-avatar" alt="">
-        <div><b id="account-name">Nicht angemeldet</b><small id="account-sub">Klicken zum Anmelden</small></div>
-      </button>
-      <div class="server-status" id="server-status"><i></i><span>Verbinde …</span></div>
-    </nav>
+  <div class="main">
+    <!-- Obere Leiste -->
+    <header class="topbar">
+      <div class="top-title">
+        <b>NOVARA LAUNCHER</b>
+        <small><span id="top-version">v</span> • <span class="server-status" id="server-status"><i></i><span>verbinde …</span></span></small>
+      </div>
+      <div class="top-actions">
+        <div class="dropdown">
+          <button class="top-btn" id="top-profile"><span id="top-profile-icon">✦</span> <span id="top-profile-name">Profil</span> ▾</button>
+          <div class="menu hidden" id="top-profile-menu"></div>
+        </div>
+        <div class="dropdown">
+          <button class="top-btn account" id="account-chip"><img id="account-avatar" alt=""> <span id="account-name">Anmelden</span> ▾</button>
+          <div class="menu hidden" id="account-menu"></div>
+        </div>
+        <div class="win-buttons">
+          <button id="btn-min" title="Minimieren">—</button>
+          <button id="btn-max" title="Maximieren">▢</button>
+          <button id="btn-close" class="close" title="Schließen">✕</button>
+        </div>
+      </div>
+    </header>
 
-    <main>
+    <main class="content">
       <!-- START -->
       <section class="page active" id="page-home">
-        <div class="hero">
-          <div class="hero-text">
-            <div class="hero-profile" id="hero-profile"></div>
-            <h1 id="hero-title">Novara <span>Client</span></h1>
-            <p id="hero-sub"></p>
-          </div>
-          <div class="play-box">
-            <button id="play" class="play">SPIELEN</button>
-            <select id="profile-select" class="profile-select"></select>
-            <div class="progress"><div id="progress-bar"></div></div>
-            <div id="progress-text" class="progress-text">Bereit</div>
-          </div>
-        </div>
-        <div class="grid">
-          <div class="card">
-            <h2>Neuigkeiten</h2>
-            <div id="news" class="news"><p class="muted">Lade …</p></div>
-          </div>
-          <div class="card">
-            <h2>Schnellzugriff</h2>
-            <div class="quick">
-              <button class="ghost" data-folder="">Spielordner</button>
-              <button class="ghost" data-folder="mods">Mods-Ordner</button>
-              <button class="ghost" data-folder="screenshots">Screenshots</button>
-              <button class="ghost" data-folder="resourcepacks">Ressourcenpakete</button>
-              <button class="ghost" data-folder="shaderpacks">Shader</button>
-              <button class="ghost" data-folder="logs">Logs</button>
+        <div class="home">
+          <div class="stage">
+            <div class="stage-bg"><div class="bg-word">NOVARA</div></div>
+            <div class="stage-inner">
+              <div class="nametag" id="nametag">✦ <span id="nametag-name">Spieler</span></div>
+              <canvas id="skin-canvas" width="340" height="400"></canvas>
+              <div class="stage-sub" id="stage-sub"></div>
+              <div class="launch">
+                <div class="launch-group">
+                  <button id="play" class="play"><b id="play-label">SPIELEN</b><small id="play-sub">Fabric 1.21.4</small></button>
+                  <button id="play-menu" class="play-arrow" title="Profil wählen">▾</button>
+                </div>
+                <div class="menu up hidden" id="play-profile-menu"></div>
+                <div class="progress"><div id="progress-bar"></div></div>
+                <div id="progress-text" class="progress-text">Bereit</div>
+              </div>
             </div>
-            <p class="muted tip">Im Spiel öffnet die <b>rechte Shift-Taste</b> das Novara-Menü.</p>
           </div>
+          <aside class="side">
+            <div id="news" class="news"></div>
+            <div class="qj">
+              <div class="qj-head"><b>⛁ QUICK JOIN</b><button class="icon-btn" id="qj-add" title="Server hinzufügen">＋</button></div>
+              <div id="qj-list"></div>
+            </div>
+          </aside>
         </div>
       </section>
 
       <!-- PROFILE -->
-      <section class="page" id="page-profiles">
+      <section class="page pad" id="page-profiles">
         <div class="page-head">
           <h1 class="page-title">Profile</h1>
           <button class="primary" id="new-profile">+ Neues Profil</button>
@@ -78,7 +86,7 @@
       </section>
 
       <!-- MODS -->
-      <section class="page" id="page-mods">
+      <section class="page pad" id="page-mods">
         <div class="page-head">
           <h1 class="page-title">Mods</h1>
           <select id="mods-profile" class="inline-select"></select>
@@ -111,11 +119,46 @@
         </div>
       </section>
 
-      <!-- COSMETICS -->
-      <section class="page" id="page-cosmetics">
-        <div class="page-head">
-          <h1 class="page-title">Cosmetics</h1>
+      <!-- SKINS -->
+      <section class="page pad" id="page-skins">
+        <h1 class="page-title">Skins</h1>
+        <div class="skins">
+          <div class="skin-stage">
+            <canvas id="skin-canvas-2" width="380" height="460"></canvas>
+            <div class="row center">
+              <button class="ghost" data-anim="idle">Stehen</button>
+              <button class="ghost" data-anim="walk">Laufen</button>
+              <button class="ghost" data-anim="run">Rennen</button>
+              <button class="ghost" data-anim="fly">Fliegen</button>
+            </div>
+          </div>
+          <div class="card skin-controls">
+            <h2>Neuen Skin hochladen</h2>
+            <p class="muted">PNG-Datei im Minecraft-Skin-Format (64×64). Erst in der Vorschau ansehen, dann übernehmen.</p>
+            <label class="file">
+              <input type="file" id="skin-file" accept="image/png">
+              <span>Skin-Datei auswählen …</span>
+            </label>
+            <label>Armform
+              <select id="skin-variant"><option value="classic">Klassisch (breit)</option><option value="slim">Schmal (Alex)</option></select>
+            </label>
+            <div class="row">
+              <button class="primary" id="skin-apply" disabled>Skin übernehmen</button>
+              <button class="ghost" id="skin-reset">Aktuellen Skin laden</button>
+            </div>
+            <p class="muted" id="skin-hint"></p>
+            <hr>
+            <h2>Anzeige ohne Anmeldung</h2>
+            <label>Dein Minecraft-Name (für die Vorschau im Launcher)
+              <input type="text" id="set-skinName" placeholder="z. B. Therealflutlup">
+            </label>
+          </div>
         </div>
+      </section>
+
+      <!-- COSMETICS -->
+      <section class="page pad" id="page-cosmetics">
+        <div class="page-head"><h1 class="page-title">Cosmetics</h1></div>
         <p class="muted" id="cosm-hint"></p>
         <div class="tabs" id="cosm-tabs">
           <button class="tab active" data-slot="cape">Capes</button>
@@ -128,15 +171,15 @@
       </section>
 
       <!-- EINSTELLUNGEN -->
-      <section class="page" id="page-settings">
+      <section class="page pad" id="page-settings">
         <h1 class="page-title">Einstellungen</h1>
         <div class="settings">
           <div class="card">
             <h2>Konto</h2>
             <div id="acc-box"></div>
             <label>Azure-Client-ID (eigene App)
-              <input type="text" id="set-clientId" placeholder="00000000-0000-0000-0000-000000000000">
-              <small>Ist bereits eingetragen – nur ändern, wenn du eine eigene Azure-App nutzen willst (leer lassen = Standard). Solange die App von Mojang noch nicht freigeschaltet ist, startet Minecraft automatisch über den offiziellen Launcher.</small>
+              <input type="text" id="set-clientId" placeholder="leer = Novara-Standard">
+              <small>Ist bereits eingetragen – nur ändern, wenn du eine eigene Azure-App nutzen willst. Solange die App von Mojang noch nicht freigeschaltet ist, startet Minecraft automatisch über den offiziellen Launcher.</small>
             </label>
           </div>
           <div class="card">
@@ -181,40 +224,58 @@
       </section>
     </main>
   </div>
+</div>
 
-  <!-- Profil-Editor -->
-  <div class="modal hidden" id="profile-modal">
-    <div class="modal-box">
-      <h2 id="pm-title">Profil</h2>
-      <label>Name <input type="text" id="pm-name" maxlength="32"></label>
-      <label>Symbol</label>
-      <div class="swatches" id="pm-icons"></div>
-      <label>Farbe</label>
-      <div class="swatches" id="pm-colors"></div>
-      <div class="two">
-        <label>Minecraft-Version <select id="pm-version"></select></label>
-        <label>Mod-Loader
-          <select id="pm-loader"><option value="fabric">Fabric</option><option value="vanilla">Vanilla (ohne Mods)</option></select>
-        </label>
+<!-- Profil-Editor -->
+<div class="modal hidden" id="profile-modal">
+  <div class="modal-box">
+    <h2 id="pm-title">Profil</h2>
+    <label>Name <input type="text" id="pm-name" maxlength="32"></label>
+    <label>Symbol</label>
+    <div class="swatches" id="pm-icons"></div>
+    <label>Farbe</label>
+    <div class="swatches" id="pm-colors"></div>
+    <div class="two">
+      <label>Minecraft-Version <select id="pm-version"></select></label>
+      <label>Mod-Loader
+        <select id="pm-loader"><option value="fabric">Fabric</option><option value="vanilla">Vanilla (ohne Mods)</option></select>
+      </label>
+    </div>
+    <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"> Novara Client (HUD, Zoom, Cosmetics …)</label>
+    <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"> FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
+    <label>Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
+    <label>Eigene Java-Argumente <input type="text" id="pm-jvm" placeholder="optional"></label>
+    <div class="row space">
+      <div class="row">
+        <button class="danger" id="pm-delete">Löschen</button>
+        <button class="ghost" id="pm-duplicate">Duplizieren</button>
       </div>
-      <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"> Novara Client (HUD, Zoom, Cosmetics …)</label>
-      <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"> FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
-      <label>Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
-      <label>Eigene Java-Argumente <input type="text" id="pm-jvm" placeholder="optional"></label>
-      <div class="row space">
-        <div class="row">
-          <button class="danger" id="pm-delete">Löschen</button>
-          <button class="ghost" id="pm-duplicate">Duplizieren</button>
-        </div>
-        <div class="row">
-          <button class="ghost" id="pm-cancel">Abbrechen</button>
-          <button class="primary" id="pm-save">Speichern</button>
-        </div>
+      <div class="row">
+        <button class="ghost" id="pm-cancel">Abbrechen</button>
+        <button class="primary" id="pm-save">Speichern</button>
       </div>
     </div>
   </div>
+</div>
 
-  <div id="toast" class="toast"></div>
-  <script src="renderer.js"></script>
+<!-- Server hinzufuegen -->
+<div class="modal hidden" id="server-modal">
+  <div class="modal-box small">
+    <h2>Server hinzufügen</h2>
+    <label>Name <input type="text" id="sv-name" maxlength="24" placeholder="Mein Server"></label>
+    <label>Adresse <input type="text" id="sv-address" placeholder="play.beispiel.de"></label>
+    <div class="row space">
+      <span></span>
+      <div class="row">
+        <button class="ghost" id="sv-cancel">Abbrechen</button>
+        <button class="primary" id="sv-save">Hinzufügen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="vendor/skinview3d.bundle.js"></script>
+<script src="renderer.js"></script>
 </body>
 </html>

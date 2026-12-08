@@ -12,6 +12,8 @@ const game = require('./core/game');
 const official = require('./core/official');
 const auth = require('./core/auth');
 const { getJson, postJson } = require('./core/http');
+const serverping = require('./core/serverping');
+const serversdat = require('./core/serversdat');
 
 // Adresse des Novara-Dienstes – bewusst nicht in der Oberflaeche sichtbar
 const BACKEND = 'https://dcl.tailafcfe1.ts.net:8443';
@@ -26,7 +28,14 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
   accent: '#8b5cf6', accent2: '#22d3ee', background: 'nebula',
   clientId: 'a624eeb9-2575-413e-bf28-4fbd87d9c751', startMode: 'auto', afterLaunch: 'minimize',
-  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false,
+  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '',
+  servers: [
+    { name: 'Xyronix', address: 'play.xyronix.de' },
+    { name: 'GommeHD', address: 'gommehd.net' },
+    { name: 'HugoSMP', address: 'hugosmp.net' },
+    { name: 'OPSUCHT', address: 'opsucht.net' },
+    { name: 'DaniSMP', address: 'danismp.de' },
+  ],
 };
 function loadSettings() {
   let s;
@@ -177,7 +186,7 @@ handle('auth:cancel', () => { loginCancelled = true; });
 handle('auth:logout', () => { saveAccount(null); backendToken = null; return true; });
 
 // ---- Spielen ----
-handle('game:play', async (profileId) => {
+handle('game:play', async (profileId, server) => {
   if (running) throw new Error('Minecraft läuft bereits');
   const s = loadSettings();
   const profile = await profiles.get(profileId);
@@ -199,15 +208,17 @@ handle('game:play', async (profileId) => {
   await profiles.update(profileId, (p) => { p.lastPlayed = new Date().toISOString(); });
 
   if (!account) {
+    if (server) serversdat.addServer(P.instance(profile.id), server.name || server.address, server.address);
     await official.prepare(profile, iconDataUrl());
     official.start();
     progress('Fertig – im Minecraft Launcher das Profil „Novara – ' + profile.name + '“ wählen.', 1);
+    if (server) note = (note ? note + ' ' : '') + `${server.name || server.address} steht ganz oben in deiner Mehrspieler-Liste.`;
     return { mode: 'official', problems, note };
   }
 
   const prep = await game.prepare(profile, progress);
   progress('Minecraft startet …', 1);
-  const child = await game.launch(prep, profile, account, { width: s.width, height: s.height, fullscreen: s.fullscreen });
+  const child = await game.launch(prep, profile, account, { width: s.width, height: s.height, fullscreen: s.fullscreen, server: server && server.address });
   running = child;
   send('game:state', { running: true, profileId });
   if (s.afterLaunch === 'minimize' && win) win.minimize();
@@ -253,6 +264,63 @@ handle('cosmetics:own', async () => {
 handle('cosmetics:select', async (slot, id) => {
   const token = await backendLogin();
   return postJson(`${BACKEND}/api/cosmetics`, { [slot]: id || '' }, { Authorization: `Bearer ${token}` });
+});
+
+// ---- Quick Join ----
+handle('servers:ping', async (list) => Promise.all((list || []).map((sv) => serverping.ping(sv.address).catch(() => ({ online: false })))));
+
+// ---- Skin ----
+async function fetchDataUrl(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer());
+  return 'data:image/png;base64,' + buf.toString('base64');
+}
+
+async function skinOf(uuid) {
+  const prof = await getJson(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid.replace(/-/g, '')}`);
+  const prop = (prof.properties || []).find((p) => p.name === 'textures');
+  const tex = prop ? JSON.parse(Buffer.from(prop.value, 'base64').toString('utf8')).textures : {};
+  const skin = tex.SKIN ? await fetchDataUrl(tex.SKIN.url.replace('http://', 'https://')) : null;
+  return { name: prof.name, skin, slim: !!(tex.SKIN && tex.SKIN.metadata && tex.SKIN.metadata.model === 'slim') };
+}
+
+handle('skin:get', async () => {
+  const s = loadSettings();
+  const acc = loadAccount();
+  let uuid = acc && acc.mc ? acc.mc.uuid : null;
+  let name = acc && acc.mc ? acc.mc.name : s.skinName || '';
+  const result = { name: name || 'Spieler', skin: null, slim: false, cape: null, cosmetics: null };
+  try {
+    if (!uuid && s.skinName) {
+      const p = await getJson(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(s.skinName)}`);
+      uuid = p.id;
+      result.name = p.name;
+    }
+    if (uuid) Object.assign(result, await skinOf(uuid));
+  } catch { /* offline oder unbekannter Name */ }
+  if (!result.skin) result.skin = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'assets', 'novara-skin.png')).toString('base64');
+  if (uuid) {
+    try {
+      const c = await getJson(`${BACKEND}/api/cosmetics/${uuid}`);
+      result.cosmetics = c;
+      if (c.cape) result.cape = await fetchDataUrl(`${BACKEND}/capes/${c.cape}.png`);
+    } catch { /* Novara-Dienst nicht erreichbar */ }
+  }
+  return result;
+});
+
+handle('skin:upload', async (bytes, variant) => {
+  const mc = await getAccount().catch((e) => { throw new Error(e instanceof auth.NotApprovedError ? 'Skin ändern geht erst, wenn Mojang den Launcher freigeschaltet hat.' : e.message); });
+  if (!mc) throw new Error('Bitte zuerst anmelden');
+  const form = new FormData();
+  form.append('variant', variant === 'slim' ? 'slim' : 'classic');
+  form.append('file', new Blob([Buffer.from(bytes)], { type: 'image/png' }), 'skin.png');
+  const r = await fetch('https://api.minecraftservices.com/minecraft/profile/skins', {
+    method: 'POST', headers: { Authorization: `Bearer ${mc.accessToken}` }, body: form,
+  });
+  if (!r.ok) throw new Error('Skin konnte nicht geändert werden (' + r.status + ')');
+  return true;
 });
 
 handle('open:url', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });

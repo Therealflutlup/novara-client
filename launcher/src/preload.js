@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('novara', {
   overview: call('backend:overview'),
   cosmetics: { own: call('cosmetics:own'), select: call('cosmetics:select') },
   openUrl: call('open:url'),
+  servers: { ping: call('servers:ping') },
+  skin: { get: call('skin:get'), upload: call('skin:upload') },
   on: (ch, cb) => ipcRenderer.on(ch, (_e, d) => cb(d)),
   minimize: () => ipcRenderer.send('win:minimize'),
   maximize: () => ipcRenderer.send('win:maximize'),

@@ -2,7 +2,7 @@
   "name": "novara-launcher",
   "productName": "Novara Launcher",
   "version": "1.0.0",
-  "description": "Novara Launcher \u2013 eigener Minecraft-Launcher mit Profilen, Modrinth und Cosmetics",
+  "description": "Novara Launcher – eigener Minecraft-Launcher mit Profilen, Modrinth und Cosmetics",
   "author": "flutlup",
   "license": "MIT",
   "main": "src/main.js",
@@ -12,7 +12,8 @@
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "skinview3d": "^3.4.2"
   },
   "build": {
     "appId": "de.flutlup.novara.launcher",

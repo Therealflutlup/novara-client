@@ -67,25 +67,53 @@ function applyTheme() {
 }
 
 // ---------------- Start ----------------
+function profileMenuHtml(current) {
+  return state.profiles.profiles.map((x) => `
+    <button data-pid="${esc(x.id)}" class="${x.id === current ? 'sel' : ''}">
+      <span class="mi" style="background:${esc(x.color)}">${esc(x.icon)}</span>
+      <span>${esc(x.name)}<small>${esc(loaderName(x))} ${esc(x.version)}</small></span>
+    </button>`).join('') + '<hr><button data-pid="__manage"><span class="mi">▤</span><span>Profile verwalten</span></button>';
+}
+
+function bindProfileMenu(menu) {
+  menu.querySelectorAll('[data-pid]').forEach((b) => (b.onclick = async () => {
+    menu.classList.add('hidden');
+    if (b.dataset.pid === '__manage') { showPage('profiles'); return; }
+    state.profiles = await api.profiles.select(b.dataset.pid);
+    renderAll();
+  }));
+}
+
 function renderHome() {
   const p = selectedProfile();
-  $('#hero-profile').innerHTML = `<span style="color:${esc(p.color)}">${esc(p.icon)}</span> ${esc(p.name)}`;
-  $('#hero-sub').textContent = `Minecraft ${p.version} • ${loaderName(p)}${p.novara ? ' • Novara Client' : ''}${p.performance ? ' • FPS-Paket' : ''} • ${(p.mods || []).length} eigene Inhalte`;
-  $('#profile-select').innerHTML = state.profiles.profiles.map((x) =>
-    `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.icon)} ${esc(x.name)} – ${esc(x.version)} ${esc(loaderName(x))}</option>`).join('');
+  $('#play-sub').textContent = `${loaderName(p)} ${p.version} • ${p.name}`;
+  $('#stage-sub').textContent = p.novara ? 'Novara Client' : `${(p.mods || []).length} eigene Inhalte`;
+  $('#top-profile-icon').textContent = p.icon;
+  $('#top-profile-icon').style.color = p.color;
+  $('#top-profile-name').textContent = p.name;
+  $('#top-profile-menu').innerHTML = profileMenuHtml(p.id);
+  $('#play-profile-menu').innerHTML = profileMenuHtml(p.id);
+  bindProfileMenu($('#top-profile-menu'));
+  bindProfileMenu($('#play-profile-menu'));
   setRunning(state.running);
 }
 
-$('#profile-select').addEventListener('change', async (e) => {
-  state.profiles = await api.profiles.select(e.target.value);
-  renderAll();
-});
+function toggleMenu(menu, ev) {
+  ev.stopPropagation();
+  const open = menu.classList.contains('hidden');
+  $$('.menu').forEach((m) => m.classList.add('hidden'));
+  if (open) menu.classList.remove('hidden');
+}
+$('#top-profile').onclick = (e) => toggleMenu($('#top-profile-menu'), e);
+$('#play-menu').onclick = (e) => toggleMenu($('#play-profile-menu'), e);
+$('#account-chip').onclick = (e) => toggleMenu($('#account-menu'), e);
+document.addEventListener('click', () => $$('.menu').forEach((m) => m.classList.add('hidden')));
 
 function setRunning(r) {
   state.running = r;
   const b = $('#play');
   b.classList.toggle('running', r);
-  b.textContent = r ? 'BEENDEN' : 'SPIELEN';
+  $('#play-label').textContent = r ? 'BEENDEN' : 'SPIELEN';
   b.disabled = false;
 }
 
@@ -103,24 +131,26 @@ api.on('game:state', (s) => {
   }
 });
 
-$('#play').addEventListener('click', async () => {
+async function play(server) {
   if (state.running) { api.stop(); return; }
   const b = $('#play');
   b.disabled = true;
-  b.textContent = 'BITTE WARTEN …';
+  $('#play-label').textContent = 'BITTE WARTEN';
+  showPage('home');
   try {
-    const res = await api.play(selectedProfile().id);
-    if (res.note) toast(res.note, false, 8000);
+    const res = await api.play(selectedProfile().id, server || null);
+    if (res.note) toast(res.note, false, 9000);
     if (res.problems && res.problems.length) toast('Einige Inhalte konnten nicht geladen werden: ' + res.problems.join(' | '), true, 10000);
-    if (res.mode === 'official') { b.disabled = false; b.textContent = 'SPIELEN'; }
+    if (res.mode === 'official') { b.disabled = false; $('#play-label').textContent = 'SPIELEN'; }
   } catch (e) {
     toast(errText(e), true, 10000);
     $('#progress-text').textContent = 'Fehler';
     $('.progress').classList.remove('indeterminate');
     b.disabled = false;
-    b.textContent = 'SPIELEN';
+    $('#play-label').textContent = 'SPIELEN';
   }
-});
+}
+$('#play').addEventListener('click', () => play());
 
 // ---------------- Profile ----------------
 function renderProfiles() {
@@ -134,11 +164,13 @@ function renderProfiles() {
       <div class="pactions">
         <button class="ghost" data-act="select">Auswählen</button>
         <button class="ghost" data-act="edit">Bearbeiten</button>
+        <button class="ghost" data-act="folder" title="Spielordner öffnen">📁</button>
       </div>
     </div>`).join('');
   $$('#profile-grid .pcard').forEach((c) => {
     c.querySelector('[data-act=select]').onclick = async () => { state.profiles = await api.profiles.select(c.dataset.id); renderAll(); toast('Profil ausgewählt'); };
     c.querySelector('[data-act=edit]').onclick = () => openProfileEditor(state.profiles.profiles.find((p) => p.id === c.dataset.id));
+    c.querySelector('[data-act=folder]').onclick = () => api.profiles.folder(c.dataset.id, '');
   });
 }
 
@@ -364,14 +396,20 @@ async function renderCosmetics() {
 // ---------------- Konto ----------------
 function renderAccount() {
   const a = state.account;
-  $('#account-name').textContent = a ? a.name : 'Nicht angemeldet';
-  $('#account-sub').textContent = a ? 'Microsoft-Konto' : 'Klicken zum Anmelden';
+  $('#account-name').textContent = a ? a.name : 'Anmelden';
   $('#account-avatar').src = a ? `https://mc-heads.net/avatar/${a.uuid}/64` : 'icon.png';
+  $('#account-menu').innerHTML = a
+    ? `<button disabled><span class="mi">✔</span><span>${esc(a.name)}<small>Microsoft-Konto</small></span></button><hr><button id="menu-logout"><span class="mi">⎋</span><span>Abmelden</span></button>`
+    : `<button id="menu-login"><span class="mi">🔑</span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`;
+  const ml = $('#menu-login');
+  if (ml) ml.onclick = startLogin;
+  const mo = $('#menu-logout');
+  if (mo) mo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   $('#acc-box').innerHTML = a
     ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Angemeldet</div></div></div><button class="ghost" id="acc-logout">Abmelden</button>`
     : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Novara Launcher zu starten.</p><div class="row"><button class="primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
   const lo = $('#acc-logout');
-  if (lo) lo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); });
+  if (lo) lo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   const li = $('#acc-login');
   if (li) li.onclick = startLogin;
 }
@@ -385,6 +423,7 @@ api.on('auth:done', (acc) => {
   state.account = acc;
   ownCosmetics = null;
   renderAccount();
+  loadSkin();
   toast(`Angemeldet als ${acc.name}`);
 });
 api.on('auth:error', (e) => {
@@ -436,12 +475,165 @@ async function loadOverview() {
   const st = $('#server-status');
   const online = overview && overview.online;
   st.className = 'server-status ' + (online ? 'ok' : 'bad');
-  st.querySelector('span').textContent = online ? `Online • ${overview.players} Spieler` : 'Novara-Dienst offline';
-  $('#news').innerHTML = online && overview.news.length
-    ? overview.news.map((n) => `<article><time>${esc(n.date)}</time><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p></article>`).join('')
-    : '<p class="muted">Gerade keine Neuigkeiten.</p>';
+  st.querySelector('span').textContent = online ? `${overview.players} Novara-Spieler online` : 'Novara-Dienst offline';
+  const news = online && overview.news.length ? overview.news.slice(0, 4) : [{ title: 'Willkommen bei Novara', text: 'Rechte Shift-Taste im Spiel öffnet das Novara-Menü.', date: '' }];
+  const icons = ['✦', '🎉', '🛠', '🐾'];
+  $('#news').innerHTML = news.map((n, i) => `
+    <div class="ncard">
+      ${n.image ? `<div class="nimg" style="background-image:url('${esc(n.image)}')"></div>` : `<div class="nimg gen">${icons[i % icons.length]}</div>`}
+      <div class="nbody"><b>${esc(n.title)}</b>${n.date ? `<time>${esc(n.date)}</time>` : ''}<p>${esc(n.text)}</p></div>
+    </div>`).join('');
   if ($('#page-cosmetics').classList.contains('active')) renderCosmetics();
 }
+
+// ---------------- 3D-Skin ----------------
+let viewerHome = null, viewerSkins = null, currentSkin = null, previewBytes = null;
+
+function makeViewer(canvas, w, h) {
+  if (!window.skinview3d) return null;
+  try {
+    const v = new skinview3d.SkinViewer({ canvas, width: w, height: h });
+    v.animation = new skinview3d.IdleAnimation();
+    v.autoRotate = true;
+    v.autoRotateSpeed = 0.6;
+    v.controls.enableZoom = false;
+    v.fov = 45;
+    v.zoom = 0.85;
+    v.globalLight.intensity = 3;
+    v.cameraLight.intensity = 0.8;
+    return v;
+  } catch (e) {
+    console.warn('3D-Ansicht nicht verfügbar', e);
+    return null;
+  }
+}
+
+function initSkinViewers() {
+  viewerHome = makeViewer($('#skin-canvas'), 340, 400);
+  viewerSkins = makeViewer($('#skin-canvas-2'), 380, 460);
+  if (viewerSkins) viewerSkins.autoRotate = false;
+  $$('[data-anim]').forEach((b) => (b.onclick = () => {
+    if (!viewerSkins) return;
+    const map = { idle: 'IdleAnimation', walk: 'WalkingAnimation', run: 'RunningAnimation', fly: 'FlyingAnimation' };
+    viewerSkins.animation = new skinview3d[map[b.dataset.anim]]();
+  }));
+}
+
+/** Animierte Capes (64x32*n): erstes Bild ausschneiden. */
+function firstCapeFrame(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      if (img.height <= img.width / 2) { resolve(dataUrl); return; }
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.width / 2;
+      c.getContext('2d').drawImage(img, 0, 0);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+async function applySkin(v, data) {
+  if (!v || !data) return;
+  await v.loadSkin(data.skin, { model: data.slim ? 'slim' : 'default' });
+  if (data.cape) {
+    const cape = await firstCapeFrame(data.cape);
+    if (cape) await v.loadCape(cape); else v.resetCape();
+  } else v.resetCape();
+}
+
+async function loadSkin() {
+  const data = await api.skin.get().catch(() => null);
+  if (!data) return;
+  currentSkin = data;
+  $('#nametag-name').textContent = data.name;
+  await applySkin(viewerHome, data);
+  if (!previewBytes) await applySkin(viewerSkins, data);
+  const logged = !!state.account;
+  $('#skin-hint').textContent = logged
+    ? 'Der neue Skin wird direkt bei Mojang gespeichert und ist dann überall sichtbar.'
+    : 'Zum Ändern des Skins musst du im Launcher angemeldet sein (geht nach der Mojang-Freischaltung).';
+}
+
+$('#skin-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const buf = await f.arrayBuffer();
+  previewBytes = new Uint8Array(buf);
+  const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+  if (viewerSkins) await viewerSkins.loadSkin(url, { model: $('#skin-variant').value === 'slim' ? 'slim' : 'default' });
+  $('#skin-file').nextElementSibling.textContent = f.name;
+  $('#skin-apply').disabled = false;
+});
+$('#skin-variant').addEventListener('change', async () => {
+  if (previewBytes && viewerSkins) {
+    const url = URL.createObjectURL(new Blob([previewBytes], { type: 'image/png' }));
+    await viewerSkins.loadSkin(url, { model: $('#skin-variant').value === 'slim' ? 'slim' : 'default' });
+  }
+});
+$('#skin-apply').onclick = () => guard(async () => {
+  await api.skin.upload(Array.from(previewBytes), $('#skin-variant').value);
+  toast('Skin geändert!');
+  previewBytes = null;
+  $('#skin-apply').disabled = true;
+  setTimeout(loadSkin, 1500);
+});
+$('#skin-reset').onclick = async () => { previewBytes = null; $('#skin-apply').disabled = true; $('#skin-file').nextElementSibling.textContent = 'Skin-Datei auswählen …'; await applySkin(viewerSkins, currentSkin); };
+$('#set-skinName').addEventListener('change', async () => {
+  state.settings.skinName = $('#set-skinName').value.trim();
+  state.settings = await api.saveSettings(state.settings);
+  loadSkin();
+});
+
+// ---------------- Quick Join ----------------
+let serverStatus = [];
+
+function renderServers() {
+  const list = state.settings.servers || [];
+  $('#qj-list').innerHTML = list.map((sv, i) => {
+    const st = serverStatus[i] || {};
+    const bars = !st.online ? '' : st.ping < 80 ? 'b4' : st.ping < 150 ? 'b3' : st.ping < 300 ? 'b2' : 'b1';
+    const icon = st.favicon ? `<img src="${esc(st.favicon)}" alt="">` : `<span class="sicon">${esc((sv.name || '?')[0].toUpperCase())}</span>`;
+    const count = st.online ? `${st.players}/${st.max}` : st.online === false ? 'offline' : '…';
+    return `<button class="srv" data-i="${i}" title="${esc(st.motd || sv.address)}">
+      ${icon}
+      <span class="sname"><b>${esc(sv.name)}</b><small>${esc(sv.address)}</small></span>
+      <span class="scount">${count}</span><span class="bars ${bars}"><i></i><i></i><i></i><i></i></span>
+      <span class="srm" data-rm="${i}" title="Entfernen">✕</span>
+    </button>`;
+  }).join('') || '<p class="muted">Noch keine Server.</p>';
+  $$('#qj-list .srv').forEach((b) => (b.onclick = (e) => {
+    const i = Number(b.dataset.i);
+    if (e.target.dataset.rm !== undefined) {
+      state.settings.servers.splice(i, 1);
+      serverStatus.splice(i, 1);
+      api.saveSettings(state.settings);
+      renderServers();
+      return;
+    }
+    const sv = state.settings.servers[i];
+    toast(`Starte ${selectedProfile().name} und verbinde mit ${sv.name} …`);
+    play(sv);
+  }));
+}
+
+async function pingServers() {
+  serverStatus = await api.servers.ping(state.settings.servers || []).catch(() => []);
+  renderServers();
+}
+
+$('#qj-add').onclick = () => { $('#sv-name').value = ''; $('#sv-address').value = ''; $('#server-modal').classList.remove('hidden'); };
+$('#sv-cancel').onclick = () => $('#server-modal').classList.add('hidden');
+$('#sv-save').onclick = async () => {
+  const address = $('#sv-address').value.trim();
+  if (!address) return;
+  state.settings.servers = [...(state.settings.servers || []), { name: $('#sv-name').value.trim() || address, address }];
+  state.settings = await api.saveSettings(state.settings);
+  $('#server-modal').classList.add('hidden');
+  pingServers();
+};
 
 function renderAll() {
   renderHome();
@@ -457,6 +649,13 @@ function renderAll() {
   renderAccount();
   renderAll();
   $('#about').textContent = `Novara Launcher ${data.version} • Novara Client für Minecraft ${data.novaraVersion}`;
+  $('#top-version').textContent = 'v' + data.version;
+  $('#set-skinName').value = state.settings.skinName || '';
+  initSkinViewers();
+  loadSkin();
+  renderServers();
+  pingServers();
+  setInterval(pingServers, 60_000);
   loadOverview();
   setInterval(loadOverview, 60_000);
 })();

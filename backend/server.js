@@ -221,6 +221,15 @@ async function handle(req, res) {
     return send(res, 200, { capes: listCapes() });
   }
 
+  // Oeffentliche Cosmetics eines Spielers (fuer die 3D-Vorschau im Launcher)
+  const cm = p.match(/^\/api\/cosmetics\/([0-9a-fA-F-]{32,36})$/);
+  if (req.method === 'GET' && cm) {
+    const id = normUuid(cm[1]);
+    const u = id && data.users[id];
+    if (!u) return send(res, 200, {});
+    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null });
+  }
+
   if (req.method === 'GET' && p === '/api/catalog') {
     return send(res, 200, { capes: listCapes(), ...CATALOG });
   }
@@ -261,7 +270,9 @@ async function handle(req, res) {
     if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
     const body = await readBody(req);
     if (!body.title) return send(res, 400, { error: 'title fehlt' });
-    data.news.unshift({ title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) });
+    const item = { title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) };
+    if (body.image && /^https:\/\//.test(String(body.image))) item.image = String(body.image);
+    data.news.unshift(item);
     save();
     return send(res, 200, { ok: true });
   }

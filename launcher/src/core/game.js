@@ -250,6 +250,13 @@ function buildArgs(prep, profile, account, opts = {}) {
     resolution_height: String(opts.height || 480),
   };
   const features = { has_custom_resolution: !!(opts.width && opts.height), is_demo_user: false };
+  // Quick Join: direkt auf einen Server verbinden
+  const server = opts.server ? String(opts.server).trim() : '';
+  const supportsQuickPlay = m.arguments && JSON.stringify(m.arguments.game || []).includes('quickPlayMultiplayer');
+  if (server && supportsQuickPlay) {
+    features.is_quick_play_multiplayer = true;
+    vars.quickPlayMultiplayer = server.includes(':') ? server : server + ':25565';
+  }
 
   const jvm = [];
   const game = [];
@@ -262,6 +269,10 @@ function buildArgs(prep, profile, account, opts = {}) {
     if (features.has_custom_resolution) game.push('--width', '${resolution_width}', '--height', '${resolution_height}');
   }
   if (opts.fullscreen) game.push('--fullscreen');
+  if (server && !supportsQuickPlay) {
+    const [h, port] = server.split(':');
+    game.push('--server', h, '--port', port || '25565');
+  }
 
   const ram = Math.max(1, Number(profile.ram) || 4);
   const extra = String(profile.jvmArgs || '').split(' ').filter(Boolean);
