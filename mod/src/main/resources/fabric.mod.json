@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "novara",
+  "version": "${version}",
+  "name": "Novara Client",
+  "description": "PvP- und Komfort-Client: HUD-Editor, Zoom, Freelook, Minimap, Waypoints, Capes und mehr.",
+  "authors": ["flutlup"],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/novara/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["de.flutlup.novara.NovaraClient"]
+  },
+  "mixins": ["novara.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

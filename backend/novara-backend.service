@@ -1,0 +1,19 @@
+# Als Dienst auf Linux einrichten:
+#   sudo cp novara-backend.service /etc/systemd/system/
+#   (Pfad und Benutzer unten anpassen)
+#   sudo systemctl enable --now novara-backend
+[Unit]
+Description=Novara Client Backend
+After=network-online.target
+
+[Service]
+Type=simple
+User=leon
+WorkingDirectory=/home/leon/novara-client/backend
+ExecStart=/usr/bin/node server.js
+Environment=PORT=8787
+Environment=ADMIN_KEY=hier-ein-geheimes-passwort
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,140 @@
+package de.flutlup.novara;
+
+import de.flutlup.novara.config.ConfigManager;
+import de.flutlup.novara.cosmetics.CosmeticsManager;
+import de.flutlup.novara.gui.ClickGuiScreen;
+import de.flutlup.novara.gui.HudEditorScreen;
+import de.flutlup.novara.hud.HudElement;
+import de.flutlup.novara.hud.impl.WaypointHud;
+import de.flutlup.novara.module.Module;
+import de.flutlup.novara.module.ModuleManager;
+import de.flutlup.novara.module.impl.AutoGGModule;
+import de.flutlup.novara.module.impl.FullbrightModule;
+import de.flutlup.novara.util.TpsTracker;
+import de.flutlup.novara.waypoint.WaypointCommand;
+import de.flutlup.novara.waypoint.WaypointManager;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class NovaraClient implements ClientModInitializer {
+    public static final String MOD_ID = "novara";
+    public static final Logger LOGGER = LoggerFactory.getLogger("Novara");
+
+    public static KeyBinding menuKey;
+    public static KeyBinding zoomKey;
+    public static KeyBinding freelookKey;
+
+    private static final Map<Module, Boolean> KEY_STATE = new HashMap<>();
+    private static boolean started;
+    private static boolean wasDead;
+
+    @Override
+    public void onInitializeClient() {
+        ModuleManager.init();
+
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.novara"));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "category.novara"));
+        freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.novara"));
+
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            ConfigManager.load();
+            started = true;
+            LOGGER.info("Novara Client gestartet – {} Module geladen", ModuleManager.all().size());
+        });
+
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            ConfigManager.save();
+            // Helligkeit zuruecksetzen, damit options.txt gueltig bleibt
+            FullbrightModule fb = ModuleManager.get(FullbrightModule.class);
+            if (fb.isEnabled()) fb.onDisable();
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(NovaraClient::tick);
+
+        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.options.hudHidden || mc.currentScreen instanceof HudEditorScreen) return;
+            if (mc.getDebugHud().shouldShowDebugHud()) return;
+            for (HudElement h : ModuleManager.huds()) {
+                if (h.isEnabled()) h.renderAt(ctx, false);
+            }
+        });
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> WaypointCommand.register(dispatcher));
+
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) ModuleManager.get(AutoGGModule.class).onChat(message.getString());
+        });
+        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) ->
+                ModuleManager.get(AutoGGModule.class).onChat(message.getString()));
+
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> TpsTracker.reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            CosmeticsManager.onDisconnect();
+            ConfigManager.save();
+        });
+    }
+
+    private static void tick(MinecraftClient mc) {
+        if (!started) return;
+
+        while (menuKey.wasPressed()) {
+            if (mc.currentScreen == null) mc.setScreen(new ClickGuiScreen());
+        }
+
+        // Eigene Tasten der Module
+        long window = mc.getWindow().getHandle();
+        for (Module m : ModuleManager.all()) {
+            if (m.getKey() < 0) continue;
+            boolean down = mc.currentScreen == null && InputUtil.isKeyPressed(window, m.getKey());
+            boolean before = KEY_STATE.getOrDefault(m, false);
+            if (down && !before) {
+                m.toggle();
+                if (mc.player != null) {
+                    mc.player.sendMessage(Text.literal(m.getName() + ": ").formatted(Formatting.GRAY)
+                            .append(m.isEnabled() ? Text.literal("AN").formatted(Formatting.GREEN) : Text.literal("AUS").formatted(Formatting.RED)), true);
+                }
+            }
+            KEY_STATE.put(m, down);
+        }
+
+        for (Module m : ModuleManager.all()) {
+            if (!m.isEnabled()) continue;
+            try {
+                m.onTick();
+            } catch (Exception e) {
+                LOGGER.error("Fehler im Modul {}", m.getName(), e);
+            }
+        }
+
+        if (mc.player != null) {
+            // Automatischer Todespunkt
+            boolean dead = mc.player.isDead();
+            if (dead && !wasDead && ModuleManager.get(WaypointHud.class).deathPoint.isOn()) {
+                BlockPos p = mc.player.getBlockPos();
+                WaypointManager.add("Tod", p.getX(), p.getY(), p.getZ());
+                ConfigManager.save();
+            }
+            wasDead = dead;
+            CosmeticsManager.tick();
+        }
+    }
+}

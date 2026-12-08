@@ -1,0 +1,278 @@
+package de.flutlup.novara.gui;
+
+import de.flutlup.novara.config.ConfigManager;
+import de.flutlup.novara.module.Category;
+import de.flutlup.novara.module.Module;
+import de.flutlup.novara.module.ModuleManager;
+import de.flutlup.novara.module.setting.BoolSetting;
+import de.flutlup.novara.module.setting.ColorSetting;
+import de.flutlup.novara.module.setting.ModeSetting;
+import de.flutlup.novara.module.setting.Setting;
+import de.flutlup.novara.module.setting.SliderSetting;
+import de.flutlup.novara.util.FpsBoost;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/** Hauptmenue des Clients (Rechte Shift-Taste). */
+public class ClickGuiScreen extends Screen {
+    private static Category selected = Category.HUD;
+    private static final Set<Module> EXPANDED = new HashSet<>();
+
+    private final List<Region> regions = new ArrayList<>();
+    private SliderSetting dragging;
+    private ColorSetting draggingColor;
+    private int dragX, dragW;
+    private Module listening;
+    private double scroll;
+    private int contentHeight, viewHeight;
+    private String toast;
+    private long toastUntil;
+
+    private record Region(int x, int y, int w, int h, Consumer<Integer> onClick) {}
+
+    public ClickGuiScreen() { super(Text.literal("Novara Client")); }
+
+    @Override public boolean shouldPause() { return false; }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+        regions.clear();
+
+        int w = Math.min(470, width - 20), h = Math.min(290, height - 20);
+        int x = (width - w) / 2, y = (height - h) / 2;
+        int side = 118;
+
+        // Fenster
+        ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x60000000);
+        ctx.fill(x, y, x + w, y + h, Theme.BG);
+        ctx.fill(x, y, x + side, y + h, Theme.SIDEBAR);
+        Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
+
+        // Logo
+        ctx.drawText(textRenderer, "✦ NOVARA", x + 12, y + 12, Theme.ACCENT, true);
+        ctx.drawText(textRenderer, "CLIENT", x + 12 + textRenderer.getWidth("✦ NOVARA "), y + 12, Theme.TEXT, true);
+
+        // Kategorien
+        int cy = y + 34;
+        for (Category c : Category.values()) {
+            boolean sel = c == selected;
+            boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 18);
+            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF2A2140);
+            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1A24);
+            if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 15, Theme.ACCENT);
+            ctx.drawText(textRenderer, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
+            final Category cat = c;
+            regions.add(new Region(x + 6, cy, side - 12, 18, b -> { selected = cat; scroll = 0; }));
+            cy += 21;
+        }
+
+        // Aktionen unten in der Seitenleiste
+        int by = y + h - 4;
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Screenshots", mouseX, mouseY,
+                () -> {
+                    java.io.File dir = new java.io.File(client.runDirectory, "screenshots");
+                    dir.mkdirs();
+                    Util.getOperatingSystem().open(dir);
+                });
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "⚡ FPS-Boost", mouseX, mouseY, () -> {
+            FpsBoost.apply();
+            showToast("FPS-Boost angewendet");
+        });
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Cosmetics", mouseX, mouseY, () -> client.setScreen(new CosmeticsScreen(this)));
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "HUD bearbeiten", mouseX, mouseY, () -> client.setScreen(new HudEditorScreen(this)));
+
+        // Inhalt
+        int cx = x + side + 8, cw = w - side - 16;
+        int top = y + 10;
+        viewHeight = h - 20;
+        ctx.enableScissor(cx, top, cx + cw, top + viewHeight);
+        int ry = top - (int) scroll;
+        for (Module m : ModuleManager.byCategory(selected)) {
+            ry = drawModule(ctx, m, cx, ry, cw, mouseX, mouseY, top, top + viewHeight);
+            ry += 4;
+        }
+        ctx.disableScissor();
+        contentHeight = ry + (int) scroll - top;
+
+        // Scrollbalken
+        if (contentHeight > viewHeight) {
+            int barH = Math.max(20, viewHeight * viewHeight / contentHeight);
+            int barY = top + (int) ((viewHeight - barH) * (scroll / (contentHeight - viewHeight)));
+            ctx.fill(x + w - 5, barY, x + w - 3, barY + barH, 0x80FFFFFF);
+        }
+
+        if (toast != null && System.currentTimeMillis() < toastUntil) {
+            int tw = textRenderer.getWidth(toast) + 16;
+            Theme.roundRect(ctx, (width - tw) / 2, y + h + 6, tw, 16, Theme.ACCENT);
+            ctx.drawText(textRenderer, toast, (width - tw) / 2 + 8, y + h + 10, Theme.TEXT, false);
+        }
+    }
+
+    private void sideButton(DrawContext ctx, int x, int y, int w, String label, int mx, int my, Runnable action) {
+        boolean hover = Theme.inside(mx, my, x, y, w, 17);
+        Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF2A2140 : 0xFF1A1A24);
+        ctx.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + 5, Theme.TEXT, false);
+        regions.add(new Region(x, y, w, 17, b -> action.run()));
+    }
+
+    private void showToast(String text) { toast = text; toastUntil = System.currentTimeMillis() + 2000; }
+
+    private boolean visible(int y, int h, int top, int bottom) { return y + h > top && y < bottom; }
+
+    private int drawModule(DrawContext ctx, Module m, int x, int y, int w, int mx, int my, int top, int bottom) {
+        boolean open = EXPANDED.contains(m);
+        int headH = 30;
+        boolean hover = Theme.inside(mx, my, x, y, w, headH) && my >= top && my < bottom;
+        Theme.roundRect(ctx, x, y, w, headH, hover ? Theme.CARD_HOVER : Theme.CARD);
+        ctx.drawText(textRenderer, m.getName(), x + 8, y + 6, m.isEnabled() ? Theme.TEXT : 0xFFD1D5DB, false);
+        String desc = trim(m.getDescription(), w - 70);
+        ctx.drawText(textRenderer, desc, x + 8, y + 18, Theme.MUTED, false);
+        Theme.toggle(ctx, x + w - 30, y + 10, m.isEnabled());
+        ctx.drawText(textRenderer, open ? "▾" : "▸", x + w - 42, y + 11, Theme.MUTED, false);
+        if (visible(y, headH, top, bottom)) {
+            regions.add(new Region(x + w - 34, y, 34, headH, b -> m.toggle()));
+            regions.add(new Region(x, y, w - 34, headH, b -> {
+                if (!EXPANDED.remove(m)) EXPANDED.add(m);
+            }));
+        }
+        y += headH;
+        if (!open) return y;
+
+        // Einstellungen
+        int sx = x + 10, sw = w - 20;
+        int rowH = 16;
+        ctx.fill(x, y, x + w, y + 2, Theme.CARD);
+        y += 2;
+        for (Setting<?> s : m.getSettings()) {
+            ctx.fill(x, y, x + w, y + rowH, 0xFF17171F);
+            ctx.drawText(textRenderer, s.getName(), sx, y + 4, 0xFFD1D5DB, false);
+            boolean vis = visible(y, rowH, top, bottom);
+            if (s instanceof BoolSetting b) {
+                Theme.toggle(ctx, sx + sw - 22, y + 3, b.isOn());
+                if (vis) regions.add(new Region(sx, y, sw, rowH, btn -> b.toggle()));
+            } else if (s instanceof SliderSetting sl) {
+                int tw = 110, tx = sx + sw - tw;
+                ctx.drawText(textRenderer, sl.display(), tx - 6 - textRenderer.getWidth(sl.display()), y + 4, Theme.MUTED, false);
+                ctx.fill(tx, y + 7, tx + tw, y + 9, Theme.OFF);
+                int kx = tx + (int) (sl.getPercent() * tw);
+                ctx.fill(tx, y + 7, kx, y + 9, Theme.ACCENT);
+                ctx.fill(kx - 2, y + 4, kx + 2, y + 12, 0xFFFFFFFF);
+                if (vis) regions.add(new Region(tx - 3, y, tw + 6, rowH, btn -> {
+                    dragging = sl; dragX = tx; dragW = tw;
+                }));
+            } else if (s instanceof ModeSetting md) {
+                String label = "‹ " + md.get() + " ›";
+                int lw = textRenderer.getWidth(label);
+                ctx.drawText(textRenderer, label, sx + sw - lw, y + 4, Theme.ACCENT_2, false);
+                if (vis) regions.add(new Region(sx, y, sw, rowH, btn -> md.cycle(btn == 1 ? -1 : 1)));
+            } else if (s instanceof ColorSetting col) {
+                int tw = 90, tx = sx + sw - tw - 40;
+                for (int i = 0; i < tw; i++) {
+                    ctx.fill(tx + i, y + 5, tx + i + 1, y + 11, ColorSetting.hsb(i / (float) tw, 0.8f, 1f));
+                }
+                int kx = tx + (int) (col.getHue() * tw);
+                ctx.fill(kx - 1, y + 3, kx + 1, y + 13, 0xFFFFFFFF);
+                ctx.fill(sx + sw - 34, y + 3, sx + sw - 22, y + 13, col.color());
+                ctx.drawText(textRenderer, col.isChroma() ? "RGB" : "W", sx + sw - 18, y + 4, col.isChroma() ? Theme.ACCENT_2 : Theme.MUTED, false);
+                if (vis) {
+                    regions.add(new Region(tx, y, tw, rowH, btn -> { draggingColor = col; dragX = tx; dragW = tw; }));
+                    regions.add(new Region(sx + sw - 20, y, 20, rowH, btn -> { if (btn == 1) col.setWhite(); else col.toggleChroma(); }));
+                    regions.add(new Region(sx + sw - 34, y, 12, rowH, btn -> col.setWhite()));
+                }
+            }
+            y += rowH;
+        }
+        // Tastenbelegung
+        ctx.fill(x, y, x + w, y + rowH, 0xFF17171F);
+        ctx.drawText(textRenderer, "Taste zum Umschalten", sx, y + 4, 0xFFD1D5DB, false);
+        String keyName = listening == m ? "… Taste drücken" : (m.getKey() < 0 ? "keine" : keyName(m.getKey()));
+        int kw = textRenderer.getWidth("[" + keyName + "]");
+        ctx.drawText(textRenderer, "[" + keyName + "]", sx + sw - kw, y + 4, listening == m ? Theme.ACCENT : Theme.ACCENT_2, false);
+        if (visible(y, rowH, top, bottom)) {
+            regions.add(new Region(sx, y, sw, rowH, btn -> {
+                if (btn == 1) { m.setKey(-1); listening = null; }
+                else listening = m;
+            }));
+        }
+        y += rowH;
+        ctx.fill(x, y, x + w, y + 2, 0xFF17171F);
+        return y + 2;
+    }
+
+    private String keyName(int key) {
+        try {
+            return InputUtil.Type.KEYSYM.createFromCode(key).getLocalizedText().getString().toUpperCase(Locale.ROOT);
+        } catch (Exception e) {
+            return "#" + key;
+        }
+    }
+
+    private String trim(String s, int maxW) {
+        if (textRenderer.getWidth(s) <= maxW) return s;
+        while (s.length() > 3 && textRenderer.getWidth(s + "…") > maxW) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        for (int i = regions.size() - 1; i >= 0; i--) {
+            Region r = regions.get(i);
+            if (Theme.inside(mx, my, r.x(), r.y(), r.w(), r.h())) {
+                r.onClick().accept(button);
+                if (dragging != null) dragging.setFromPercent((mx - dragX) / dragW);
+                if (draggingColor != null) draggingColor.setHue((float) ((mx - dragX) / dragW));
+                return true;
+            }
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (dragging != null) { dragging.setFromPercent((mx - dragX) / dragW); return true; }
+        if (draggingColor != null) { draggingColor.setHue((float) ((mx - dragX) / dragW)); return true; }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        dragging = null;
+        draggingColor = null;
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        scroll = Math.max(0, Math.min(Math.max(0, contentHeight - viewHeight), scroll - v * 18));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (listening != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) listening.setKey(-1);
+            else listening.setKey(keyCode);
+            listening = null;
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public void removed() {
+        ConfigManager.save();
+        super.removed();
+    }
+}

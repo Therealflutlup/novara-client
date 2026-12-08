@@ -1,0 +1,60 @@
+{
+  "name": "novara-launcher",
+  "productName": "Novara Launcher",
+  "version": "1.0.0",
+  "description": "Launcher für den Novara Minecraft Client",
+  "author": "flutlup",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "de.flutlup.novara.launcher",
+    "productName": "Novara Launcher",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Novara Launcher",
+      "artifactName": "Novara-Launcher-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Novara-Launcher-Portable-${version}.${ext}"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Therealflutlup/novara-client.git"
+  }
+}

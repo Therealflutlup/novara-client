@@ -1,0 +1,238 @@
+// Novara Backend – Capes, Online-Status und News für den Novara Client.
+// Läuft mit Node.js 18 oder neuer, ohne zusätzliche Pakete:  node server.js
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT || 8787);
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const CAPES_DIR = process.env.CAPES_DIR || path.join(__dirname, 'capes');
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const SESSION_SERVER = process.env.SESSION_SERVER || 'https://sessionserver.mojang.com';
+const ONLINE_WINDOW_MS = 3 * 60 * 1000; // wer sich 3 Minuten nicht meldet, gilt als offline
+
+// ---------- Daten ----------
+let data = { users: {}, news: [] };
+try {
+  data = Object.assign(data, JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+} catch {
+  data.news = [{
+    title: 'Willkommen beim Novara Client!',
+    text: 'Rechte Shift-Taste öffnet das Menü. Capes findest du unter Cosmetics.',
+    date: new Date().toISOString().slice(0, 10),
+  }];
+}
+
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.renameSync(tmp, DATA_FILE);
+  }, 500);
+}
+
+const challenges = new Map(); // serverId -> Ablaufzeit
+const tokens = new Map();     // token -> uuid
+const lastSeen = new Map();   // uuid -> Zeit
+for (const [uuid, u] of Object.entries(data.users)) if (u.token) tokens.set(u.token, uuid);
+
+// ---------- Hilfsfunktionen ----------
+function send(res, status, body, headers = {}) {
+  const isBuf = Buffer.isBuffer(body);
+  res.writeHead(status, Object.assign({
+    'Content-Type': isBuf ? 'application/octet-stream' : 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  }, headers));
+  res.end(isBuf ? body : JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 64 * 1024) { reject(new Error('zu groß')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
+      catch { reject(new Error('ungültiges JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function normUuid(s) {
+  const hex = String(s || '').replace(/-/g, '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(hex)) return null;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function auth(req) {
+  const h = req.headers.authorization || '';
+  const t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  return tokens.get(t) || null;
+}
+
+function listCapes() {
+  try {
+    return fs.readdirSync(CAPES_DIR)
+      .filter((f) => /^[a-z0-9_-]+\.png$/.test(f))
+      .map((f) => f.slice(0, -4))
+      .sort()
+      .map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ') }));
+  } catch { return []; }
+}
+
+function onlineCount() {
+  const now = Date.now();
+  let n = 0;
+  for (const t of lastSeen.values()) if (now - t < ONLINE_WINDOW_MS) n++;
+  return n;
+}
+
+// Einfaches Rate-Limit pro IP
+const hits = new Map();
+function limited(ip) {
+  const now = Date.now();
+  const e = hits.get(ip) || { n: 0, t: now };
+  if (now - e.t > 60_000) { e.n = 0; e.t = now; }
+  e.n++;
+  hits.set(ip, e);
+  return e.n > 300;
+}
+
+// ---------- Routen ----------
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  if (limited(req.socket.remoteAddress)) return send(res, 429, { error: 'Zu viele Anfragen' });
+
+  if (req.method === 'GET' && p === '/') {
+    return send(res, 200, { name: 'Novara Backend', online: onlineCount(), capes: listCapes().length });
+  }
+
+  // 1) Client holt eine Zufalls-ID ...
+  if (req.method === 'GET' && p === '/api/challenge') {
+    const serverId = crypto.randomBytes(16).toString('hex');
+    challenges.set(serverId, Date.now() + 60_000);
+    return send(res, 200, { serverId });
+  }
+
+  // 2) ... meldet sich damit bei Mojang an, und wir prüfen das hier (wie ein echter Minecraft-Server).
+  if (req.method === 'POST' && p === '/api/login') {
+    const body = await readBody(req);
+    const { username, serverId } = body;
+    const exp = challenges.get(serverId);
+    if (!exp || exp < Date.now()) return send(res, 400, { error: 'Challenge abgelaufen' });
+    challenges.delete(serverId);
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(username || '')) return send(res, 400, { error: 'Ungültiger Name' });
+
+    const check = await fetch(`${SESSION_SERVER}/session/minecraft/hasJoined?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`);
+    if (check.status !== 200) return send(res, 401, { error: 'Mojang-Prüfung fehlgeschlagen' });
+    const profile = await check.json();
+    const uuid = normUuid(profile.id);
+    if (!uuid) return send(res, 401, { error: 'Ungültiges Profil' });
+
+    const user = data.users[uuid] || { cape: null };
+    if (user.token) tokens.delete(user.token);
+    user.name = profile.name;
+    user.token = crypto.randomBytes(24).toString('hex');
+    user.lastLogin = new Date().toISOString();
+    data.users[uuid] = user;
+    tokens.set(user.token, uuid);
+    lastSeen.set(uuid, Date.now());
+    save();
+    console.log(`[login] ${profile.name} (${uuid})`);
+    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape });
+  }
+
+  if (req.method === 'POST' && p === '/api/heartbeat') {
+    const uuid = auth(req);
+    if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
+    lastSeen.set(uuid, Date.now());
+    return send(res, 200, { ok: true, online: onlineCount() });
+  }
+
+  if (req.method === 'POST' && p === '/api/users') {
+    const uuid = auth(req);
+    if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
+    lastSeen.set(uuid, Date.now());
+    const body = await readBody(req);
+    const list = Array.isArray(body.uuids) ? body.uuids.slice(0, 250) : [];
+    const now = Date.now();
+    const users = {};
+    for (const raw of list) {
+      const id = normUuid(raw);
+      if (!id || !data.users[id]) continue;
+      const online = now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
+      users[raw] = { online, cape: online ? data.users[id].cape || null : null };
+    }
+    return send(res, 200, { users, online: onlineCount() });
+  }
+
+  if (req.method === 'GET' && p === '/api/capes') {
+    return send(res, 200, { capes: listCapes() });
+  }
+
+  if (req.method === 'POST' && p === '/api/cosmetics') {
+    const uuid = auth(req);
+    if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
+    const body = await readBody(req);
+    const cape = String(body.cape || '');
+    if (cape && !listCapes().some((c) => c.id === cape)) return send(res, 400, { error: 'Unbekanntes Cape' });
+    data.users[uuid].cape = cape || null;
+    save();
+    return send(res, 200, { ok: true, cape: cape || null });
+  }
+
+  const capeMatch = p.match(/^\/capes\/([a-z0-9_-]+)\.png$/);
+  if (req.method === 'GET' && capeMatch) {
+    const file = path.join(CAPES_DIR, capeMatch[1] + '.png');
+    if (!fs.existsSync(file)) return send(res, 404, { error: 'Nicht gefunden' });
+    return send(res, 200, fs.readFileSync(file), { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' });
+  }
+
+  if (req.method === 'GET' && p === '/api/news') {
+    return send(res, 200, { news: data.news.slice(0, 20), online: onlineCount() });
+  }
+
+  // News posten (nur mit ADMIN_KEY):  curl -X POST -H "Authorization: Bearer KEY" -d '{"title":"..","text":".."}'
+  if (req.method === 'POST' && p === '/api/news') {
+    const h = req.headers.authorization || '';
+    if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
+    const body = await readBody(req);
+    if (!body.title) return send(res, 400, { error: 'title fehlt' });
+    data.news.unshift({ title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) });
+    save();
+    return send(res, 200, { ok: true });
+  }
+
+  return send(res, 404, { error: 'Nicht gefunden' });
+}
+
+// Abgelaufene Challenges aufräumen
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of challenges) if (v < now) challenges.delete(k);
+}, 60_000).unref();
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: 'Serverfehler' });
+  });
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Novara Backend läuft auf Port ${PORT}`));
+}
+module.exports = { server };

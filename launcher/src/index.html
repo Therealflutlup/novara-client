@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Novara Launcher</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img src="icon.png" alt=""> <span>NOVARA</span> <small>LAUNCHER</small></div>
+    <div class="win-buttons">
+      <button id="btn-min" title="Minimieren">—</button>
+      <button id="btn-max" title="Maximieren">▢</button>
+      <button id="btn-close" class="close" title="Schließen">✕</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <button class="nav active" data-page="home"><span>⌂</span>Start</button>
+      <button class="nav" data-page="mods"><span>▦</span>Mods</button>
+      <button class="nav" data-page="cosmetics"><span>✦</span>Cosmetics</button>
+      <button class="nav" data-page="settings"><span>⚙</span>Einstellungen</button>
+      <div class="spacer"></div>
+      <div class="server-status" id="server-status"><i></i><span>Server wird geprüft …</span></div>
+    </nav>
+
+    <main>
+      <!-- START -->
+      <section class="page active" id="page-home">
+        <div class="hero">
+          <div class="hero-text">
+            <h1>Novara <span>Client</span></h1>
+            <p>Minecraft <b id="game-version">1.21.4</b> • Fabric • FPS-Boost • HUD-Editor • Zoom • Freelook • Minimap • Capes</p>
+          </div>
+          <div class="play-box">
+            <button id="play" class="play">SPIELEN</button>
+            <div class="progress"><div id="progress-bar"></div></div>
+            <div id="progress-text" class="progress-text">Bereit</div>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h2>Neuigkeiten</h2>
+            <div id="news" class="news"><p class="muted">Lade …</p></div>
+          </div>
+          <div class="card">
+            <h2>So geht's</h2>
+            <ol class="steps">
+              <li>Auf <b>SPIELEN</b> klicken – Fabric und alle Mods werden installiert.</li>
+              <li>Der offizielle Minecraft Launcher öffnet sich.</li>
+              <li>Unten links das Profil <b>„Novara Client“</b> wählen und <b>Spielen</b> drücken.</li>
+              <li>Im Spiel öffnet die <b>rechte Shift-Taste</b> das Novara-Menü.</li>
+            </ol>
+            <div class="row">
+              <button class="ghost" data-folder="instance">Spielordner</button>
+              <button class="ghost" data-folder="screenshots">Screenshots</button>
+              <button class="ghost" data-folder="logs">Logs</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODS -->
+      <section class="page" id="page-mods">
+        <h1 class="page-title">Mods</h1>
+        <p class="muted">Diese Mods werden automatisch von Modrinth geladen und aktuell gehalten.</p>
+        <h3>Immer dabei</h3>
+        <div id="mods-required" class="mod-list"></div>
+        <h3>Optional</h3>
+        <div id="mods-optional" class="mod-list"></div>
+        <div class="row"><button class="ghost" data-folder="mods">Mods-Ordner öffnen</button></div>
+      </section>
+
+      <!-- COSMETICS -->
+      <section class="page" id="page-cosmetics">
+        <h1 class="page-title">Cosmetics</h1>
+        <p class="muted">Diese Capes gibt es auf deinem Novara-Server. Auswählen kannst du sie im Spiel: <b>Rechte Shift → Cosmetics</b>. Alle Novara-Spieler sehen dein Cape.</p>
+        <div id="capes" class="capes"></div>
+      </section>
+
+      <!-- EINSTELLUNGEN -->
+      <section class="page" id="page-settings">
+        <h1 class="page-title">Einstellungen</h1>
+        <div class="form">
+          <label>Arbeitsspeicher für Minecraft: <b id="ram-value">4 GB</b>
+            <input type="range" id="ram" min="2" max="16" step="1">
+          </label>
+          <label>Novara-Server (Backend)
+            <input type="text" id="backendUrl" placeholder="http://192.168.178.20:8787">
+            <small>Adresse deines Backends, z. B. dein Linux-Laptop. Für Freunde außerhalb deines WLANs brauchst du eine öffentliche Adresse.</small>
+          </label>
+          <label>GitHub-Repository mit dem Client
+            <input type="text" id="githubRepo" placeholder="Therealflutlup/novara-client">
+            <small>Der Launcher lädt die .jar aus dem neuesten Release dieses Repositorys.</small>
+          </label>
+          <label>Eigene Client-.jar (optional, statt GitHub)
+            <input type="text" id="localModJar" placeholder="C:\Users\...\novara-client-1.0.0.jar">
+          </label>
+          <label>Minecraft-Ordner (leer = Standard)
+            <input type="text" id="mcDir">
+          </label>
+          <label>Novara-Spielordner (leer = Standard)
+            <input type="text" id="instanceDir">
+          </label>
+          <label class="check"><input type="checkbox" id="closeOnLaunch"> Launcher nach dem Start schließen</label>
+          <div class="row">
+            <button id="save" class="primary">Speichern</button>
+            <button id="reinstall" class="ghost">Nur installieren / reparieren</button>
+          </div>
+          <p id="save-msg" class="muted"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>
