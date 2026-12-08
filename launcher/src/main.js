@@ -11,7 +11,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
 const DEFAULTS = {
   ram: 4,
-  backendUrl: 'http://localhost:8787',
+  backendUrl: 'https://linux-therealflutlup.tailafcfe1.ts.net:8443',
   githubRepo: 'Therealflutlup/novara-client',
   localModJar: '',
   mcDir: '',

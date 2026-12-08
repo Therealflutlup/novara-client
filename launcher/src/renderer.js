@@ -97,7 +97,7 @@ $('#ram').addEventListener('input', () => ($('#ram-value').textContent = $('#ram
 async function saveForm() {
   const s = state.settings;
   s.ram = Number($('#ram').value);
-  s.backendUrl = $('#backendUrl').value.trim() || 'http://localhost:8787';
+  s.backendUrl = $('#backendUrl').value.trim() || 'https://linux-therealflutlup.tailafcfe1.ts.net:8443';
   s.githubRepo = $('#githubRepo').value.trim();
   s.localModJar = $('#localModJar').value.trim().replace(/^"|"$/g, '');
   s.mcDir = $('#mcDir').value.trim();

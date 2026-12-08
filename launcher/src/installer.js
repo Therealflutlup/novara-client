@@ -233,7 +233,7 @@ async function install(settings, progress = () => {}, iconDataUrl = null) {
   await writeJson(manifestFile, newManifest);
 
   progress({ percent: 92, text: 'Einstellungen werden geschrieben …' });
-  await writeModConfig(instanceDir, settings.backendUrl || 'http://localhost:8787');
+  await writeModConfig(instanceDir, settings.backendUrl || 'https://linux-therealflutlup.tailafcfe1.ts.net:8443');
   await writeProfile(mcDir, instanceDir, fabric.id, settings, iconDataUrl);
 
   progress({ percent: 100, text: 'Fertig!' });

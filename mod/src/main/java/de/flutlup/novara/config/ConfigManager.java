@@ -21,7 +21,7 @@ import java.nio.file.StandardCopyOption;
 
 public final class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    public static final String DEFAULT_BACKEND = "http://localhost:8787";
+    public static final String DEFAULT_BACKEND = "https://linux-therealflutlup.tailafcfe1.ts.net:8443";
 
     /** Adresse des Cosmetics-Servers (wird vom Launcher gesetzt). */
     public static String backendUrl = DEFAULT_BACKEND;
