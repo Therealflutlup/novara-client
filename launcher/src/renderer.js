@@ -15,7 +15,7 @@ const BACKGROUNDS = [['nebula', 'Nebel'], ['ocean', 'Ozean'], ['sunset', 'Abend'
 const COSM_EMOJI = {
   hat: { crown: '👑', tophat: '🎩', halo: '😇', horns: '😈', partyhat: '🥳', catears: '🐱' },
   wings: { angel: '🕊', dragon: '🐉', fairy: '🧚', demon: '🦇' },
-  pet: { dog: '🐶', cat: '🐱', fox: '🦊', parrot: '🦜', axolotl: '🦎', bee: '🐝', allay: '🧞', frog: '🐸', rabbit: '🐰', panda: '🐼' },
+  pet: { dog: '🐶', cat: '🐱', fox: '🦊', parrot: '🦜', axolotl: '🦎', bee: '🐝', allay: '🧞', frog: '🐸', rabbit: '🐰', panda: '🐼', minigolem: '🗿' },
   aura: { hearts: '💕', notes: '🎵', flames: '🔥', stars: '✨', snow: '❄', magic: '🔮' },
 };
 
@@ -383,7 +383,7 @@ async function renderCosmetics() {
       if (it.animated) visual += `<style>@keyframes capeanim${idx}{from{background-position:-6px -6px}to{background-position:-6px -1542px}}</style>`;
     } else visual = `<div class="emoji">${(COSM_EMOJI[cosmSlot] || {})[it.id] || '✦'}</div>`;
     return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''}" data-id="${esc(it.id)}" ${canSelect ? '' : 'disabled'}>
-      ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}</button>`;
+      ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>✦ exklusiv für dich</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
     await api.cosmetics.select(cosmSlot, b.dataset.id);

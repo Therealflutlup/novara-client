@@ -7,7 +7,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.util.math.MathHelper;
@@ -71,6 +75,12 @@ public final class PetManager {
                     PETS.put(player.getUuid(), active);
                 }
                 follow(active.entity(), def, player);
+                // Mini-Golem: haelt dir eine Mohnblume hin, solange du schleichst
+                if (active.entity() instanceof IronGolemEntity golem) {
+                    boolean offer = player.isSneaking();
+                    if (offer && golem.getLookingAtVillagerTicks() < 20) golem.setLookingAtVillager(true);
+                    else if (!offer && golem.getLookingAtVillagerTicks() > 0) golem.setLookingAtVillager(false);
+                }
             }
         }
 
@@ -95,6 +105,10 @@ public final class PetManager {
             e.noClip = true;
             if (e instanceof PassiveEntity p && def.baby()) p.setBaby(true);
             if (e instanceof MobEntity m) m.setAiDisabled(true);
+            if (def.scale() != 1.0 && e instanceof LivingEntity le) {
+                EntityAttributeInstance scale = le.getAttributeInstance(EntityAttributes.SCALE);
+                if (scale != null) scale.setBaseValue(def.scale());
+            }
             double[] t = target(def, owner);
             e.refreshPositionAndAngles(t[0], t[1], t[2], owner.getYaw(), 0);
             PET_IDS.add(id);

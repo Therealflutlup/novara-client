@@ -109,7 +109,8 @@ public final class CosmeticsManager {
             }
             for (CapeEntry c : list) getCapeTexture(c.id()); // Vorschau laden
         }).exceptionally(e -> null);
-        BackendClient.get("/api/catalog", null).thenAccept(res -> {
+        java.util.UUID self = mc.getSession().getUuidOrNull();
+        BackendClient.get("/api/catalog" + (self != null ? "?uuid=" + self : ""), null).thenAccept(res -> {
             List<CatalogEntry> list = new ArrayList<>();
             for (String slot : new String[]{"hat", "wings", "pet", "aura"}) {
                 String key = slot.equals("wings") ? "wings" : slot + "s";

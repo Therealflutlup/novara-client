@@ -21,7 +21,9 @@ public final class CosmeticRegistry {
         }
     }
 
-    public record Pet(String name, EntityType<?> type, boolean baby, boolean flying) {}
+    public record Pet(String name, EntityType<?> type, boolean baby, boolean flying, double scale) {
+        public Pet(String name, EntityType<?> type, boolean baby, boolean flying) { this(name, type, baby, flying, 1.0); }
+    }
 
     public record Aura(String name, ParticleEffect particle, int every) {}
 
@@ -105,6 +107,8 @@ public final class CosmeticRegistry {
         pet("frog", new Pet("Frosch", EntityType.FROG, false, false));
         pet("rabbit", new Pet("Hase", EntityType.RABBIT, true, false));
         pet("panda", new Pet("Panda", EntityType.PANDA, true, false));
+        // Exklusiv (nur fuer bestimmte Spieler im Backend freigeschaltet)
+        pet("minigolem", new Pet("Mini-Golem", EntityType.IRON_GOLEM, false, false, 0.38));
 
         // ---------------- Partikel-Auren ----------------
         aura("hearts", new Aura("Herzen", ParticleTypes.HEART, 6));

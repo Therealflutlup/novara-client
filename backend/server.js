@@ -28,6 +28,8 @@ const CATALOG = {
     { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
     { id: 'axolotl', name: 'Axolotl' }, { id: 'bee', name: 'Biene' }, { id: 'allay', name: 'Allay' },
     { id: 'frog', name: 'Frosch' }, { id: 'rabbit', name: 'Hase' }, { id: 'panda', name: 'Panda' },
+    // Exklusiv: nur die eingetragenen Spieler (UUID) sehen und waehlen es
+    { id: 'minigolem', name: 'Mini-Golem', owners: ['ee5b0c1e121e465c8f3d63d20fe99e1d'] }, // StarCometX2
   ],
   auras: [
     { id: 'hearts', name: 'Herzen' }, { id: 'notes', name: 'Noten' }, { id: 'flames', name: 'Flammen' },
@@ -35,6 +37,18 @@ const CATALOG = {
   ],
 };
 const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras' };
+
+const plainId = (u) => String(u || '').replace(/-/g, '').toLowerCase();
+function allowed(item, uuid) {
+  return !item.owners || (uuid && item.owners.includes(plainId(uuid)));
+}
+function catalogFor(uuid) {
+  const out = {};
+  for (const [k, list] of Object.entries(CATALOG)) {
+    out[k] = list.filter((i) => allowed(i, uuid)).map((i) => (i.owners ? { id: i.id, name: i.name, exclusive: true } : i));
+  }
+  return out;
+}
 
 // ---------- Daten ----------
 let data = { users: {}, news: [] };
@@ -231,7 +245,9 @@ async function handle(req, res) {
   }
 
   if (req.method === 'GET' && p === '/api/catalog') {
-    return send(res, 200, { capes: listCapes(), ...CATALOG });
+    const q = new URL(req.url, 'http://x').searchParams.get('uuid');
+    const who = auth(req) || q;
+    return send(res, 200, { capes: listCapes(), ...catalogFor(who) });
   }
 
   // Body z. B. {"hat":"crown"} oder {"pet":""} zum Ablegen; mehrere Plaetze gleichzeitig moeglich
@@ -244,7 +260,7 @@ async function handle(req, res) {
       if (!(slot in body)) continue;
       const value = String(body[slot] || '');
       if (value) {
-        const valid = slot === 'cape' ? listCapes().some((c) => c.id === value) : CATALOG[list].some((c) => c.id === value);
+        const valid = slot === 'cape' ? listCapes().some((c) => c.id === value) : CATALOG[list].some((c) => c.id === value && allowed(c, uuid));
         if (!valid) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` });
       }
       user[slot] = value || null;

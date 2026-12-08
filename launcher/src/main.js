@@ -245,9 +245,11 @@ async function backendLogin() {
 }
 
 handle('backend:overview', async () => {
+  const acc = loadAccount();
+  const who = acc && acc.mc ? `?uuid=${acc.mc.uuid}` : '';
   const [news, catalog] = await Promise.all([
     getJson(`${BACKEND}/api/news`).catch(() => null),
-    getJson(`${BACKEND}/api/catalog`).catch(() => null),
+    getJson(`${BACKEND}/api/catalog${who}`).catch(() => null),
   ]);
   return { online: !!news, news: news ? news.news : [], players: news ? news.online : 0, catalog, capeBase: `${BACKEND}/capes/` };
 });
