@@ -25,11 +25,14 @@ let loginCancelled = false;
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
   accent: '#8b5cf6', accent2: '#22d3ee', background: 'nebula',
-  clientId: '', startMode: 'auto', afterLaunch: 'minimize',
+  clientId: 'a624eeb9-2575-413e-bf28-4fbd87d9c751', startMode: 'auto', afterLaunch: 'minimize',
   width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false,
 };
 function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { return { ...DEFAULTS }; }
+  let s;
+  try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { s = { ...DEFAULTS }; }
+  if (!s.clientId) s.clientId = DEFAULTS.clientId; // leeres Feld = offizielle Novara-App
+  return s;
 }
 function saveSettings(s) {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });

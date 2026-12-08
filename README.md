@@ -1,7 +1,9 @@
 # ✦ Novara Client
 
 Eigener Minecraft-Client im Stil von NoRisk: **Fabric-Mod + Windows-Launcher + Cosmetics-Server**.
-Minecraft **1.21.4**, Fabric, Java 21.
+Minecraft **1.21.4**, Fabric, Java 21. Kostenlos und Open Source (MIT-Lizenz) – für alle.
+
+> Novara ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu Mojang Studios oder Microsoft. „Minecraft“ ist eine Marke von Mojang Synergies AB. Zum Spielen wird ein gekauftes Minecraft: Java Edition benötigt.
 
 | Teil | Ordner | Ergebnis |
 |---|---|---|
@@ -79,7 +81,8 @@ Windows zeigt beim ersten Start evtl. „Der Computer wurde durch Windows gesch�
 
 ## Gut zu wissen
 
-- **Warum startet der Launcher Minecraft nicht selbst?** Für eine eigene Microsoft-Anmeldung braucht man eine Azure-App, die Mojang extra freischalten muss. Deshalb nutzt Novara – wie viele Mod-Installer – den offiziellen Launcher für Login und Start. Das ist auch am sichersten für dein Konto.
+- **Eigener Spielstart:** Die Azure-App ist fest im Launcher hinterlegt. Sobald Mojang sie freigeschaltet hat, startet der Launcher Minecraft für alle direkt – niemand muss etwas eintragen. Bis dahin läuft der Start über den offiziellen Launcher (siehe AZURE.md).
+- **Warum startete der Launcher Minecraft früher nicht selbst?** Für eine eigene Microsoft-Anmeldung braucht man eine Azure-App, die Mojang extra freischalten muss. Deshalb nutzt Novara – wie viele Mod-Installer – den offiziellen Launcher für Login und Start. Das ist auch am sichersten für dein Konto.
 - **Freelook** ist auf manchen Servern (z. B. Hypixel) nicht erlaubt – dort im Menü ausschalten.
 - **Minecraft-Version:** Der Client ist für 1.21.4 gebaut. Auf neueren Servern kannst du dank ViaVersion meist trotzdem spielen. Für eine andere Version müssen die Versionen in `mod/gradle.properties` und `GAME_VERSION` in `launcher/src/installer.js` angepasst werden (plus evtl. kleine Code-Änderungen).
 - **Wenn der Build in GitHub Actions fehlschlägt:** Die Fehlermeldung aus dem Log kopieren – dann lässt sich das gezielt beheben.
