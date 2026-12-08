@@ -141,12 +141,19 @@ handle('mods:remove', async (profileId, projectId) => profiles.update(profileId,
 // ---- Anmeldung ----
 handle('auth:login', async () => {
   const s = loadSettings();
-  const dc = await auth.startDeviceCode(s.clientId);
-  loginCancelled = false;
-  shell.openExternal(dc.verification_uri);
-  (async () => {
+  const req = auth.createAuthRequest(s.clientId);
+  const loginWin = new BrowserWindow({
+    width: 520, height: 680, parent: win, modal: true, autoHideMenuBar: true, title: 'Mit Microsoft anmelden',
+    backgroundColor: '#ffffff', webPreferences: { partition: 'msauth', contextIsolation: true, nodeIntegration: false },
+  });
+  let finished = false;
+  const finish = async (result) => {
+    if (finished) return;
+    finished = true;
+    if (!loginWin.isDestroyed()) loginWin.close();
+    if (result.error) { send('auth:error', { message: 'Anmeldung fehlgeschlagen: ' + result.error }); return; }
     try {
-      const ms = await auth.pollDeviceCode(s.clientId, dc.device_code, dc.interval, dc.expires_in, () => loginCancelled);
+      const ms = await auth.exchangeCode(s.clientId, result.code, req.verifier);
       const mc = await auth.toMinecraft(ms.access_token);
       saveAccount({ msRefresh: ms.refresh_token, mc });
       backendToken = null;
@@ -154,8 +161,17 @@ handle('auth:login', async () => {
     } catch (e) {
       send('auth:error', { message: e.message, notApproved: e instanceof auth.NotApprovedError });
     }
-  })();
-  return { userCode: dc.user_code, url: dc.verification_uri };
+  };
+  const check = (url) => {
+    const r = auth.parseRedirect(url, req.state);
+    if (r) finish(r);
+  };
+  loginWin.webContents.on('will-redirect', (_e, url) => check(url));
+  loginWin.webContents.on('will-navigate', (_e, url) => check(url));
+  loginWin.webContents.on('did-navigate', (_e, url) => check(url));
+  loginWin.on('closed', () => { if (!finished) { finished = true; send('auth:error', { message: 'Anmeldung abgebrochen', cancelled: true }); } });
+  loginWin.loadURL(req.url);
+  return { window: true };
 });
 handle('auth:cancel', () => { loginCancelled = true; });
 handle('auth:logout', () => { saveAccount(null); backendToken = null; return true; });

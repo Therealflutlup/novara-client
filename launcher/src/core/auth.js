@@ -1,7 +1,10 @@
 'use strict';
 // Microsoft-Anmeldung per Geraetecode (kein eigener Webserver noetig).
 // Funktioniert erst, wenn Mojang die eigene Azure-App fuer die Minecraft-Schnittstelle freigeschaltet hat.
+const crypto = require('crypto');
 const { getJson, postJson, postForm } = require('./http');
+
+const REDIRECT = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
 
 const MS = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const SCOPE = 'XboxLive.signin offline_access';
@@ -34,6 +37,35 @@ async function pollDeviceCode(clientId, deviceCode, intervalSec, expiresSec, isC
     }
   }
   throw new Error('Code abgelaufen – bitte erneut anmelden');
+}
+
+/** Anmeldung im Fenster (Autorisierungscode + PKCE). */
+function createAuthRequest(clientId) {
+  if (!clientId) throw new Error('Keine Azure-Client-ID hinterlegt');
+  const verifier = crypto.randomBytes(48).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const state = crypto.randomBytes(16).toString('hex');
+  const q = new URLSearchParams({
+    client_id: clientId, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE,
+    code_challenge: challenge, code_challenge_method: 'S256', state, prompt: 'select_account',
+  });
+  return { url: `${MS}/authorize?${q}`, verifier, state };
+}
+
+/** Prueft die Weiterleitungs-URL. Gibt null zurueck, solange die Anmeldung noch laeuft. */
+function parseRedirect(url, state) {
+  if (!url.startsWith(REDIRECT)) return null;
+  const u = new URL(url);
+  const err = u.searchParams.get('error');
+  if (err) return { error: u.searchParams.get('error_description') || err };
+  if (u.searchParams.get('state') !== state) return { error: 'Ungültige Antwort (state)' };
+  return { code: u.searchParams.get('code') };
+}
+
+async function exchangeCode(clientId, code, verifier) {
+  return postForm(`${MS}/token`, {
+    client_id: clientId, grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier, scope: SCOPE,
+  });
 }
 
 async function refresh(clientId, refreshToken) {
@@ -92,4 +124,4 @@ async function joinServer(accessToken, uuid, serverId) {
   if (r.status !== 204 && !r.ok) throw new Error('Mojang-Sitzung abgelehnt (' + r.status + ')');
 }
 
-module.exports = { NotApprovedError, startDeviceCode, pollDeviceCode, refresh, toMinecraft, joinServer };
+module.exports = { NotApprovedError, createAuthRequest, parseRedirect, exchangeCode, startDeviceCode, pollDeviceCode, refresh, toMinecraft, joinServer };

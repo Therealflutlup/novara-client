@@ -376,28 +376,19 @@ function renderAccount() {
   if (li) li.onclick = startLogin;
 }
 
-let loginUrl = '';
 async function startLogin() {
   await saveSettingsFromForm();
   const res = await guard(() => api.auth.login());
-  if (!res) return;
-  loginUrl = res.url;
-  $('#login-code').textContent = res.userCode;
-  $('#login-status').textContent = 'Warte auf Bestätigung …';
-  $('#login-modal').classList.remove('hidden');
+  if (res) toast('Anmeldefenster geöffnet – melde dich mit deinem Microsoft-Konto an.');
 }
-$('#login-copy').onclick = () => { navigator.clipboard.writeText($('#login-code').textContent); toast('Code kopiert'); };
-$('#login-open').onclick = () => api.openUrl(loginUrl);
-$('#login-cancel').onclick = () => { api.auth.cancel(); $('#login-modal').classList.add('hidden'); };
 api.on('auth:done', (acc) => {
-  $('#login-modal').classList.add('hidden');
   state.account = acc;
   ownCosmetics = null;
   renderAccount();
   toast(`Angemeldet als ${acc.name}`);
 });
 api.on('auth:error', (e) => {
-  $('#login-modal').classList.add('hidden');
+  if (e.cancelled) return;
   toast(e.message, true, 12000);
 });
 
