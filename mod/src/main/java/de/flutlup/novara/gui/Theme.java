@@ -3,15 +3,15 @@ package de.flutlup.novara.gui;
 import net.minecraft.client.gui.DrawContext;
 
 public final class Theme {
-    public static final int BG = 0xF0121218;
-    public static final int SIDEBAR = 0xF00C0C11;
-    public static final int CARD = 0xFF1C1C26;
-    public static final int CARD_HOVER = 0xFF252532;
-    public static final int ACCENT = 0xFF8B5CF6;
-    public static final int ACCENT_2 = 0xFF22D3EE;
+    public static final int BG = 0xF0111214;
+    public static final int SIDEBAR = 0xF00B0C0D;
+    public static final int CARD = 0xFF1C1D21;
+    public static final int CARD_HOVER = 0xFF26282D;
+    public static final int ACCENT = 0xFF3DDC84;
+    public static final int ACCENT_2 = 0xFFF5B041;
     public static final int TEXT = 0xFFFFFFFF;
-    public static final int MUTED = 0xFF9CA3AF;
-    public static final int OFF = 0xFF3F3F4F;
+    public static final int MUTED = 0xFF8F9098;
+    public static final int OFF = 0xFF3A3C42;
 
     private Theme() {}
 

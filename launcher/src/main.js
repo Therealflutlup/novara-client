@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeImage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const P = require('./core/paths');
@@ -14,9 +14,10 @@ const auth = require('./core/auth');
 const { getJson, postJson } = require('./core/http');
 const serverping = require('./core/serverping');
 const serversdat = require('./core/serversdat');
+const updater = require('./core/updater');
 
 // Adresse des Novara-Dienstes – bewusst nicht in der Oberflaeche sichtbar
-const BACKEND = 'https://dcl.tailafcfe1.ts.net:8443';
+const BACKEND = process.env.NOVARA_BACKEND || 'https://dcl.tailafcfe1.ts.net:8443';
 
 let win;
 let running = null;      // laufender Spielprozess
@@ -26,9 +27,9 @@ let loginCancelled = false;
 // ---------------- Einstellungen ----------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
-  accent: '#8b5cf6', accent2: '#22d3ee', background: 'nebula',
+  accent: '#3ddc84', accent2: '#f5b041', background: 'auto', themeV2: true,
   clientId: 'a624eeb9-2575-413e-bf28-4fbd87d9c751', startMode: 'auto', afterLaunch: 'minimize',
-  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '',
+  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '', autoUpdate: true, adminKey: '',
   servers: [
     { name: 'Xyronix', address: 'play.xyronix.de' },
     { name: 'GommeHD', address: 'gommehd.net' },
@@ -41,6 +42,7 @@ function loadSettings() {
   let s;
   try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { s = { ...DEFAULTS }; }
   if (!s.clientId) s.clientId = DEFAULTS.clientId; // leeres Feld = offizielle Novara-App
+  if (!s.themeV2) { s.accent = DEFAULTS.accent; s.accent2 = DEFAULTS.accent2; s.background = 'auto'; s.themeV2 = true; } // neues Design
   return s;
 }
 function saveSettings(s) {
@@ -330,6 +332,88 @@ handle('open:url', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(u
 ipcMain.on('win:minimize', () => win && win.minimize());
 ipcMain.on('win:maximize', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('win:close', () => app.quit());
+
+// ---- Auto-Updater ----
+let updateInfo = null, updateFile = null, updating = false;
+const sendUpdate = (data) => win && !win.isDestroyed() && win.webContents.send('update', data);
+
+async function checkUpdate(manual) {
+  if (!app.isPackaged && !process.env.NOVARA_UPDATE_TEST) return { available: false, current: app.getVersion(), dev: true };
+  const info = await updater.check(app.getVersion());
+  if (!info.available) { if (manual) sendUpdate({ state: 'none', latest: info.latest }); return info; }
+  updateInfo = info;
+  sendUpdate({ state: 'available', version: info.version, notes: info.notes, size: info.size });
+  if (loadSettings().autoUpdate && !running) downloadUpdate().catch(() => {});
+  return info;
+}
+
+async function downloadUpdate() {
+  if (!updateInfo || updating) return;
+  if (updateFile) { sendUpdate({ state: 'ready', version: updateInfo.version }); return; }
+  updating = true;
+  try {
+    sendUpdate({ state: 'downloading', version: updateInfo.version, done: 0, total: updateInfo.size });
+    updateFile = await updater.download(updateInfo, (done, total) => sendUpdate({ state: 'downloading', version: updateInfo.version, done, total }));
+    sendUpdate({ state: 'ready', version: updateInfo.version });
+  } catch (e) {
+    sendUpdate({ state: 'error', message: e.message });
+  } finally { updating = false; }
+}
+
+handle('update:check', () => checkUpdate(true));
+handle('update:download', () => downloadUpdate());
+handle('update:install', () => {
+  if (!updateFile) throw new Error('Update ist noch nicht heruntergeladen');
+  if (running) throw new Error('Bitte zuerst Minecraft schließen');
+  updater.apply(updateFile);
+  setTimeout(() => app.quit(), 300);
+  return true;
+});
+
+app.whenReady().then(() => {
+  setTimeout(() => checkUpdate(false).catch(() => {}), 4000);
+  setInterval(() => checkUpdate(false).catch(() => {}), 30 * 60 * 1000);
+});
+
+// ---- News verwalten (mit Admin-Schluessel) ----
+const adminHeaders = () => ({ Authorization: `Bearer ${loadSettings().adminKey || ''}` });
+handle('admin:check', async (key) => {
+  const r = await postJson(`${BACKEND}/api/admin/check`, {}, { Authorization: `Bearer ${key || ''}` }).catch(() => ({ ok: false }));
+  return !!r.ok;
+});
+handle('news:list', async () => (await getJson(`${BACKEND}/api/news`)).news || []);
+handle('news:post', async (item) => postJson(`${BACKEND}/api/news`, item, adminHeaders()));
+handle('news:delete', async (id) => {
+  const r = await fetch(`${BACKEND}/api/news/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders() });
+  if (!r.ok) throw new Error('Löschen fehlgeschlagen (' + r.status + ')');
+  return true;
+});
+
+// ---- Screenshots aus allen Profilen ----
+handle('shots:list', async () => {
+  const list = [];
+  const all = (await profiles.list()).profiles || [];
+  for (const prof of all) {
+    const dir = path.join(P.instance(prof.id), 'screenshots');
+    let files = [];
+    try { files = fs.readdirSync(dir).filter((f) => /\.png$/i.test(f)); } catch { continue; }
+    for (const f of files) {
+      const file = path.join(dir, f);
+      list.push({ file, name: f, profile: prof.name, time: fs.statSync(file).mtimeMs });
+    }
+  }
+  list.sort((a, b) => b.time - a.time);
+  return list.slice(0, 80).map((s) => {
+    let thumb = '';
+    try { thumb = nativeImage.createFromPath(s.file).resize({ width: 360 }).toDataURL(); } catch { /* defekt */ }
+    return { ...s, thumb };
+  });
+});
+const insideInstances = (f) => path.resolve(f).startsWith(path.resolve(P.instances()) + path.sep);
+handle('shots:open', (f) => { if (insideInstances(f)) shell.openPath(f); });
+handle('shots:copy', (f) => { if (insideInstances(f)) clipboard.writeImage(nativeImage.createFromPath(f)); return true; });
+handle('shots:delete', async (f) => { if (insideInstances(f)) await shell.trashItem(f); return true; });
+handle('shots:folder', () => { fs.mkdirSync(P.instances(), { recursive: true }); shell.openPath(P.instances()); });
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

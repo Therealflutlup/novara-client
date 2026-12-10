@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Anmeldung ueber den offiziellen Mojang-Sessionserver, Online-Status, Capes.
  */
 public final class CosmeticsManager {
-    public record UserInfo(boolean online, String cape, String hat, String wings, String pet, String aura, long fetchedAt) {}
+    public record UserInfo(boolean online, String cape, String hat, String wings, String pet, String aura, String trail, long fetchedAt) {}
     public record CapeEntry(String id, String name) {}
     /** Ein Eintrag im Katalog: Typ (cape, hat, wings, pet, aura), ID und Anzeigename. */
     public record CatalogEntry(String slot, String id, String name) {}
@@ -112,7 +112,7 @@ public final class CosmeticsManager {
         java.util.UUID self = mc.getSession().getUuidOrNull();
         BackendClient.get("/api/catalog" + (self != null ? "?uuid=" + self : ""), null).thenAccept(res -> {
             List<CatalogEntry> list = new ArrayList<>();
-            for (String slot : new String[]{"hat", "wings", "pet", "aura"}) {
+            for (String slot : new String[]{"hat", "wings", "pet", "aura", "trail"}) {
                 String key = slot.equals("wings") ? "wings" : slot + "s";
                 if (!res.has(key)) continue;
                 for (JsonElement e : res.getAsJsonArray(key)) {
@@ -138,12 +138,12 @@ public final class CosmeticsManager {
         BackendClient.post("/api/cosmetics", body, token).thenAccept(res -> {
             if (mc.player == null) return;
             UUID me = mc.player.getUuid();
-            UserInfo o = USERS.getOrDefault(me, new UserInfo(true, null, null, null, null, null, 0));
+            UserInfo o = USERS.getOrDefault(me, new UserInfo(true, null, null, null, null, null, null, 0));
             String v = value.isEmpty() ? null : value;
             USERS.put(me, new UserInfo(true,
                     slot.equals("cape") ? v : o.cape(), slot.equals("hat") ? v : o.hat(),
                     slot.equals("wings") ? v : o.wings(), slot.equals("pet") ? v : o.pet(),
-                    slot.equals("aura") ? v : o.aura(), System.currentTimeMillis()));
+                    slot.equals("aura") ? v : o.aura(), slot.equals("trail") ? v : o.trail(), System.currentTimeMillis()));
         }).exceptionally(e -> null);
     }
 
@@ -157,6 +157,7 @@ public final class CosmeticsManager {
             case "wings" -> u.wings();
             case "pet" -> u.pet();
             case "aura" -> u.aura();
+            case "trail" -> u.trail();
             default -> null;
         };
     }
@@ -208,9 +209,9 @@ public final class CosmeticsManager {
                 if (users.has(key)) {
                     JsonObject u = users.getAsJsonObject(key);
                     USERS.put(id, new UserInfo(u.get("online").getAsBoolean(), str(u, "cape"), str(u, "hat"),
-                            str(u, "wings"), str(u, "pet"), str(u, "aura"), t));
+                            str(u, "wings"), str(u, "pet"), str(u, "aura"), str(u, "trail"), t));
                 } else {
-                    USERS.put(id, new UserInfo(false, null, null, null, null, null, t));
+                    USERS.put(id, new UserInfo(false, null, null, null, null, null, null, t));
                 }
             }
             if (res.has("online")) onlineCount = res.get("online").getAsInt();

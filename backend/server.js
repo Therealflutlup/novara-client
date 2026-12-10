@@ -19,24 +19,42 @@ const CATALOG = {
   hats: [
     { id: 'crown', name: 'Krone' }, { id: 'tophat', name: 'Zylinder' }, { id: 'halo', name: 'Heiligenschein' },
     { id: 'horns', name: 'Teufelshörner' }, { id: 'partyhat', name: 'Partyhut' }, { id: 'catears', name: 'Katzenohren' },
+    { id: 'santa', name: 'Weihnachtsmütze' }, { id: 'wizard', name: 'Zauberhut' }, { id: 'viking', name: 'Wikingerhelm' },
+    { id: 'headphones', name: 'Kopfhörer' }, { id: 'bunnyears', name: 'Hasenohren' }, { id: 'flowercrown', name: 'Blumenkranz' },
+    { id: 'cap', name: 'Basecap' }, { id: 'chefhat', name: 'Kochmütze' }, { id: 'antenna', name: 'Antennen' },
   ],
   wings: [
     { id: 'angel', name: 'Engelsflügel' }, { id: 'dragon', name: 'Drachenflügel' },
     { id: 'fairy', name: 'Feenflügel' }, { id: 'demon', name: 'Dämonenflügel' },
+    { id: 'butterfly', name: 'Schmetterlingsflügel' }, { id: 'bat', name: 'Fledermausflügel' }, { id: 'phoenix', name: 'Phönixflügel' },
+    { id: 'ice', name: 'Eisflügel' }, { id: 'mech', name: 'Mech-Flügel' },
   ],
   pets: [
     { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
     { id: 'axolotl', name: 'Axolotl' }, { id: 'bee', name: 'Biene' }, { id: 'allay', name: 'Allay' },
     { id: 'frog', name: 'Frosch' }, { id: 'rabbit', name: 'Hase' }, { id: 'panda', name: 'Panda' },
+    { id: 'sheep', name: 'Schaf' }, { id: 'pig', name: 'Schwein' }, { id: 'chicken', name: 'Küken' }, { id: 'turtle', name: 'Schildkröte' },
+    { id: 'armadillo', name: 'Gürteltier' }, { id: 'sniffer', name: 'Schnüffler' }, { id: 'ocelot', name: 'Ozelot' },
+    { id: 'mooshroom', name: 'Pilzkuh' }, { id: 'goat', name: 'Ziege' }, { id: 'camel', name: 'Kamel' }, { id: 'strider', name: 'Schreiter' },
+    { id: 'snowgolem', name: 'Schneemann' }, { id: 'bat', name: 'Fledermaus' }, { id: 'vex', name: 'Plagegeist' },
     // Exklusiv: nur die eingetragenen Spieler (UUID) sehen und waehlen es
     { id: 'minigolem', name: 'Mini-Golem', owners: ['ee5b0c1e121e465c8f3d63d20fe99e1d'] }, // StarCometX2
   ],
   auras: [
     { id: 'hearts', name: 'Herzen' }, { id: 'notes', name: 'Noten' }, { id: 'flames', name: 'Flammen' },
     { id: 'stars', name: 'Sterne' }, { id: 'snow', name: 'Schnee' }, { id: 'magic', name: 'Magie' },
+    { id: 'cherry', name: 'Kirschblüten' }, { id: 'souls', name: 'Seelenfeuer' }, { id: 'sparks', name: 'Funken' },
+    { id: 'portal', name: 'Ender' }, { id: 'totem', name: 'Totem' }, { id: 'glow', name: 'Glitzer' },
+    { id: 'happy', name: 'Glück' }, { id: 'sculk', name: 'Sculk' },
+  ],
+  trails: [
+    { id: 'flame', name: 'Feuerspur' }, { id: 'soul', name: 'Seelenspur' }, { id: 'snow', name: 'Schneespur' },
+    { id: 'hearts', name: 'Herzspur' }, { id: 'stars', name: 'Sternenspur' }, { id: 'cherry', name: 'Blütenspur' },
+    { id: 'notes', name: 'Notenspur' }, { id: 'cloud', name: 'Wolkenspur' }, { id: 'enchant', name: 'Zauberspur' },
+    { id: 'bubbles', name: 'Blubberspur' },
   ],
 };
-const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras' };
+const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
 
 const plainId = (u) => String(u || '').replace(/-/g, '').toLowerCase();
 function allowed(item, uuid) {
@@ -127,6 +145,13 @@ function pngSize(file) {
   } catch { return { w: 64, h: 32 }; }
 }
 
+const CAPE_NAMES = {
+  novara: 'Novara', sunset: 'Sonnenuntergang', ocean: 'Ozean', forest: 'Wald', midnight: 'Mitternacht', gold: 'Gold',
+  regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
+  tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
+  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls',
+};
+
 function listCapes() {
   try {
     return fs.readdirSync(CAPES_DIR)
@@ -135,7 +160,7 @@ function listCapes() {
       .sort()
       .map((id) => {
         const { w, h } = pngSize(path.join(CAPES_DIR, id + '.png'));
-        return { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' '), animated: h > w / 2 };
+        return { id, name: CAPE_NAMES[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' '), animated: h > w / 2 };
       });
   } catch { return []; }
 }
@@ -201,7 +226,7 @@ async function handle(req, res) {
     lastSeen.set(uuid, Date.now());
     save();
     console.log(`[login] ${profile.name} (${uuid})`);
-    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null });
+    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
 
   if (req.method === 'POST' && p === '/api/heartbeat') {
@@ -225,7 +250,7 @@ async function handle(req, res) {
       const online = now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
       const u = data.users[id];
       users[raw] = online
-        ? { online, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null }
+        ? { online, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null }
         : { online: false };
     }
     return send(res, 200, { users, online: onlineCount() });
@@ -241,7 +266,7 @@ async function handle(req, res) {
     const id = normUuid(cm[1]);
     const u = id && data.users[id];
     if (!u) return send(res, 200, {});
-    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null });
+    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null });
   }
 
   if (req.method === 'GET' && p === '/api/catalog') {
@@ -266,7 +291,7 @@ async function handle(req, res) {
       user[slot] = value || null;
     }
     save();
-    return send(res, 200, { ok: true, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null });
+    return send(res, 200, { ok: true, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
 
   const capeMatch = p.match(/^\/capes\/([a-z0-9_-]+)\.png$/);
@@ -286,11 +311,30 @@ async function handle(req, res) {
     if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
     const body = await readBody(req);
     if (!body.title) return send(res, 400, { error: 'title fehlt' });
-    const item = { title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) };
+    const item = { id: crypto.randomBytes(6).toString('hex'), title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) };
     if (body.image && /^https:\/\//.test(String(body.image))) item.image = String(body.image);
     data.news.unshift(item);
     save();
     return send(res, 200, { ok: true });
+  }
+
+  // News loeschen (nur mit ADMIN_KEY): DELETE /api/news/<id oder index>
+  const nd = p.match(/^\/api\/news\/([A-Za-z0-9]+)$/);
+  if (req.method === 'DELETE' && nd) {
+    const h = req.headers.authorization || '';
+    if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
+    let i = data.news.findIndex((n) => n.id === nd[1]);
+    if (i < 0 && /^\d+$/.test(nd[1])) i = Number(nd[1]);
+    if (i < 0 || i >= data.news.length) return send(res, 404, { error: 'News nicht gefunden' });
+    data.news.splice(i, 1);
+    save();
+    return send(res, 200, { ok: true });
+  }
+
+  // Admin-Schluessel pruefen (fuer den Launcher)
+  if (req.method === 'POST' && p === '/api/admin/check') {
+    const h = req.headers.authorization || '';
+    return send(res, 200, { ok: !!ADMIN_KEY && h === `Bearer ${ADMIN_KEY}` });
   }
 
   return send(res, 404, { error: 'Nicht gefunden' });

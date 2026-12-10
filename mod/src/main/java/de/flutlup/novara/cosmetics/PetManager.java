@@ -167,7 +167,20 @@ public final class PetManager {
             if (player != mc.player && !ModuleManager.get(CapeModule.class).others.isOn()) continue;
             if (player.isInvisible() || player.isSpectator()) continue;
             CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(player.getUuid());
-            if (info == null || info.aura() == null) continue;
+            if (info == null) continue;
+            // Spur: nur beim Laufen, an den Fuessen
+            CosmeticRegistry.Aura trail = info.trail() == null ? null : CosmeticRegistry.TRAILS.get(info.trail());
+            if (trail != null && tick % trail.every() == 0) {
+                double mx = player.getX() - player.prevX, mz = player.getZ() - player.prevZ;
+                if (mx * mx + mz * mz > 0.0016) {
+                    mc.world.addParticle(trail.particle(),
+                            player.getX() - mx * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
+                            player.getY() + 0.1,
+                            player.getZ() - mz * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
+                            0, 0.01, 0);
+                }
+            }
+            if (info.aura() == null) continue;
             CosmeticRegistry.Aura aura = CosmeticRegistry.AURAS.get(info.aura());
             if (aura == null || tick % aura.every() != 0) continue;
             double a = RANDOM.nextDouble() * Math.PI * 2;

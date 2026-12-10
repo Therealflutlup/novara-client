@@ -8,16 +8,19 @@ let state = { settings: {}, profiles: { profiles: [], selected: null }, account:
 let overview = null;
 let versionList = [];
 
-const ICONS = ['✦', '⚔', '⛏', '🏹', '🛡', '🌲', '🔥', '❄', '⚡', '💎', '🐉', '🏰'];
-const COLORS = ['#8b5cf6', '#22d3ee', '#f97316', '#ef4444', '#22c55e', '#eab308', '#ec4899', '#3b82f6', '#64748b'];
-const ACCENTS = [['#8b5cf6', '#22d3ee'], ['#3b82f6', '#22d3ee'], ['#ef4444', '#f97316'], ['#22c55e', '#a3e635'], ['#ec4899', '#a78bfa'], ['#eab308', '#f97316'], ['#14b8a6', '#3b82f6']];
-const BACKGROUNDS = [['nebula', 'Nebel'], ['ocean', 'Ozean'], ['sunset', 'Abend'], ['forest', 'Wald'], ['midnight', 'Nacht']];
-const COSM_EMOJI = {
-  hat: { crown: '👑', tophat: '🎩', halo: '😇', horns: '😈', partyhat: '🥳', catears: '🐱' },
-  wings: { angel: '🕊', dragon: '🐉', fairy: '🧚', demon: '🦇' },
-  pet: { dog: '🐶', cat: '🐱', fox: '🦊', parrot: '🦜', axolotl: '🦎', bee: '🐝', allay: '🧞', frog: '🐸', rabbit: '🐰', panda: '🐼', minigolem: '🗿' },
-  aura: { hearts: '💕', notes: '🎵', flames: '🔥', stars: '✨', snow: '❄', magic: '🔮' },
-};
+const COLORS = ['#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#e07a3f', '#3fb8a8', '#d6c26b', '#6b7280'];
+const ACCENTS = ['#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#ff7ab6', '#e8e6df'];
+const BACKGROUNDS = [['auto', 'Tageszeit'], ['day', 'Tag'], ['sunset', 'Abend'], ['night', 'Nacht'], ['nether', 'Nether']];
+const SLOT_ICON = { cape: 'i-cape', hat: 'i-hat', wings: 'i-wings', pet: 'i-pet', aura: 'i-aura', trail: 'i-trail' };
+let landscape = null;
+
+function initial(name) { return esc(String(name || '?').trim().charAt(0).toUpperCase() || '?'); }
+function hue(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function inkFor(hex) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.55 ? '#111214' : '#ffffff';
+}
 
 // ---------------- Hilfen ----------------
 function toast(msg, error = false, ms = 4500) {
@@ -52,27 +55,29 @@ function showPage(name) {
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
   if (name === 'mods') renderMods();
   if (name === 'cosmetics') renderCosmetics();
+  if (name === 'shots') renderShots();
+  if (name === 'admin') renderAdmin();
 }
 $$('.nav').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
-$('#account-chip').onclick = () => showPage('settings');
 
 $$('[data-folder]').forEach((b) => b.addEventListener('click', () => api.profiles.folder(selectedProfile().id, b.dataset.folder)));
 
 // ---------------- Design ----------------
 function applyTheme() {
   const s = state.settings;
-  document.documentElement.style.setProperty('--accent', s.accent);
-  document.documentElement.style.setProperty('--accent2', s.accent2);
-  document.body.dataset.bg = s.background;
+  const accent = ACCENTS.includes(s.accent) || /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : ACCENTS[0];
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--accent-ink', inkFor(accent) === '#ffffff' ? '#ffffff' : '#0e1110');
+  if (landscape) landscape.setMode(BACKGROUNDS.some(([id]) => id === s.background) ? s.background : 'auto');
 }
 
 // ---------------- Start ----------------
 function profileMenuHtml(current) {
   return state.profiles.profiles.map((x) => `
     <button data-pid="${esc(x.id)}" class="${x.id === current ? 'sel' : ''}">
-      <span class="mi" style="background:${esc(x.color)}">${esc(x.icon)}</span>
+      <span class="mi" style="background:${esc(x.color)};color:${inkFor(x.color)};font-family:var(--pixel)">${initial(x.name)}</span>
       <span>${esc(x.name)}<small>${esc(loaderName(x))} ${esc(x.version)}</small></span>
-    </button>`).join('') + '<hr><button data-pid="__manage"><span class="mi">▤</span><span>Profile verwalten</span></button>';
+    </button>`).join('') + '<hr><button data-pid="__manage"><span class="mi"><svg><use href="#i-profiles"/></svg></span><span>Profile verwalten</span></button>';
 }
 
 function bindProfileMenu(menu) {
@@ -86,15 +91,15 @@ function bindProfileMenu(menu) {
 
 function renderHome() {
   const p = selectedProfile();
-  $('#play-sub').textContent = `${loaderName(p)} ${p.version} • ${p.name}`;
-  $('#stage-sub').textContent = p.novara ? 'Novara Client' : `${(p.mods || []).length} eigene Inhalte`;
-  $('#top-profile-icon').textContent = p.icon;
-  $('#top-profile-icon').style.color = p.color;
+  $('#play-sub').textContent = `${loaderName(p)} ${p.version}${p.novara ? ' • Novara Client' : ''}`;
+  const ic = $('#top-profile-icon');
+  ic.innerHTML = initial(p.name);
+  ic.style.background = p.color;
+  ic.style.color = inkFor(p.color);
+  ic.style.fontFamily = 'var(--pixel)';
   $('#top-profile-name').textContent = p.name;
   $('#top-profile-menu').innerHTML = profileMenuHtml(p.id);
-  $('#play-profile-menu').innerHTML = profileMenuHtml(p.id);
   bindProfileMenu($('#top-profile-menu'));
-  bindProfileMenu($('#play-profile-menu'));
   setRunning(state.running);
 }
 
@@ -105,7 +110,6 @@ function toggleMenu(menu, ev) {
   if (open) menu.classList.remove('hidden');
 }
 $('#top-profile').onclick = (e) => toggleMenu($('#top-profile-menu'), e);
-$('#play-menu').onclick = (e) => toggleMenu($('#play-profile-menu'), e);
 $('#account-chip').onclick = (e) => toggleMenu($('#account-menu'), e);
 document.addEventListener('click', () => $$('.menu').forEach((m) => m.classList.add('hidden')));
 
@@ -157,14 +161,19 @@ function renderProfiles() {
   const sel = state.profiles.selected;
   $('#profile-grid').innerHTML = state.profiles.profiles.map((p) => `
     <div class="pcard ${p.id === sel ? 'selected' : ''}" data-id="${esc(p.id)}">
-      <div class="picon" style="background:${esc(p.color)}">${esc(p.icon)}</div>
-      <b>${esc(p.name)}${p.novara ? '<span class="badge">Novara</span>' : ''}</b>
-      <small>Minecraft ${esc(p.version)} • ${esc(loaderName(p))} • ${(p.mods || []).length} Inhalte</small>
-      <small>${p.lastPlayed ? 'Zuletzt gespielt: ' + new Date(p.lastPlayed).toLocaleDateString('de-DE') : 'Noch nie gespielt'}</small>
+      <div class="ptop">
+        <div class="picon" style="background:${esc(p.color)};color:${inkFor(p.color)};font-family:var(--pixel)">${initial(p.name)}</div>
+        <div><b>${esc(p.name)}</b><small>${p.lastPlayed ? 'Zuletzt gespielt ' + new Date(p.lastPlayed).toLocaleDateString('de-DE') : 'Noch nie gespielt'}</small></div>
+      </div>
+      <div class="meta">
+        <span class="tag">${esc(p.version)}</span><span class="tag">${esc(loaderName(p))}</span>
+        ${p.novara ? '<span class="tag acc">Novara</span>' : ''}${p.performance ? '<span class="tag">FPS-Paket</span>' : ''}
+        <span class="tag">${(p.mods || []).length} Inhalte</span><span class="tag">${esc(p.ram)} GB</span>
+      </div>
       <div class="pactions">
-        <button class="ghost" data-act="select">Auswählen</button>
-        <button class="ghost" data-act="edit">Bearbeiten</button>
-        <button class="ghost" data-act="folder" title="Spielordner öffnen">📁</button>
+        <button class="btn ${p.id === sel ? '' : 'primary'}" data-act="select" ${p.id === sel ? 'disabled' : ''}>${p.id === sel ? 'Ausgewählt' : 'Auswählen'}</button>
+        <button class="btn" data-act="edit">Bearbeiten</button>
+        <button class="btn icon" data-act="folder" title="Spielordner öffnen"><svg><use href="#i-folder"/></svg></button>
       </div>
     </div>`).join('');
   $$('#profile-grid .pcard').forEach((c) => {
@@ -184,7 +193,7 @@ async function ensureVersions() {
 
 async function openProfileEditor(p) {
   editing = p ? JSON.parse(JSON.stringify(p)) : {
-    name: 'Neues Profil', icon: '⚔', color: '#22d3ee', version: state.novaraVersion, loader: 'fabric',
+    name: 'Neues Profil', icon: '', color: COLORS[2], version: state.novaraVersion, loader: 'fabric',
     novara: true, performance: true, ram: state.settings.defaultRam, jvmArgs: '',
   };
   $('#pm-title').textContent = p ? 'Profil bearbeiten' : 'Neues Profil';
@@ -208,9 +217,7 @@ async function openProfileEditor(p) {
 }
 
 function renderSwatches() {
-  $('#pm-icons').innerHTML = ICONS.map((i) => `<button class="swatch ${i === editing.icon ? 'active' : ''}" data-icon="${i}">${i}</button>`).join('');
   $('#pm-colors').innerHTML = COLORS.map((c) => `<button class="swatch ${c === editing.color ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
-  $$('#pm-icons .swatch').forEach((b) => (b.onclick = () => { editing.icon = b.dataset.icon; renderSwatches(); }));
   $$('#pm-colors .swatch').forEach((b) => (b.onclick = () => { editing.color = b.dataset.color; renderSwatches(); }));
 }
 
@@ -266,7 +273,7 @@ function modProfile() { return state.profiles.profiles.find((p) => p.id === modP
 function renderMods() {
   if (!modProfileId) modProfileId = selectedProfile().id;
   $('#mods-profile').innerHTML = state.profiles.profiles.map((p) =>
-    `<option value="${esc(p.id)}" ${p.id === modProfileId ? 'selected' : ''}>${esc(p.icon)} ${esc(p.name)} (${esc(p.version)} ${esc(loaderName(p))})</option>`).join('');
+    `<option value="${esc(p.id)}" ${p.id === modProfileId ? 'selected' : ''}>${esc(p.name)} (${esc(p.version)} ${esc(loaderName(p))})</option>`).join('');
   const vanilla = modProfile().loader !== 'fabric';
   $('#mod-type').querySelector('option[value=mod]').disabled = vanilla;
   if (vanilla && $('#mod-type').value === 'mod') $('#mod-type').value = 'resourcepack';
@@ -297,14 +304,14 @@ async function searchMods(reset) {
   if (!res) return;
   const installed = new Set((p.mods || []).map((m) => m.projectId));
   const html = res.hits.map((h) => `
-    <div class="mod">
+    <div class="item">
       <img src="${esc(h.icon || 'icon.png')}" alt="">
       <div class="info">
         <b>${esc(h.title)}</b> <span class="by">von ${esc(h.author)}</span>
         <p>${esc(h.description)}</p>
-        <div class="stat">⬇ ${fmt(h.downloads)}</div>
+        <div class="stat">${fmt(h.downloads)} DOWNLOADS</div>
       </div>
-      <button class="${installed.has(h.id) ? 'ghost' : 'primary'}" data-id="${esc(h.id)}" ${installed.has(h.id) ? 'disabled' : ''}>${installed.has(h.id) ? 'Installiert ✓' : 'Installieren'}</button>
+      <button class="btn ${installed.has(h.id) ? '' : 'primary'}" data-id="${esc(h.id)}" ${installed.has(h.id) ? 'disabled' : ''}>${installed.has(h.id) ? 'Installiert' : 'Installieren'}</button>
     </div>`).join('');
   if (reset) $('#mod-results').innerHTML = html || '<p class="muted">Nichts gefunden.</p>';
   else $('#mod-results').insertAdjacentHTML('beforeend', html);
@@ -318,8 +325,8 @@ async function searchMods(reset) {
       b.textContent = 'Lädt …';
       await api.modrinth.install(p.id, b.dataset.id, $('#mod-type').value);
       state.profiles = await api.profiles.list();
-      b.textContent = 'Installiert ✓';
-      b.className = 'ghost';
+      b.textContent = 'Installiert';
+      b.className = 'btn';
       toast('Installiert – inklusive benötigter Abhängigkeiten');
     }).finally(() => { if (b.textContent === 'Lädt …') { b.disabled = false; b.textContent = 'Installieren'; } });
   });
@@ -330,14 +337,14 @@ function renderInstalled() {
   const mods = p.mods || [];
   const typeName = { mod: 'Mod', resourcepack: 'Ressourcenpaket', shader: 'Shader' };
   let html = '';
-  if (p.novara) html += `<div class="mod"><img src="icon.png" alt=""><div class="info"><b>Novara Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="badge">automatisch</span></div>`;
-  if (p.performance) html += `<div class="mod"><img src="icon.png" alt=""><div class="info"><b>FPS-Paket</b><p>Fabric API, Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu</p></div><span class="badge">automatisch</span></div>`;
+  if (p.novara) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Novara Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="tag acc">Automatisch</span></div>`;
+  if (p.performance) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>FPS-Paket</b><p>Fabric API, Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu</p></div><span class="tag acc">Automatisch</span></div>`;
   html += mods.map((m) => `
-    <div class="mod">
+    <div class="item">
       <img src="${esc(m.icon || 'icon.png')}" alt="">
       <div class="info"><b>${esc(m.title)}</b> <span class="by">${esc(typeName[m.type] || 'Mod')} • ${esc(m.version)}</span><p>${esc(m.filename)}</p></div>
       <label class="switch"><input type="checkbox" data-id="${esc(m.projectId)}" ${m.enabled ? 'checked' : ''}><span></span></label>
-      <button class="danger" data-remove="${esc(m.projectId)}">Entfernen</button>
+      <button class="btn danger small" data-remove="${esc(m.projectId)}">Entfernen</button>
     </div>`).join('');
   $('#installed-list').innerHTML = html || '<p class="muted">Noch keine eigenen Inhalte. Unter „Entdecken“ findest du tausende Mods von Modrinth.</p>';
   $$('#installed-list input[data-id]').forEach((i) => (i.onchange = () => guard(async () => {
@@ -372,18 +379,19 @@ async function renderCosmetics() {
     : 'Auswählen kannst du im Spiel (Rechte Shift → Cosmetics) – oder hier, sobald du im Launcher angemeldet bist.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
   const own = (ownCosmetics || {})[cosmSlot] || '';
-  const key = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras' }[cosmSlot];
+  const key = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' }[cosmSlot];
+  $('#cosm-count').textContent = `${(overview.catalog[key] || []).length} verfügbar`;
   const items = [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
   $('#cosm-grid').innerHTML = items.map((it, idx) => {
     let visual;
-    if (!it.id) visual = '<div class="emoji">∅</div>';
+    if (!it.id) visual = '<div class="glyph" style="color:var(--dim)"><svg><use href="#i-none"/></svg></div>';
     else if (cosmSlot === 'cape') {
       const anim = it.animated ? `style="background-image:url('${esc(overview.capeBase + it.id)}.png');animation:capeanim${idx} 0.8s steps(8) infinite"` : `style="background-image:url('${esc(overview.capeBase + it.id)}.png')"`;
       visual = `<div class="cape" ${anim}></div>`;
       if (it.animated) visual += `<style>@keyframes capeanim${idx}{from{background-position:-6px -6px}to{background-position:-6px -1542px}}</style>`;
-    } else visual = `<div class="emoji">${(COSM_EMOJI[cosmSlot] || {})[it.id] || '✦'}</div>`;
+    } else visual = `<div class="glyph" style="color:hsl(${hue(it.id)},55%,62%)"><svg><use href="#${SLOT_ICON[cosmSlot]}"/></svg></div>`;
     return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''}" data-id="${esc(it.id)}" ${canSelect ? '' : 'disabled'}>
-      ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>✦ exklusiv für dich</small>' : ''}</button>`;
+      ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
     await api.cosmetics.select(cosmSlot, b.dataset.id);
@@ -398,16 +406,19 @@ function renderAccount() {
   const a = state.account;
   $('#account-name').textContent = a ? a.name : 'Anmelden';
   $('#account-avatar').src = a ? `https://mc-heads.net/avatar/${a.uuid}/64` : 'icon.png';
-  $('#account-menu').innerHTML = a
-    ? `<button disabled><span class="mi">✔</span><span>${esc(a.name)}<small>Microsoft-Konto</small></span></button><hr><button id="menu-logout"><span class="mi">⎋</span><span>Abmelden</span></button>`
-    : `<button id="menu-login"><span class="mi">🔑</span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`;
+  $('#account-sub').textContent = a ? 'Angemeldet' : 'Nicht angemeldet';
+  $('#account-menu').innerHTML = (a
+    ? `<button disabled><span class="mi"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(a.name)}<small>Microsoft-Konto</small></span></button><hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>Abmelden</span></button>`
+    : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
+    + `<hr><button id="menu-settings"><span class="mi"><svg><use href="#i-settings"/></svg></span><span>Einstellungen</span></button>`;
+  $('#menu-settings').onclick = () => showPage('settings');
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
   const mo = $('#menu-logout');
   if (mo) mo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   $('#acc-box').innerHTML = a
-    ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Angemeldet</div></div></div><button class="ghost" id="acc-logout">Abmelden</button>`
-    : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Novara Launcher zu starten.</p><div class="row"><button class="primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
+    ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Angemeldet</div></div></div><button class="btn" id="acc-logout">Abmelden</button>`
+    : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Novara Launcher zu starten.</p><div class="row"><button class="btn primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
   const lo = $('#acc-logout');
   if (lo) lo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   const li = $('#acc-login');
@@ -443,11 +454,13 @@ function fillSettings() {
   $('#set-height').value = s.height || '';
   $('#set-fullscreen').checked = !!s.fullscreen;
   $('#set-showSnapshots').checked = !!s.showSnapshots;
-  $('#accent-swatches').innerHTML = ACCENTS.map(([a, b]) =>
-    `<button class="swatch ${a === s.accent ? 'active' : ''}" data-a="${a}" data-b="${b}" style="background:linear-gradient(135deg,${a},${b})"></button>`).join('')
+  $('#set-autoUpdate').checked = s.autoUpdate !== false;
+  $('#set-adminKey').value = s.adminKey || '';
+  $('#accent-swatches').innerHTML = ACCENTS.map((a) =>
+    `<button class="swatch ${a === s.accent ? 'active' : ''}" data-a="${a}" style="background:${a}"></button>`).join('')
     + `<input type="color" id="accent-custom" value="${esc(s.accent)}" title="Eigene Farbe">`;
   $('#bg-swatches').innerHTML = BACKGROUNDS.map(([id, name]) => `<button class="swatch wide ${id === s.background ? 'active' : ''}" data-bg="${id}">${name}</button>`).join('');
-  $$('#accent-swatches .swatch').forEach((b) => (b.onclick = () => { s.accent = b.dataset.a; s.accent2 = b.dataset.b; applyTheme(); saveSettingsFromForm(); fillSettings(); }));
+  $$('#accent-swatches .swatch').forEach((b) => (b.onclick = () => { s.accent = b.dataset.a; applyTheme(); saveSettingsFromForm(); fillSettings(); }));
   $('#accent-custom').oninput = (e) => { s.accent = e.target.value; applyTheme(); };
   $('#accent-custom').onchange = () => { saveSettingsFromForm(); fillSettings(); };
   $$('#bg-swatches .swatch').forEach((b) => (b.onclick = () => { s.background = b.dataset.bg; applyTheme(); saveSettingsFromForm(); fillSettings(); }));
@@ -463,9 +476,11 @@ async function saveSettingsFromForm() {
   s.height = Number($('#set-height').value) || 0;
   s.fullscreen = $('#set-fullscreen').checked;
   s.showSnapshots = $('#set-showSnapshots').checked;
+  s.autoUpdate = $('#set-autoUpdate').checked;
+  s.adminKey = $('#set-adminKey').value.trim();
   state.settings = await api.saveSettings(s);
 }
-['#set-clientId', '#set-startMode', '#set-afterLaunch', '#set-defaultRam', '#set-width', '#set-height', '#set-fullscreen', '#set-showSnapshots']
+['#set-clientId', '#set-startMode', '#set-afterLaunch', '#set-defaultRam', '#set-width', '#set-height', '#set-fullscreen', '#set-showSnapshots', '#set-autoUpdate']
   .forEach((id) => $(id).addEventListener('change', saveSettingsFromForm));
 $('#set-defaultRam').addEventListener('input', () => ($('#ram-value').textContent = $('#set-defaultRam').value + ' GB'));
 
@@ -477,11 +492,11 @@ async function loadOverview() {
   st.className = 'server-status ' + (online ? 'ok' : 'bad');
   st.querySelector('span').textContent = online ? `${overview.players} Novara-Spieler online` : 'Novara-Dienst offline';
   const news = online && overview.news.length ? overview.news.slice(0, 4) : [{ title: 'Willkommen bei Novara', text: 'Rechte Shift-Taste im Spiel öffnet das Novara-Menü.', date: '' }];
-  const icons = ['✦', '🎉', '🛠', '🐾'];
-  $('#news').innerHTML = news.map((n, i) => `
+  $('#news').innerHTML = news.map((n) => `
     <div class="ncard">
-      ${n.image ? `<div class="nimg" style="background-image:url('${esc(n.image)}')"></div>` : `<div class="nimg gen">${icons[i % icons.length]}</div>`}
-      <div class="nbody"><b>${esc(n.title)}</b>${n.date ? `<time>${esc(n.date)}</time>` : ''}<p>${esc(n.text)}</p></div>
+      ${n.image ? `<div class="nimg" style="background-image:url('${esc(n.image)}')"></div>` : ''}
+      ${n.date ? `<time>${esc(new Date(n.date).toLocaleDateString('de-DE'))}</time>` : ''}
+      <b>${esc(n.title)}</b><p>${esc(n.text)}</p>
     </div>`).join('');
   if ($('#page-cosmetics').classList.contains('active')) renderCosmetics();
 }
@@ -509,10 +524,12 @@ function makeViewer(canvas, w, h) {
 }
 
 function initSkinViewers() {
-  viewerHome = makeViewer($('#skin-canvas'), 340, 400);
-  viewerSkins = makeViewer($('#skin-canvas-2'), 380, 460);
+  viewerHome = makeViewer($('#skin-canvas'), 300, 380);
+  viewerSkins = makeViewer($('#skin-canvas-2'), 360, 440);
+  if (viewerHome) { viewerHome.autoRotate = false; viewerHome.playerObject.rotation.y = 0.45; viewerHome.animation = new skinview3d.WalkingAnimation(); viewerHome.animation.speed = 0.55; }
   if (viewerSkins) viewerSkins.autoRotate = false;
   $$('[data-anim]').forEach((b) => (b.onclick = () => {
+    $$('[data-anim]').forEach((x) => x.classList.toggle('active', x === b));
     if (!viewerSkins) return;
     const map = { idle: 'IdleAnimation', walk: 'WalkingAnimation', run: 'RunningAnimation', fly: 'FlyingAnimation' };
     viewerSkins.animation = new skinview3d[map[b.dataset.anim]]();
@@ -600,7 +617,7 @@ function renderServers() {
     return `<button class="srv" data-i="${i}" title="${esc(st.motd || sv.address)}">
       ${icon}
       <span class="sname"><b>${esc(sv.name)}</b><small>${esc(sv.address)}</small></span>
-      <span class="scount">${count}</span><span class="bars ${bars}"><i></i><i></i><i></i><i></i></span>
+      <span class="scount">${count}</span><span class="bars ${bars}"><i></i><i></i><i></i><i></i></span><span class="join">JOIN</span>
       <span class="srm" data-rm="${i}" title="Entfernen">✕</span>
     </button>`;
   }).join('') || '<p class="muted">Noch keine Server.</p>';
@@ -635,6 +652,115 @@ $('#sv-save').onclick = async () => {
   pingServers();
 };
 
+// ---------------- Screenshots ----------------
+async function renderShots() {
+  const grid = $('#shots-grid');
+  grid.innerHTML = '<p class="muted">Lade …</p>';
+  const list = await guard(() => api.shots.list()) || [];
+  if (!list.length) { grid.innerHTML = '<div class="empty">Noch keine Screenshots. Drück im Spiel F2.</div>'; return; }
+  grid.innerHTML = list.map((x, i) => `
+    <div class="shot">
+      <img src="${x.thumb}" alt="" data-i="${i}">
+      <div class="sbar">
+        <span>${esc(x.profile)} • ${new Date(x.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
+        <button data-copy="${i}" title="In Zwischenablage kopieren"><svg><use href="#i-copy"/></svg></button>
+        <button data-del="${i}" title="Löschen (Papierkorb)"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </div>`).join('');
+  $$('#shots-grid img').forEach((im) => (im.onclick = () => api.shots.open(list[im.dataset.i].file)));
+  $$('#shots-grid [data-copy]').forEach((b) => (b.onclick = () => guard(async () => { await api.shots.copy(list[b.dataset.copy].file); toast('Bild kopiert'); })));
+  $$('#shots-grid [data-del]').forEach((b) => (b.onclick = () => guard(async () => { await api.shots.remove(list[b.dataset.del].file); toast('In den Papierkorb verschoben'); renderShots(); })));
+}
+$('#shots-folder').onclick = () => api.shots.folder();
+
+// ---------------- News verwalten ----------------
+async function checkAdmin() {
+  const ok = !!state.settings.adminKey && await api.admin.check(state.settings.adminKey).catch(() => false);
+  $('#nav-admin').classList.toggle('hidden', !ok);
+  return ok;
+}
+$('#set-adminKey').addEventListener('change', async () => {
+  await saveSettingsFromForm();
+  if (!state.settings.adminKey) { $('#nav-admin').classList.add('hidden'); return; }
+  toast(await checkAdmin() ? 'Admin-Schlüssel gültig – „News“ ist jetzt links in der Leiste' : 'Admin-Schlüssel ist falsch', !(await checkAdmin()));
+});
+
+async function renderAdmin() {
+  const list = await guard(() => api.news.list()) || [];
+  $('#nw-list').innerHTML = list.map((n, i) => `
+    <div class="item">
+      <div class="info"><b>${esc(n.title)}</b> <span class="by">${esc(n.date || '')}</span><p>${esc(n.text)}</p></div>
+      <button class="btn danger small" data-del="${esc(n.id || i)}">Löschen</button>
+    </div>`).join('') || '<p class="muted">Keine News.</p>';
+  $$('#nw-list [data-del]').forEach((b) => (b.onclick = () => guard(async () => {
+    if (!confirm('Diese News wirklich löschen?')) return;
+    await api.news.remove(b.dataset.del);
+    toast('News gelöscht');
+    renderAdmin();
+    loadOverview();
+  })));
+}
+$('#nw-post').onclick = () => guard(async () => {
+  const title = $('#nw-title').value.trim();
+  if (!title) { toast('Bitte einen Titel eingeben', true); return; }
+  const item = { title, text: $('#nw-text').value.trim() };
+  const img = $('#nw-image').value.trim();
+  if (img) item.image = img;
+  await api.news.post(item);
+  $('#nw-title').value = ''; $('#nw-text').value = ''; $('#nw-image').value = '';
+  toast('News veröffentlicht');
+  renderAdmin();
+  loadOverview();
+});
+
+// ---------------- Updates ----------------
+let updateState = null;
+function mb(n) { return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+function showUpdate(u) {
+  updateState = u;
+  const pill = $('#update-pill');
+  if (u.state === 'none') { toast(`Du hast die neueste Version (${state.version || ''})`); return; }
+  if (u.state === 'error') { toast('Update fehlgeschlagen: ' + u.message, true, 9000); pill.classList.add('hidden'); return; }
+  pill.classList.remove('hidden');
+  $('#up-title').textContent = `Novara Launcher ${u.version}`;
+  if (u.notes !== undefined) $('#up-notes').textContent = u.notes || 'Eine neue Version ist da.';
+  const go = $('#up-go');
+  if (u.state === 'available') {
+    $('#update-text').textContent = `Update ${u.version}`;
+    $('#up-status').textContent = u.size ? 'Größe: ' + mb(u.size) : '';
+    $('#up-bar').style.width = '0%';
+    go.textContent = 'Herunterladen'; go.disabled = false;
+  } else if (u.state === 'downloading') {
+    const pct = u.total ? Math.round((u.done / u.total) * 100) : 0;
+    $('#update-text').textContent = `Update ${pct} %`;
+    $('#up-bar').style.width = pct + '%';
+    $('#up-status').textContent = `${mb(u.done)} von ${mb(u.total || 0)}`;
+    go.textContent = 'Lädt …'; go.disabled = true;
+  } else if (u.state === 'ready') {
+    $('#update-text').textContent = 'Neu starten & aktualisieren';
+    $('#up-bar').style.width = '100%';
+    $('#up-status').textContent = 'Fertig heruntergeladen.';
+    go.textContent = 'Jetzt neu starten'; go.disabled = false;
+  }
+}
+api.on('update', showUpdate);
+$('#update-pill').onclick = () => $('#update-modal').classList.remove('hidden');
+$('#up-later').onclick = () => $('#update-modal').classList.add('hidden');
+$('#up-go').onclick = () => guard(async () => {
+  if (!updateState) return;
+  if (updateState.state === 'ready') { await api.update.install(); return; }
+  await api.update.download();
+});
+$('#update-check').onclick = () => guard(async () => {
+  const r = await api.update.check();
+  if (r && r.dev) toast('Update-Prüfung läuft nur in der fertigen Exe');
+});
+
+// Skin per Drag & Drop
+const drop = $('.drop');
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+
 function renderAll() {
   renderHome();
   renderProfiles();
@@ -644,12 +770,14 @@ function renderAll() {
 (async function init() {
   const data = await api.init();
   state = { ...state, ...data };
+  if (window.NovaraLandscape) landscape = NovaraLandscape.create($('#landscape'));
   applyTheme();
   fillSettings();
   renderAccount();
   renderAll();
   $('#about').textContent = `Novara Launcher ${data.version} • Novara Client für Minecraft ${data.novaraVersion}`;
   $('#top-version').textContent = 'v' + data.version;
+  checkAdmin();
   $('#set-skinName').value = state.settings.skinName || '';
   initSkinViewers();
   loadSkin();

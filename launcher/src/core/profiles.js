@@ -14,7 +14,7 @@ function newId() { return crypto.randomBytes(6).toString('hex'); }
 
 function defaultProfile() {
   return {
-    id: 'novara', name: 'Novara Client', color: '#8b5cf6', icon: '✦',
+    id: 'novara', name: 'Novara Client', color: '#3ddc84', icon: '',
     version: NOVARA_VERSION, loader: 'fabric', novara: true, performance: true,
     ram: 4, jvmArgs: '', mods: [], created: new Date().toISOString(), lastPlayed: null,
   };
@@ -22,7 +22,11 @@ function defaultProfile() {
 
 async function load() {
   const data = await readJson(P.profilesFile(), null);
-  if (data && Array.isArray(data.profiles) && data.profiles.length) return data;
+  if (data && Array.isArray(data.profiles) && data.profiles.length) {
+    // altes Design: Lila-Standardfarbe auf die neue Farbe umstellen
+    for (const p of data.profiles) if (p.id === 'novara' && p.color === '#8b5cf6') p.color = '#3ddc84';
+    return data;
+  }
   const fresh = { selected: 'novara', profiles: [defaultProfile()] };
   await writeJson(P.profilesFile(), fresh);
   return fresh;

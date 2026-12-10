@@ -69,8 +69,8 @@ public class ClickGuiScreen extends Screen {
         for (Category c : Category.values()) {
             boolean sel = c == selected;
             boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 18);
-            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF2A2140);
-            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1A24);
+            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1F3A2A);
+            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1B1F);
             if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 15, Theme.ACCENT);
             ctx.drawText(textRenderer, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
             final Category cat = c;
@@ -122,7 +122,7 @@ public class ClickGuiScreen extends Screen {
 
     private void sideButton(DrawContext ctx, int x, int y, int w, String label, int mx, int my, Runnable action) {
         boolean hover = Theme.inside(mx, my, x, y, w, 17);
-        Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF2A2140 : 0xFF1A1A24);
+        Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF1F3A2A : 0xFF1A1B1F);
         ctx.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + 5, Theme.TEXT, false);
         regions.add(new Region(x, y, w, 17, b -> action.run()));
     }
