@@ -85,10 +85,10 @@ function robustLookup(hostname, opts, cb) {
     });
   });
 }
-function httpsGet(url, family) {
+function httpsGet(url, family, headers = {}) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('http:') ? http : https;
-    const req = mod.get(url, { family, lookup: robustLookup, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.3' } }, (r) => {
+    const req = mod.get(url, { family, lookup: robustLookup, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.5', ...headers } }, (r) => {
       let body = '';
       r.setEncoding('utf8');
       r.on('data', (c) => (body += c));
@@ -363,6 +363,23 @@ async function handle(req, res) {
     data.news.unshift(item);
     save();
     return send(res, 200, { ok: true });
+  }
+
+  // Discord-Konto mit dem Novara-Konto verknuepfen (Token wird bei Discord geprueft, nicht gespeichert)
+  if (req.method === 'POST' && p === '/api/discord/link') {
+    const uuid = auth(req);
+    if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
+    const body = await readBody(req);
+    if (!body.accessToken) return send(res, 400, { error: 'accessToken fehlt' });
+    let r;
+    try { r = await httpsGet('https://discord.com/api/v10/users/@me', 0, { Authorization: `Bearer ${String(body.accessToken)}` }); }
+    catch (e) { return send(res, 502, { error: 'Discord nicht erreichbar (' + (e.code || e.message) + ')' }); }
+    if (r.status !== 200) return send(res, 401, { error: 'Discord-Anmeldung ungültig' });
+    const me = JSON.parse(r.body);
+    data.users[uuid].discord = { id: me.id, name: me.global_name || me.username };
+    save();
+    console.log(`[discord] ${data.users[uuid].name} -> ${me.username}`);
+    return send(res, 200, { ok: true, discord: data.users[uuid].discord });
   }
 
   // News loeschen (nur mit ADMIN_KEY): DELETE /api/news/<id oder index>

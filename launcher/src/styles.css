@@ -343,3 +343,6 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .stat + .stat { border-left: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.btn.discord { background: #5865f2; border-color: transparent; color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.22); }
+.btn.discord:hover:not(:disabled) { background: #6b77f5; }

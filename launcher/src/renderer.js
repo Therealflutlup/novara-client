@@ -121,6 +121,7 @@ function bindProfileMenu(menu) {
     if (b.dataset.pid === '__manage') { showPage('profiles'); return; }
     state.profiles = await api.profiles.select(b.dataset.pid);
     renderAll();
+    api.discord.presence();
   }));
 }
 
@@ -476,8 +477,13 @@ function renderAccount() {
   $('#account-menu').innerHTML = (a
     ? `<button disabled><span class="mi"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(a.name)}<small>Microsoft-Konto</small></span></button><hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>Abmelden</span></button>`
     : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
+    + (state.settings.discord
+      ? `<hr><button disabled><span class="mi" style="background:#5865f2"><svg><use href="#i-discord"/></svg></span><span>${esc(state.settings.discord.name)}<small>Discord verbunden</small></span></button>`
+      : `<hr><button id="menu-discord"><span class="mi" style="background:#5865f2"><svg><use href="#i-discord"/></svg></span><span>Mit Discord verbinden<small>für Rich Presence & Profil</small></span></button>`)
     + `<hr><button id="menu-settings"><span class="mi"><svg><use href="#i-settings"/></svg></span><span>Einstellungen</span></button>`;
   $('#menu-settings').onclick = () => showPage('settings');
+  const md = $('#menu-discord');
+  if (md) md.onclick = () => { showPage('settings'); setTimeout(() => $('#dc-login') && $('#dc-login').click(), 50); };
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
   const mo = $('#menu-logout');
@@ -508,6 +514,27 @@ api.on('auth:error', (e) => {
   toast(e.message, true, 12000);
 });
 
+// ---------------- Discord ----------------
+function renderDiscord() {
+  const d = state.settings.discord;
+  $('#discord-box').innerHTML = d
+    ? `<div class="acc-row"><img src="${esc(d.avatar || 'icon.png')}" alt="" style="border-radius:50%;image-rendering:auto"><div><b>${esc(d.name)}</b><div class="muted">@${esc(d.username || '')}${d.linked ? ' • mit Novara verknüpft' : ''}</div></div></div><button class="btn" id="dc-logout">Discord trennen</button>`
+    : `<p class="muted">Verbinde dein Discord-Konto, damit Freunde sehen, dass du Novara spielst.</p><div class="row"><button class="btn discord" id="dc-login"><svg><use href="#i-discord"/></svg>Mit Discord anmelden</button></div>`;
+  const li = $('#dc-login');
+  if (li) li.onclick = () => guard(async () => {
+    li.disabled = true;
+    try {
+      const d2 = await api.discord.login();
+      state.settings.discord = d2;
+      toast(`Discord verbunden: ${d2.name}`);
+      renderDiscord(); renderAccount();
+    } finally { li.disabled = false; }
+  });
+  const lo = $('#dc-logout');
+  if (lo) lo.onclick = () => guard(async () => { await api.discord.logout(); state.settings.discord = null; renderDiscord(); renderAccount(); });
+}
+$('#set-discordRpc').addEventListener('change', async () => { await saveSettingsFromForm(); api.discord.presence(); });
+
 // ---------------- Einstellungen ----------------
 function fillSettings() {
   const s = state.settings;
@@ -521,6 +548,8 @@ function fillSettings() {
   $('#set-fullscreen').checked = !!s.fullscreen;
   $('#set-showSnapshots').checked = !!s.showSnapshots;
   $('#set-autoUpdate').checked = s.autoUpdate !== false;
+  $('#set-discordRpc').checked = s.discordRpc !== false;
+  renderDiscord();
   $('#set-adminKey').value = s.adminKey || '';
   $('#accent-swatches').innerHTML = ACCENTS.map((a) =>
     `<button class="swatch ${a === s.accent ? 'active' : ''}" data-a="${a}" style="background:${a}"></button>`).join('')
@@ -543,6 +572,7 @@ async function saveSettingsFromForm() {
   s.fullscreen = $('#set-fullscreen').checked;
   s.showSnapshots = $('#set-showSnapshots').checked;
   s.autoUpdate = $('#set-autoUpdate').checked;
+  s.discordRpc = $('#set-discordRpc').checked;
   s.adminKey = $('#set-adminKey').value.trim();
   state.settings = await api.saveSettings(s);
 }

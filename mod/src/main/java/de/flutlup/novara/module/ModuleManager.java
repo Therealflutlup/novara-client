@@ -58,6 +58,7 @@ public final class ModuleManager {
         add(new BackgroundFpsModule());
         add(new HitSoundModule());
         add(new DurabilityAlertModule());
+        add(new DiscordStatusModule());
         // Werkzeuge
         add(new AutoGGModule());
         // Cosmetics

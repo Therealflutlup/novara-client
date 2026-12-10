@@ -15,6 +15,15 @@ const { getJson, postJson } = require('./core/http');
 const serverping = require('./core/serverping');
 const serversdat = require('./core/serversdat');
 const updater = require('./core/updater');
+const { DiscordRpc } = require('./core/discordrpc');
+const crypto = require('crypto');
+
+// Discord-App „Novara Client“ (Rich Presence + Discord-Anmeldung)
+const DISCORD_CLIENT_ID = '1580684416861347973';
+const DISCORD_REDIRECT = 'http://localhost:53134/discord';
+const rpc = new DiscordRpc(/^\d+$/.test(DISCORD_CLIENT_ID) ? DISCORD_CLIENT_ID : '');
+const launcherStart = Date.now();
+const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/latest';
 
 // Adresse des Novara-Dienstes – bewusst nicht in der Oberflaeche sichtbar
 const BACKEND = process.env.NOVARA_BACKEND || 'https://dcl.tailafcfe1.ts.net:8443';
@@ -29,7 +38,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
   accent: '#3ddc84', accent2: '#f5b041', background: 'auto', themeV2: true,
   clientId: 'a624eeb9-2575-413e-bf28-4fbd87d9c751', startMode: 'auto', afterLaunch: 'minimize',
-  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '', autoUpdate: true, adminKey: '',
+  width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '', autoUpdate: true, adminKey: '', discordRpc: true, discord: null,
   servers: [
     { name: 'Xyronix', address: 'play.xyronix.de' },
     { name: 'GommeHD', address: 'gommehd.net' },
@@ -223,6 +232,7 @@ handle('game:play', async (profileId, server) => {
   const child = await game.launch(prep, profile, account, { width: s.width, height: s.height, fullscreen: s.fullscreen, server: server && server.address });
   running = child;
   const startedAt = Date.now();
+  gamePresence(profile, server);
   send('game:state', { running: true, profileId });
   if (s.afterLaunch === 'minimize' && win) win.minimize();
   if (s.afterLaunch === 'close') setTimeout(() => app.quit(), 4000);
@@ -231,6 +241,7 @@ handle('game:play', async (profileId, server) => {
     const secs = Math.round((Date.now() - startedAt) / 1000);
     await profiles.update(profileId, (p) => { p.playTime = (p.playTime || 0) + secs; p.launches = (p.launches || 0) + 1; }).catch(() => {});
     send('game:state', { running: false, code, profileId });
+    launcherPresence();
     if (win && s.afterLaunch === 'minimize') win.restore();
   });
   return { mode: 'own', problems };
@@ -335,6 +346,80 @@ handle('open:url', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(u
 ipcMain.on('win:minimize', () => win && win.minimize());
 ipcMain.on('win:maximize', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('win:close', () => app.quit());
+
+// ---- Discord Rich Presence ----
+async function launcherPresence() {
+  const s = loadSettings();
+  if (!s.discordRpc) { rpc.stop(); return; }
+  rpc.start();
+  if (running) return;
+  let prof = null;
+  try { const d = await profiles.list(); prof = d.profiles.find((p) => p.id === d.selected); } catch { /* egal */ }
+  rpc.set({
+    details: 'Im Novara Launcher',
+    state: prof ? `Profil: ${prof.name} (${prof.version})` : 'Wählt ein Profil',
+    timestamps: { start: Math.floor(launcherStart / 1000) },
+    assets: { large_image: 'logo', large_text: 'Novara Client', small_image: 'play', small_text: 'Launcher' },
+    buttons: [{ label: 'Novara Launcher holen', url: RELEASES_URL }],
+  });
+}
+function gamePresence(profile, server) {
+  if (!loadSettings().discordRpc) return;
+  rpc.set({
+    details: server ? `Spielt auf ${server.name || server.address}` : `Spielt Minecraft ${profile.version}`,
+    state: `${profile.novara ? 'Novara Client' : profile.loader === 'fabric' ? 'Fabric' : 'Vanilla'} • ${profile.name}`,
+    timestamps: { start: Math.floor(Date.now() / 1000) },
+    assets: { large_image: 'logo', large_text: 'Novara Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
+    buttons: [{ label: 'Novara Launcher holen', url: RELEASES_URL }],
+  });
+}
+app.whenReady().then(() => setTimeout(launcherPresence, 1500));
+handle('discord:presence', () => launcherPresence());
+
+// ---- Discord-Anmeldung (nur Name & Avatar, Scope "identify") ----
+async function discordMe(token) {
+  const r = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error('Discord-Profil konnte nicht geladen werden (' + r.status + ')');
+  return r.json();
+}
+handle('discord:login', () => new Promise((resolve, reject) => {
+  if (!/^\d+$/.test(DISCORD_CLIENT_ID)) { reject(new Error('Discord-App ist noch nicht eingerichtet')); return; }
+  const state = crypto.randomBytes(12).toString('hex');
+  const url = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&response_type=token&scope=identify&prompt=consent`
+    + `&redirect_uri=${encodeURIComponent(DISCORD_REDIRECT)}&state=${state}`;
+  const w = new BrowserWindow({
+    width: 520, height: 760, parent: win, modal: true, autoHideMenuBar: true, title: 'Mit Discord anmelden',
+    backgroundColor: '#313338', webPreferences: { partition: 'discordauth', contextIsolation: true, nodeIntegration: false },
+  });
+  let done = false;
+  const finish = async (u) => {
+    if (done || !u.startsWith(DISCORD_REDIRECT)) return;
+    done = true;
+    if (!w.isDestroyed()) w.close();
+    const params = new URLSearchParams((u.split('#')[1] || u.split('?')[1] || ''));
+    if (params.get('error')) { reject(new Error('Discord-Anmeldung abgebrochen')); return; }
+    if (params.get('state') !== state || !params.get('access_token')) { reject(new Error('Discord-Anmeldung fehlgeschlagen')); return; }
+    try {
+      const token = params.get('access_token');
+      const me = await discordMe(token);
+      const d = { id: me.id, name: me.global_name || me.username, username: me.username, avatar: me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null };
+      const s = loadSettings(); s.discord = d; saveSettings(s);
+      // Mit dem Novara-Konto verknuepfen (klappt nur, wenn auch Microsoft angemeldet ist)
+      try {
+        const bt = await backendLogin();
+        await postJson(`${BACKEND}/api/discord/link`, { accessToken: token }, { Authorization: `Bearer ${bt}` });
+        d.linked = true;
+      } catch { d.linked = false; }
+      resolve(d);
+    } catch (e) { reject(e); }
+  };
+  w.webContents.on('will-redirect', (e, u) => { if (u.startsWith(DISCORD_REDIRECT)) { e.preventDefault(); finish(u); } });
+  w.webContents.on('will-navigate', (e, u) => { if (u.startsWith(DISCORD_REDIRECT)) { e.preventDefault(); finish(u); } });
+  w.webContents.on('did-fail-load', (_e, _c, _d, u) => finish(u || ''));
+  w.on('closed', () => { if (!done) { done = true; reject(new Error('Discord-Anmeldung abgebrochen')); } });
+  w.loadURL(url);
+}));
+handle('discord:logout', () => { const s = loadSettings(); s.discord = null; saveSettings(s); return true; });
 
 // ---- Auto-Updater ----
 let updateInfo = null, updateFile = null, updating = false;
