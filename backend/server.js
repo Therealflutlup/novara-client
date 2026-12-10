@@ -68,6 +68,29 @@ function catalogFor(uuid) {
   return out;
 }
 
+// ---------- Mojang-Abfrage (robust: 3 Versuche, notfalls nur IPv4) ----------
+const https = require('https');
+function httpsGet(url, family) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('http:') ? http : https;
+    const req = mod.get(url, { family, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.3' } }, (r) => {
+      let body = '';
+      r.setEncoding('utf8');
+      r.on('data', (c) => (body += c));
+      r.on('end', () => resolve({ status: r.statusCode, body }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung')));
+    req.on('error', reject);
+  });
+}
+async function mojangGet(url) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try { return await httpsGet(url, i === 0 ? 0 : 4); } catch (e) { last = e; await new Promise((r) => setTimeout(r, 600)); }
+  }
+  throw new Error((last && (last.code || last.message)) || 'unbekannt');
+}
+
 // ---------- Daten ----------
 let data = { users: {}, news: [] };
 try {
@@ -210,9 +233,18 @@ async function handle(req, res) {
     challenges.delete(serverId);
     if (!/^[A-Za-z0-9_]{1,16}$/.test(username || '')) return send(res, 400, { error: 'Ungültiger Name' });
 
-    const check = await fetch(`${SESSION_SERVER}/session/minecraft/hasJoined?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`);
-    if (check.status !== 200) return send(res, 401, { error: 'Mojang-Prüfung fehlgeschlagen' });
-    const profile = await check.json();
+    let check;
+    try {
+      check = await mojangGet(`${SESSION_SERVER}/session/minecraft/hasJoined?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`);
+    } catch (e) {
+      console.error(`[login] Mojang nicht erreichbar: ${e.message}`);
+      return send(res, 502, { error: `Mojang-Server vom Novara-Server aus nicht erreichbar (${e.message})` });
+    }
+    if (check.status !== 200) {
+      console.warn(`[login] hasJoined fuer ${username}: HTTP ${check.status}`);
+      return send(res, 401, { error: 'Mojang-Prüfung fehlgeschlagen' });
+    }
+    const profile = JSON.parse(check.body);
     const uuid = normUuid(profile.id);
     if (!uuid) return send(res, 401, { error: 'Ungültiges Profil' });
 
@@ -348,8 +380,8 @@ setInterval(() => {
 
 const server = http.createServer((req, res) => {
   handle(req, res).catch((e) => {
-    console.error(e);
-    if (!res.headersSent) send(res, 500, { error: 'Serverfehler' });
+    console.error(`[fehler] ${req.method} ${req.url}:`, e);
+    if (!res.headersSent) send(res, 500, { error: 'Serverfehler: ' + (e && e.message ? e.message : e) });
   });
 });
 

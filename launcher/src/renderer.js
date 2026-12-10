@@ -359,6 +359,29 @@ function renderInstalled() {
 }
 
 // ---------------- Cosmetics ----------------
+// Cape-Vorschau: Rueckseite (10x16 Pixel) aus der Textur ausschneiden, animierte Capes Bild fuer Bild abspielen
+const capeAnims = new Set();
+function drawCapePreview(cv) {
+  const img = new Image();
+  img.onload = () => {
+    const s = img.width / 64;
+    const frames = Math.max(1, Math.round(img.height / (img.width / 2)));
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const draw = (f) => { ctx.clearRect(0, 0, 10, 16); ctx.drawImage(img, 1 * s, (1 + f * 32) * s, 10 * s, 16 * s, 0, 0, 10, 16); };
+    draw(0);
+    if (frames > 1) capeAnims.add({ cv, draw, frames, f: 0 });
+  };
+  img.src = cv.dataset.cape;
+}
+setInterval(() => {
+  for (const a of capeAnims) {
+    if (!a.cv.isConnected) { capeAnims.delete(a); continue; }
+    a.f = (a.f + 1) % a.frames;
+    a.draw(a.f);
+  }
+}, 110);
+
 let cosmSlot = 'cape';
 let ownCosmetics = null;
 
@@ -386,13 +409,12 @@ async function renderCosmetics() {
     let visual;
     if (!it.id) visual = '<div class="glyph" style="color:var(--dim)"><svg><use href="#i-none"/></svg></div>';
     else if (cosmSlot === 'cape') {
-      const anim = it.animated ? `style="background-image:url('${esc(overview.capeBase + it.id)}.png');animation:capeanim${idx} 0.8s steps(8) infinite"` : `style="background-image:url('${esc(overview.capeBase + it.id)}.png')"`;
-      visual = `<div class="cape" ${anim}></div>`;
-      if (it.animated) visual += `<style>@keyframes capeanim${idx}{from{background-position:-6px -6px}to{background-position:-6px -1542px}}</style>`;
+      visual = `<canvas class="cape" width="10" height="16" data-cape="${esc(overview.capeBase + it.id)}.png"></canvas>`;
     } else visual = `<div class="glyph" style="color:hsl(${hue(it.id)},55%,62%)"><svg><use href="#${SLOT_ICON[cosmSlot]}"/></svg></div>`;
     return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''}" data-id="${esc(it.id)}" ${canSelect ? '' : 'disabled'}>
       ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
+  $$('#cosm-grid canvas[data-cape]').forEach(drawCapePreview);
   $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
     await api.cosmetics.select(cosmSlot, b.dataset.id);
     ownCosmetics = { ...(ownCosmetics || {}), [cosmSlot]: b.dataset.id || null };

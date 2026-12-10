@@ -167,7 +167,7 @@ public final class CosmeticsManager {
     public static void tick() {
         if (mc.player == null) return;
         tickCounter++;
-        if (status == Status.OFFLINE || (status == Status.FAILED && System.currentTimeMillis() - lastAuthTry > 120_000)) {
+        if (status == Status.OFFLINE || (status == Status.FAILED && System.currentTimeMillis() - lastAuthTry > 30_000)) {
             connect();
             return;
         }

@@ -243,7 +243,7 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .citem:hover:not(:disabled) { border-color: var(--line2); background: var(--panel2); }
 .citem.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .citem.selected::after { content: "AN"; position: absolute; top: 6px; right: 6px; font-family: var(--pixel); font-size: 8px; background: var(--accent); color: var(--accent-ink); padding: 2px 4px; }
-.citem .cape { width: 50px; height: 80px; margin: 0 auto 10px; background-size: 320px auto; background-position: -5px -5px; image-rendering: pixelated; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.citem .cape { width: 50px; height: 80px; margin: 0 auto 10px; display: block; image-rendering: pixelated; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
 .citem .glyph { height: 80px; display: grid; place-items: center; margin-bottom: 10px; }
 .citem .glyph svg { width: 40px; height: 40px; }
 .citem b { font-size: 13.5px; font-weight: 600; display: block; }

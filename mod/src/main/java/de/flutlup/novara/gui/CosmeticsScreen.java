@@ -55,8 +55,9 @@ public class CosmeticsScreen extends Screen {
         String info = switch (st) {
             case CONNECTED -> "Verbunden • " + CosmeticsManager.getOnlineCount() + " Novara-Spieler online";
             case CONNECTING -> "Verbinde …";
-            default -> "Novara-Dienst gerade nicht erreichbar";
+            default -> "Nicht verbunden – " + CosmeticsManager.getStatusText().replaceFirst("^Fehler: ", "");
         };
+        while (textRenderer.getWidth(info) > w - 140 && info.length() > 10) info = info.substring(0, info.length() - 2);
         int stColor = st == CosmeticsManager.Status.CONNECTED ? 0xFF4ADE80 : st == CosmeticsManager.Status.CONNECTING ? 0xFFFACC15 : 0xFFF87171;
         ctx.drawText(textRenderer, info, x + 12, y + 25, stColor, false);
 

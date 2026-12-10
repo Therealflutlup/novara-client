@@ -57,7 +57,11 @@ public final class BackendClient {
     }
 
     private static JsonObject parse(HttpResponse<String> r) {
-        if (r.statusCode() >= 400) throw new RuntimeException("HTTP " + r.statusCode() + ": " + r.body());
+        if (r.statusCode() >= 400) {
+            String msg = r.body();
+            try { msg = JsonParser.parseString(r.body()).getAsJsonObject().get("error").getAsString(); } catch (Exception ignored) {}
+            throw new RuntimeException(msg + " (HTTP " + r.statusCode() + ")");
+        }
         return JsonParser.parseString(r.body()).getAsJsonObject();
     }
 }
