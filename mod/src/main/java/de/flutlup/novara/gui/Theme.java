@@ -46,4 +46,16 @@ public final class Theme {
     public static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }
+
+    /** Weiche Einblend-Kurve (0..1) fuer Menues, ca. 200 ms. */
+    public static float openEase(long openedAt) {
+        float p = Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f);
+        float q = 1f - p;
+        return 1f - q * q * q;
+    }
+
+    /** Pulsierender Wert 0..1 fuer leuchtende Akzente. */
+    public static float pulse(float speed) {
+        return (float) (Math.sin(System.currentTimeMillis() / 1000.0 * speed * Math.PI * 2) * 0.5 + 0.5);
+    }
 }

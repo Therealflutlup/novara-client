@@ -48,6 +48,22 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
+        float e = Theme.openEase(openedAt);
+        var m = ctx.getMatrices();
+        m.push();
+        m.translate(width / 2f, height / 2f + (1 - e) * 14f, 0);
+        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e, 1f);
+        m.translate(-width / 2f, -height / 2f, 0);
+        try {
+            renderPanel(ctx, mouseX, mouseY, delta);
+        } finally {
+            m.pop();
+        }
+    }
+
+    private final long openedAt = System.currentTimeMillis();
+
+    private void renderPanel(DrawContext ctx, int mouseX, int mouseY, float delta) {
         regions.clear();
 
         int w = Math.min(470, width - 20), h = Math.min(290, height - 20);

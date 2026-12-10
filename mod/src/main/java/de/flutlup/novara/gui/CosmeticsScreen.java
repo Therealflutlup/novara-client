@@ -1,6 +1,7 @@
 package de.flutlup.novara.gui;
 
 import de.flutlup.novara.cosmetics.CosmeticsManager;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.render.RenderLayer;
@@ -12,6 +13,16 @@ import java.util.List;
 
 /** Cosmetics-Auswahl mit Reitern: Capes, Huete, Fluegel, Haustiere, Auren. */
 public class CosmeticsScreen extends Screen {
+    private static final java.util.Map<String, Identifier> ICONS = new java.util.HashMap<>();
+
+    /** Eigenes Icon aus assets/novara/textures/cosmetics/<slot>/<id>.png, falls vorhanden. */
+    private static Identifier iconFor(String slot, String id) {
+        return ICONS.computeIfAbsent(slot + "/" + id, k -> {
+            Identifier i = Identifier.of("novara", "textures/cosmetics/" + k + ".png");
+            return MinecraftClient.getInstance().getResourceManager().getResource(i).isPresent() ? i : null;
+        });
+    }
+
     private static final String[] SLOTS = {"cape", "hat", "wings", "pet", "aura", "trail"};
     private static final String[] TITLES = {"Capes", "Hüte", "Flügel", "Haustiere", "Auren", "Spuren"};
     private static final int[] ICON_COLORS = {0xFF3DDC84, 0xFFF5C542, 0xFFE3E8F0, 0xFFF97316, 0xFFF472B6, 0xFF38BDF8};
@@ -42,6 +53,22 @@ public class CosmeticsScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
+        float e = Theme.openEase(openedAt);
+        var m = ctx.getMatrices();
+        m.push();
+        m.translate(width / 2f, height / 2f + (1 - e) * 14f, 0);
+        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e, 1f);
+        m.translate(-width / 2f, -height / 2f, 0);
+        try {
+            renderPanel(ctx, mouseX, mouseY, delta);
+        } finally {
+            m.pop();
+        }
+    }
+
+    private final long openedAt = System.currentTimeMillis();
+
+    private void renderPanel(DrawContext ctx, int mouseX, int mouseY, float delta) {
         boxes.clear();
         actions.clear();
 
@@ -99,7 +126,7 @@ public class CosmeticsScreen extends Screen {
         if (own == null) own = "";
 
         int top = y + 64, bottom = y + h - 10;
-        int cardW = 74, cardH = slot.equals("cape") ? 92 : 60, gap = 8;
+        int cardW = 74, cardH = slot.equals("cape") ? 92 : 64, gap = 8;
         int cols = Math.max(1, (w - 24 + gap) / (cardW + gap));
         int rows = (items.size() + cols - 1) / cols;
         int contentH = rows * (cardH + gap);
@@ -114,7 +141,7 @@ public class CosmeticsScreen extends Screen {
             boolean sel = id.equals(own);
             boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
             Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF1F3A2A : hover ? Theme.CARD_HOVER : Theme.CARD);
-            if (sel) ctx.drawBorder(cx, cy, cardW, cardH, Theme.ACCENT);
+            if (sel) ctx.drawBorder(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
 
             if (slot.equals("cape") && !id.isEmpty()) {
                 Identifier tex = CosmeticsManager.getCapeTexture(id);
@@ -124,11 +151,16 @@ public class CosmeticsScreen extends Screen {
                     ctx.drawText(textRenderer, "lädt…", cx + 22, cy + 30, Theme.MUTED, false);
                 }
             } else if (!id.isEmpty()) {
-                int ic = ICON_COLORS[tab];
-                ctx.fill(cx + cardW / 2 - 10, cy + 8, cx + cardW / 2 + 10, cy + 28, ic);
-                ctx.fill(cx + cardW / 2 - 8, cy + 10, cx + cardW / 2 + 8, cy + 26, (ic & 0x00FFFFFF) | 0x90000000);
-                String letter = name.substring(0, 1).toUpperCase();
-                ctx.drawText(textRenderer, letter, cx + cardW / 2 - textRenderer.getWidth(letter) / 2, cy + 14, Theme.TEXT, true);
+                Identifier icon = iconFor(slot, id);
+                if (icon != null) {
+                    int sz = 40, ix = cx + (cardW - sz) / 2, iy = cy + 4 - (hover ? 2 : 0);
+                    ctx.drawTexture(RenderLayer::getGuiTextured, icon, ix, iy, 0f, 0f, sz, sz, 64, 64, 64, 64);
+                } else {
+                    int ic = ICON_COLORS[tab];
+                    ctx.fill(cx + cardW / 2 - 10, cy + 8, cx + cardW / 2 + 10, cy + 28, ic);
+                    String letter = name.substring(0, 1).toUpperCase();
+                    ctx.drawText(textRenderer, letter, cx + cardW / 2 - textRenderer.getWidth(letter) / 2, cy + 14, Theme.TEXT, true);
+                }
             } else {
                 ctx.drawText(textRenderer, "—", cx + cardW / 2 - 3, cy + (cardH - 24) / 2, Theme.MUTED, false);
             }

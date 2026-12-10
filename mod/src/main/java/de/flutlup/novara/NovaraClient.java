@@ -80,10 +80,13 @@ public class NovaraClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(NovaraClient::tick);
+        de.flutlup.novara.util.CombatTracker.init();
 
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc.options.hudHidden || mc.currentScreen instanceof HudEditorScreen) return;
+            if (ModuleManager.on(de.flutlup.novara.module.impl.LowHealthModule.class))
+                ModuleManager.get(de.flutlup.novara.module.impl.LowHealthModule.class).render(ctx);
             if (mc.getDebugHud().shouldShowDebugHud()) return;
             for (HudElement h : ModuleManager.huds()) {
                 if (h.isEnabled()) h.renderAt(ctx, false);
@@ -108,6 +111,7 @@ public class NovaraClient implements ClientModInitializer {
 
     private static void tick(MinecraftClient mc) {
         if (!started) return;
+        de.flutlup.novara.util.CombatTracker.tick();
 
         while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) mc.setScreen(new ClickGuiScreen());

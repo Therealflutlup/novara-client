@@ -24,6 +24,15 @@
     const clouds = Array.from({ length: 7 }, () => ({ x: r() * 400, y: 8 + r() * 40, w: 18 + Math.floor(r() * 26), s: 0.6 + r() * 0.8 }));
     const stars = Array.from({ length: 90 }, () => ({ x: r(), y: r() * 0.55, b: r() }));
     const trees = Array.from({ length: 22 }, () => ({ x: r(), s: 0.7 + r() * 0.6 }));
+    const flakes = Array.from({ length: 140 }, () => ({ x: r(), y: r(), v: 0.4 + r() * 0.8, d: r() * 6 }));
+    const flies = Array.from({ length: 26 }, () => ({ x: r(), y: 0.55 + r() * 0.35, p: r() * 6, s: 0.3 + r() * 0.7 }));
+    const birds = Array.from({ length: 4 }, () => ({ x: r(), y: 0.12 + r() * 0.2, v: 0.25 + r() * 0.2, p: r() * 6 }));
+    let mx = 0, tmx = 0;
+    const winter = () => [11, 0, 1].includes(new Date().getMonth());
+    canvas.parentElement.addEventListener('mousemove', (e) => {
+      const rc = canvas.getBoundingClientRect();
+      tmx = ((e.clientX - rc.left) / rc.width - 0.5) * 2;
+    });
 
     function pal() {
       if (mode !== 'auto') return PALETTES[mode] || PALETTES.day;
@@ -70,38 +79,80 @@
       }
       ctx.globalAlpha = 1;
       // Ferne Berge
+      mx += (tmx - mx) * 0.08;
+      const pFar = mx * 3, pMid = mx * 7;
       ctx.fillStyle = p.far;
       for (let x = 0; x < w; x++) {
-        const v = nFar(x / 22 + t * 0.0006) * 0.7 + nFar2(x / 7) * 0.3;
+        const v = nFar((x + pFar) / 22 + t * 0.0006) * 0.7 + nFar2((x + pFar) / 7) * 0.3;
         const top = Math.floor(h * 0.34 + (1 - v) * h * 0.2);
         ctx.fillRect(x, top - (top % 2), 1, h);
+        if (winter() && v > 0.62) { ctx.fillStyle = '#eef3fa'; ctx.fillRect(x, top - (top % 2), 1, 2 + Math.floor((v - 0.62) * 10)); ctx.fillStyle = p.far; }
+      }
+      // Voegel am Tag
+      if (!p.stars && p !== PALETTES.nether) {
+        ctx.fillStyle = 'rgba(30,30,40,.55)';
+        for (const b of birds) {
+          const bx = Math.floor(((b.x * w + t * b.v) % (w + 40)) - 20), by = Math.floor(b.y * h + Math.sin(t * 0.05 + b.p) * 2);
+          const flap = Math.floor(t * 0.25 + b.p) % 2;
+          ctx.fillRect(bx, by, 1, 1); ctx.fillRect(bx - 1, by - 1 + flap, 1, 1); ctx.fillRect(bx + 1, by - 1 + flap, 1, 1);
+          ctx.fillRect(bx - 2, by - flap, 1, 1); ctx.fillRect(bx + 2, by - flap, 1, 1);
+        }
       }
       // Huegel mit Baeumen
-      const midTop = (x) => Math.floor(h * 0.55 + (1 - (nMid(x / 30) * 0.75 + nMid2(x / 9) * 0.25)) * h * 0.14);
+      const midTop = (x) => Math.floor(h * 0.55 + (1 - (nMid((x + pMid) / 30) * 0.75 + nMid2((x + pMid) / 9) * 0.25)) * h * 0.14);
       for (let x = 0; x < w; x++) {
         const top = midTop(x);
         ctx.fillStyle = p.mid; ctx.fillRect(x, top - (top % 2), 1, h);
         ctx.fillStyle = p.midDark; ctx.fillRect(x, top - (top % 2) + 6, 1, h);
       }
       for (const tr of trees) {
-        const x = Math.floor(tr.x * w), base = midTop(x) - (midTop(x) % 2);
+        const x = Math.floor(tr.x * w - pMid), base = midTop(x) - (midTop(x) % 2);
         const s = Math.max(2, Math.floor(4 * tr.s));
         ctx.fillStyle = p.trunk; ctx.fillRect(x, base - s * 2, 2, s * 2);
         ctx.fillStyle = p.tree; ctx.fillRect(x - s + 1, base - s * 4, s * 2, s * 2); ctx.fillRect(x - s + 2, base - s * 5, s * 2 - 2, s);
+        if (winter()) { ctx.fillStyle = '#e8eef6'; ctx.fillRect(x - s + 2, base - s * 5, s * 2 - 2, 1); ctx.fillRect(x - s + 1, base - s * 4, s * 2, 1); }
       }
       // Boden vorne (Gras + Erde)
       const g = Math.floor(h * 0.82);
-      ctx.fillStyle = p.grass; ctx.fillRect(0, g, w, 3);
+      ctx.fillStyle = winter() ? '#e6edf5' : p.grass; ctx.fillRect(0, g, w, 3);
       ctx.fillStyle = p.dirt; ctx.fillRect(0, g + 3, w, h);
       ctx.fillStyle = p.dirtDark;
       for (let x = 0; x < w; x += 4) for (let y = g + 5; y < h; y += 4) if (((x * 7 + y * 13) % 11) < 3) ctx.fillRect(x, y, 2, 2);
       ctx.fillStyle = p.grass;
       for (let x = 0; x < w; x += 3) if ((x * 5) % 7 < 3) ctx.fillRect(x, g + 3, 1, 1 + (x % 2));
+      // Gluehwuermchen in der Nacht
+      if (p.stars) {
+        for (const f of flies) {
+          const a = (Math.sin(t * 0.08 * f.s + f.p) + 1) / 2;
+          if (a < 0.35) continue;
+          ctx.fillStyle = `rgba(214,255,120,${a})`;
+          const fx = Math.floor((f.x * w + Math.sin(t * 0.02 + f.p) * 6) % w), fy = Math.floor(f.y * h + Math.cos(t * 0.03 + f.p) * 4);
+          ctx.fillRect(fx, fy, 1, 1);
+          if (a > 0.85) { ctx.fillStyle = 'rgba(214,255,120,.25)'; ctx.fillRect(fx - 1, fy, 3, 1); ctx.fillRect(fx, fy - 1, 1, 3); }
+        }
+      }
+      // Schnee im Winter
+      if (winter() && p !== PALETTES.nether) {
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        for (const f of flakes) {
+          const fy = Math.floor(((f.y * h + t * f.v * 0.6) % (h + 4)) - 2);
+          const fx = Math.floor(((f.x * w + Math.sin(t * 0.03 + f.d) * 3 - mx * 4 * f.v) % w + w) % w);
+          ctx.fillRect(fx, fy, f.v > 0.9 ? 2 : 1, f.v > 0.9 ? 2 : 1);
+        }
+      }
+      // Glut im Nether
+      if (p === PALETTES.nether) {
+        for (const f of flakes) {
+          const fy = Math.floor(h - ((f.y * h + t * f.v * 0.5) % (h + 4)));
+          ctx.fillStyle = `rgba(255,${120 + Math.floor(f.d * 20)},40,${0.4 + f.v * 0.4})`;
+          ctx.fillRect(Math.floor(f.x * w + Math.sin(t * 0.04 + f.d) * 3), fy, 1, 1);
+        }
+      }
     }
 
     function loop(now) {
       raf = requestAnimationFrame(loop);
-      if (document.hidden || now - last < 60) return;
+      if (document.hidden || now - last < 45) return;
       last = now; t++;
       draw();
     }

@@ -55,6 +55,7 @@
   <div class="body">
     <!-- Seitenleiste -->
     <nav class="sidebar">
+      <div class="nav-ind" id="nav-ind"></div>
       <div class="nav-group">
         <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen</button>
         <button class="nav" data-page="profiles"><svg><use href="#i-profiles"/></svg>Profile</button>
@@ -92,6 +93,13 @@
             <canvas id="skin-canvas" width="300" height="380"></canvas>
           </div>
           <aside class="home-right">
+            <div class="panel stats-panel">
+              <div class="stats">
+                <div class="stat"><b id="st-time">0 h</b><small>Spielzeit</small></div>
+                <div class="stat"><b id="st-launches">0</b><small>Starts</small></div>
+                <div class="stat"><b id="st-mods">0</b><small>Inhalte</small></div>
+              </div>
+            </div>
             <div class="panel">
               <div class="panel-head"><b>Neuigkeiten</b></div>
               <div id="news" class="news"></div>
@@ -114,7 +122,7 @@
               <div class="progress"><div id="progress-bar"></div></div>
               <div id="progress-text" class="progress-text">Bereit</div>
             </div>
-            <button id="play" class="play"><span id="play-label">SPIELEN</span></button>
+            <button id="play" class="play"><span id="play-label">SPIELEN</span><i class="shine"></i></button>
           </div>
         </div>
       </section>

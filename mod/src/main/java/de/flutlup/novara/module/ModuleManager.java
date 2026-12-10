@@ -4,6 +4,8 @@ import de.flutlup.novara.hud.HudElement;
 import de.flutlup.novara.hud.impl.*;
 import de.flutlup.novara.module.impl.*;
 
+import net.minecraft.item.Items;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +30,18 @@ public final class ModuleManager {
         add(new TpsHud());
         add(new SpeedHud());
         add(new MemoryHud());
+        add(new CompassHud());
+        add(new ComboHud());
+        add(new ReachHud());
+        add(new TargetHud());
+        add(new SessionHud());
+        add(new DayHud());
+        add(new LightHud());
+        add(new SaturationHud());
+        add(new PlayersHud());
+        add(new CountHud("Pfeile", "Anzahl Pfeile im Inventar", 0.005, 0.68, Items.ARROW, Items.SPECTRAL_ARROW, Items.TIPPED_ARROW));
+        add(new CountHud("Totems", "Anzahl Totems der Unsterblichkeit", 0.005, 0.72, Items.TOTEM_OF_UNDYING));
+        add(new CountHud("Goldäpfel", "Goldene Äpfel im Inventar", 0.005, 0.76, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE));
         // Grafik
         add(new ZoomModule());
         add(new FullbrightModule());
@@ -40,6 +54,10 @@ public final class ModuleManager {
         add(new HitboxModule());
         add(new NoHurtCamModule());
         add(new LowFireModule());
+        add(new LowHealthModule());
+        add(new BackgroundFpsModule());
+        add(new HitSoundModule());
+        add(new DurabilityAlertModule());
         // Werkzeuge
         add(new AutoGGModule());
         // Cosmetics

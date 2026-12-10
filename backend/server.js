@@ -70,10 +70,25 @@ function catalogFor(uuid) {
 
 // ---------- Mojang-Abfrage (robust: 3 Versuche, notfalls nur IPv4) ----------
 const https = require('https');
+const dns = require('dns');
+// Falls die Namensaufloesung des Rechners hakt (ENOTFOUND), direkt bei 1.1.1.1 / 8.8.8.8 nachfragen
+const fallbackDns = new dns.Resolver();
+fallbackDns.setServers(['1.1.1.1', '8.8.8.8']);
+function robustLookup(hostname, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  dns.lookup(hostname, opts, (err, address, family) => {
+    if (!err) return cb(null, address, family);
+    fallbackDns.resolve4(hostname, (e2, addrs) => {
+      if (e2 || !addrs.length) return cb(err);
+      if (opts && opts.all) return cb(null, addrs.map((a) => ({ address: a, family: 4 })));
+      cb(null, addrs[0], 4);
+    });
+  });
+}
 function httpsGet(url, family) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('http:') ? http : https;
-    const req = mod.get(url, { family, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.3' } }, (r) => {
+    const req = mod.get(url, { family, lookup: robustLookup, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.3' } }, (r) => {
       let body = '';
       r.setEncoding('utf8');
       r.on('data', (c) => (body += c));

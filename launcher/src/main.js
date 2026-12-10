@@ -222,11 +222,14 @@ handle('game:play', async (profileId, server) => {
   progress('Minecraft startet …', 1);
   const child = await game.launch(prep, profile, account, { width: s.width, height: s.height, fullscreen: s.fullscreen, server: server && server.address });
   running = child;
+  const startedAt = Date.now();
   send('game:state', { running: true, profileId });
   if (s.afterLaunch === 'minimize' && win) win.minimize();
   if (s.afterLaunch === 'close') setTimeout(() => app.quit(), 4000);
-  child.on('close', (code) => {
+  child.on('close', async (code) => {
     running = null;
+    const secs = Math.round((Date.now() - startedAt) / 1000);
+    await profiles.update(profileId, (p) => { p.playTime = (p.playTime || 0) + secs; p.launches = (p.launches || 0) + 1; }).catch(() => {});
     send('game:state', { running: false, code, profileId });
     if (win && s.afterLaunch === 'minimize') win.restore();
   });

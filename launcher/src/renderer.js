@@ -42,8 +42,40 @@ function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : 'Vanilla'; }
 // Fehlende Bilder (z. B. Mod-Icons) durch das Novara-Symbol ersetzen
 document.addEventListener('error', (e) => {
   const t = e.target;
+  if (t && t.tagName === 'IMG' && t.dataset.fallback) { t.outerHTML = `<svg style="color:var(--muted)"><use href="#${t.dataset.fallback}"/></svg>`; return; }
   if (t && t.tagName === 'IMG' && !t.src.endsWith('icon.png')) t.src = 'icon.png';
 }, true);
+
+// ---------------- Animationen ----------------
+function stagger(sel) {
+  $$(sel).forEach((el, i) => {
+    el.classList.remove('anim-in');
+    el.style.setProperty('--i', Math.min(i, 24));
+    void el.offsetWidth; // Animation neu starten
+    el.classList.add('anim-in');
+  });
+}
+function moveNavInd() {
+  const a = $('.nav.active'), ind = $('#nav-ind');
+  if (!a || !ind) return;
+  ind.style.top = a.offsetTop + (a.offsetHeight - 26) / 2 + 'px';
+}
+window.addEventListener('resize', moveNavInd);
+function countUp(el, to, fmtFn = (v) => String(Math.round(v))) {
+  const from = Number(el.dataset.v || 0);
+  el.dataset.v = to;
+  const t0 = performance.now(), dur = 700;
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmtFn(from + (to - from) * e);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function fmtHours(sec) {
+  const h = sec / 3600;
+  return h < 1 ? Math.round(sec / 60) + ' min' : (h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)) + ' h';
+}
 
 // ---------------- Fenster & Navigation ----------------
 $('#btn-min').onclick = () => api.minimize();
@@ -53,6 +85,9 @@ $('#btn-close').onclick = () => api.close();
 function showPage(name) {
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
+  moveNavInd();
+  if (name === 'settings') stagger('#page-settings .card');
+  if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
   if (name === 'cosmetics') renderCosmetics();
   if (name === 'shots') renderShots();
@@ -100,6 +135,10 @@ function renderHome() {
   $('#top-profile-name').textContent = p.name;
   $('#top-profile-menu').innerHTML = profileMenuHtml(p.id);
   bindProfileMenu($('#top-profile-menu'));
+  const all = state.profiles.profiles;
+  countUp($('#st-time'), all.reduce((a, x) => a + (x.playTime || 0), 0), fmtHours);
+  countUp($('#st-launches'), all.reduce((a, x) => a + (x.launches || 0), 0));
+  countUp($('#st-mods'), (p.mods || []).length + (p.novara ? 1 : 0) + (p.performance ? 7 : 0));
   setRunning(state.running);
 }
 
@@ -132,6 +171,7 @@ api.on('game:state', (s) => {
   if (!s.running) {
     $('#progress-text').textContent = s.code && s.code !== 0 ? `Minecraft wurde beendet (Code ${s.code}) – Details unter Logs` : 'Bereit';
     $('#progress-bar').style.width = '0%';
+    api.profiles.list().then((pr) => { state.profiles = pr; renderAll(); }).catch(() => {});
   }
 });
 
@@ -181,6 +221,7 @@ function renderProfiles() {
     c.querySelector('[data-act=edit]').onclick = () => openProfileEditor(state.profiles.profiles.find((p) => p.id === c.dataset.id));
     c.querySelector('[data-act=folder]').onclick = () => api.profiles.folder(c.dataset.id, '');
   });
+  stagger('#profile-grid .pcard');
 }
 
 let editing = null;
@@ -313,7 +354,7 @@ async function searchMods(reset) {
       </div>
       <button class="btn ${installed.has(h.id) ? '' : 'primary'}" data-id="${esc(h.id)}" ${installed.has(h.id) ? 'disabled' : ''}>${installed.has(h.id) ? 'Installiert' : 'Installieren'}</button>
     </div>`).join('');
-  if (reset) $('#mod-results').innerHTML = html || '<p class="muted">Nichts gefunden.</p>';
+  if (reset) { $('#mod-results').innerHTML = html || '<p class="muted">Nichts gefunden.</p>'; stagger('#mod-results .item'); }
   else $('#mod-results').insertAdjacentHTML('beforeend', html);
   modOffset += res.hits.length;
   $('#mod-more').classList.toggle('hidden', modOffset >= res.total);
@@ -346,6 +387,7 @@ function renderInstalled() {
       <label class="switch"><input type="checkbox" data-id="${esc(m.projectId)}" ${m.enabled ? 'checked' : ''}><span></span></label>
       <button class="btn danger small" data-remove="${esc(m.projectId)}">Entfernen</button>
     </div>`).join('');
+  setTimeout(() => stagger('#installed-list .item'), 0);
   $('#installed-list').innerHTML = html || '<p class="muted">Noch keine eigenen Inhalte. Unter „Entdecken“ findest du tausende Mods von Modrinth.</p>';
   $$('#installed-list input[data-id]').forEach((i) => (i.onchange = () => guard(async () => {
     await api.mods.toggle(p.id, i.dataset.id, i.checked);
@@ -359,6 +401,7 @@ function renderInstalled() {
 }
 
 // ---------------- Cosmetics ----------------
+function quietCosmetics() { renderCosmetics._quiet = true; renderCosmetics().finally(() => { renderCosmetics._quiet = false; }); }
 // Cape-Vorschau: Rueckseite (10x16 Pixel) aus der Textur ausschneiden, animierte Capes Bild fuer Bild abspielen
 const capeAnims = new Set();
 function drawCapePreview(cv) {
@@ -410,15 +453,16 @@ async function renderCosmetics() {
     if (!it.id) visual = '<div class="glyph" style="color:var(--dim)"><svg><use href="#i-none"/></svg></div>';
     else if (cosmSlot === 'cape') {
       visual = `<canvas class="cape" width="10" height="16" data-cape="${esc(overview.capeBase + it.id)}.png"></canvas>`;
-    } else visual = `<div class="glyph" style="color:hsl(${hue(it.id)},55%,62%)"><svg><use href="#${SLOT_ICON[cosmSlot]}"/></svg></div>`;
+    } else visual = `<div class="glyph"><img class="cicon" src="cosm/${cosmSlot}/${esc(it.id)}.png" alt="" data-fallback="${SLOT_ICON[cosmSlot]}"></div>`;
     return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''}" data-id="${esc(it.id)}" ${canSelect ? '' : 'disabled'}>
       ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid canvas[data-cape]').forEach(drawCapePreview);
+  if (!renderCosmetics._quiet) stagger('#cosm-grid .citem');
   $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
     await api.cosmetics.select(cosmSlot, b.dataset.id);
     ownCosmetics = { ...(ownCosmetics || {}), [cosmSlot]: b.dataset.id || null };
-    renderCosmetics();
+    quietCosmetics();
     toast('Gespeichert – im Spiel sichtbar, sobald du verbunden bist');
   })));
 }
@@ -520,7 +564,7 @@ async function loadOverview() {
       ${n.date ? `<time>${esc(new Date(n.date).toLocaleDateString('de-DE'))}</time>` : ''}
       <b>${esc(n.title)}</b><p>${esc(n.text)}</p>
     </div>`).join('');
-  if ($('#page-cosmetics').classList.contains('active')) renderCosmetics();
+  if ($('#page-cosmetics').classList.contains('active')) quietCosmetics();
 }
 
 // ---------------- 3D-Skin ----------------
@@ -689,6 +733,7 @@ async function renderShots() {
         <button data-del="${i}" title="Löschen (Papierkorb)"><svg><use href="#i-trash"/></svg></button>
       </div>
     </div>`).join('');
+  stagger('#shots-grid .shot');
   $$('#shots-grid img').forEach((im) => (im.onclick = () => api.shots.open(list[im.dataset.i].file)));
   $$('#shots-grid [data-copy]').forEach((b) => (b.onclick = () => guard(async () => { await api.shots.copy(list[b.dataset.copy].file); toast('Bild kopiert'); })));
   $$('#shots-grid [data-del]').forEach((b) => (b.onclick = () => guard(async () => { await api.shots.remove(list[b.dataset.del].file); toast('In den Papierkorb verschoben'); renderShots(); })));
@@ -802,6 +847,7 @@ function renderAll() {
   checkAdmin();
   $('#set-skinName').value = state.settings.skinName || '';
   initSkinViewers();
+  moveNavInd();
   loadSkin();
   renderServers();
   pingServers();
