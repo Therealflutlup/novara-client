@@ -7,6 +7,10 @@ on:
         description: 'Quellcode neu aus 1.21.11 umwandeln'
         type: boolean
         default: false
+      ref:
+        description: 'Spiel-Jar als Referenz sichern'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -83,6 +87,26 @@ jobs:
           grep -E "GRANIT-AUDIT|Mixin|mixin|Exception|ERROR|Caused by|novara|Granit|Crash" run.log | grep -v "Force-loading" | head -c 50000 >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           grep -q "GRANIT-AUDIT-OK" run.log
+      - name: Logs und Referenz sichern
+        if: always()
+        run: |
+          mkdir -p /tmp/ci && cd /tmp/ci
+          cp $GITHUB_WORKSPACE/mod-26.3/build.log . 2>/dev/null || true
+          cp $GITHUB_WORKSPACE/mod-26.3/run.log . 2>/dev/null || true
+          if [ "${{ inputs.ref }}" = "true" ]; then
+            mkdir -p ref
+            find ~/.gradle -name "*.jar" -path "*fabric-loom*" | grep -i "26.3" | head -20 > ref/found.txt
+            find ~/.gradle -name "*.jar" -path "*fabric-loom*" | grep -i "26.3" | grep -iv "sources" | xargs -I{} sh -c 'ls -la {}' >> ref/found.txt
+            for f in $(find ~/.gradle -name "*.jar" -path "*fabric-loom*" | grep -i "26.3" | grep -iv sources); do
+              s=$(stat -c %s "$f"); if [ $s -gt 15000000 ]; then cp "$f" ref/minecraft.jar; fi
+            done
+            mkdir -p ref/fapi
+            find ~/.gradle/caches/modules-2 -path "*net.fabricmc.fabric-api*" -name "*.jar" ! -name "*sources*" -exec cp {} ref/fapi/ \;
+            ls -la ref ref/fapi | head -80
+          fi
+          git init -q -b ci && git add -A
+          git -c user.name=granit-bot -c user.email=granit-bot@users.noreply.github.com commit -qm "ci logs"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci
       - uses: actions/upload-artifact@v4
         if: always()
         with:
