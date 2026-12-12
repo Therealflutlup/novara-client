@@ -3,7 +3,6 @@ package de.flutlup.novara.util;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.particle.ParticlesMode;
 
 /** Stellt die Grafik auf maximale FPS ein. */
@@ -13,7 +12,6 @@ public final class FpsBoost {
     public static void apply() {
         MinecraftClient mc = MinecraftClient.getInstance();
         GameOptions o = mc.options;
-        o.getGraphicsMode().setValue(GraphicsMode.FAST);
         o.getCloudRenderMode().setValue(CloudRenderMode.OFF);
         o.getEntityShadows().setValue(false);
         o.getParticles().setValue(ParticlesMode.DECREASED);

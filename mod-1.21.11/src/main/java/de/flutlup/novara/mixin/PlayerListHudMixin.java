@@ -18,7 +18,7 @@ public abstract class PlayerListHudMixin {
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
     private void novara$badge(PlayerListEntry entry, CallbackInfoReturnable<Text> cir) {
         if (!ModuleManager.on(BadgeModule.class) || !ModuleManager.get(BadgeModule.class).tablist.isOn()) return;
-        if (CosmeticsManager.isNovaraUser(entry.getProfile().getId())) {
+        if (CosmeticsManager.isNovaraUser(entry.getProfile().id())) {
             cir.setReturnValue(Text.literal("⛏ ").formatted(Formatting.GOLD).append(cir.getReturnValue()));
         }
     }

@@ -27,7 +27,7 @@ public final class CombatTracker {
 
     public static void init() {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (!world.isClient || player != MinecraftClient.getInstance().player) return ActionResult.PASS;
+            if (!world.isClient() || player != MinecraftClient.getInstance().player) return ActionResult.PASS;
             try { record(entity); } catch (Exception ignored) {}
             return ActionResult.PASS;
         });

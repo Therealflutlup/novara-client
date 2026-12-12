@@ -144,7 +144,7 @@ public final class PetManager {
         float yaw = dist > 0.15
                 ? (float) (MathHelper.atan2(dz, dx) * 180.0 / Math.PI) - 90f
                 : owner.getBodyYaw();
-        pet.updateTrackedPositionAndAngles(nx, ny, nz, yaw, 0, 3);
+        pet.updateTrackedPositionAndAngles(new net.minecraft.util.math.Vec3d(nx, ny, nz), yaw, 0);
         pet.updateTrackedHeadRotation(yaw, 3);
     }
 
@@ -173,7 +173,7 @@ public final class PetManager {
             if (trail != null && tick % trail.every() == 0) {
                 double mx = player.getX() - player.lastX, mz = player.getZ() - player.lastZ;
                 if (mx * mx + mz * mz > 0.0016) {
-                    mc.world.addParticle(trail.particle(),
+                    mc.world.addParticleClient(trail.particle(),
                             player.getX() - mx * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
                             player.getY() + 0.1,
                             player.getZ() - mz * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
@@ -185,7 +185,7 @@ public final class PetManager {
             if (aura == null || tick % aura.every() != 0) continue;
             double a = RANDOM.nextDouble() * Math.PI * 2;
             double r = 0.6 + RANDOM.nextDouble() * 0.3;
-            mc.world.addParticle(aura.particle(),
+            mc.world.addParticleClient(aura.particle(),
                     player.getX() + Math.cos(a) * r,
                     player.getY() + 0.2 + RANDOM.nextDouble() * 1.8,
                     player.getZ() + Math.sin(a) * r,

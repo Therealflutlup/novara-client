@@ -61,7 +61,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         List<CosmeticRegistry.Box> hat = info.hat() == null ? null : CosmeticRegistry.HATS.get(info.hat());
         if (hat != null) {
             matrices.push();
-            getContextModel().head.rotate(matrices);
+            getContextModel().head.applyTransform(matrices);
             float lift = state.equippedHeadStack.isEmpty() ? 0f : -1.2f;
             matrices.translate(0, lift / 16f, 0);
             final List<CosmeticRegistry.Box> boxes = hat;
@@ -76,7 +76,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
             float flap = state.isGliding ? 55f : 20f + (float) Math.sin(t) * 12f;
             for (int side = -1; side <= 1; side += 2) {
                 matrices.push();
-                getContextModel().body.rotate(matrices);
+                getContextModel().body.applyTransform(matrices);
                 matrices.translate(side * 1.5f / 16f, 2.5f / 16f, 2.6f / 16f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -flap));
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 12f));

@@ -23,10 +23,10 @@ public class HitSoundModule extends Module {
         float p = pitch.getFloat(), v = volume.getFloat();
         var sm = mc.getSoundManager();
         switch (sound.get()) {
-            case "Pling" -> sm.play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_PLING, p));
-            case "Glocke" -> sm.play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL, p));
-            case "Treffer" -> sm.play(PositionedSoundInstance.master(SoundEvents.ENTITY_ARROW_HIT_PLAYER, p, v));
-            default -> sm.play(PositionedSoundInstance.master(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, p, v));
+            case "Pling" -> sm.play(PositionedSoundInstance.ui(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), p, v));
+            case "Glocke" -> sm.play(PositionedSoundInstance.ui(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), p, v));
+            case "Treffer" -> sm.play(PositionedSoundInstance.ui(SoundEvents.ENTITY_ARROW_HIT_PLAYER, p, v));
+            default -> sm.play(PositionedSoundInstance.ui(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, p, v));
         }
     }
 }

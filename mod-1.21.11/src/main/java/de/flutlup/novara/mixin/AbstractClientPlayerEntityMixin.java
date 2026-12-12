@@ -5,7 +5,8 @@ import de.flutlup.novara.module.ModuleManager;
 import de.flutlup.novara.module.impl.CapeModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,7 +25,7 @@ public abstract class AbstractClientPlayerEntityMixin {
         Identifier cape = CosmeticsManager.getCape(self.getUuid());
         if (cape == null) return;
         SkinTextures o = cir.getReturnValue();
-        cir.setReturnValue(new SkinTextures(o.texture(), o.textureUrl(), cape,
-                mod.elytra.isOn() ? cape : o.elytraTexture(), o.model(), o.secure()));
+        AssetInfo.TextureAsset c = new AssetInfo.TextureAssetInfo(cape, cape);
+        cir.setReturnValue(new SkinTextures(o.body(), c, mod.elytra.isOn() ? c : o.elytra(), o.model(), o.secure()));
     }
 }

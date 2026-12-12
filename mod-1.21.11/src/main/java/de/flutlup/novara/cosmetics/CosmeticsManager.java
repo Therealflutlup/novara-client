@@ -73,7 +73,7 @@ public final class CosmeticsManager {
             if (id == null) throw new RuntimeException("Kein Microsoft-Konto angemeldet");
             try {
                 // Gleicher Vorgang wie beim Betreten eines Servers: beweist dem Backend, dass das Konto echt ist.
-                mc.getSessionService().joinServer(id, session.getAccessToken(), serverId);
+                mc.getApiServices().sessionService().joinServer(id, session.getAccessToken(), serverId);
             } catch (Exception e) {
                 throw new RuntimeException("Mojang-Anmeldung fehlgeschlagen: " + e.getMessage());
             }
@@ -194,7 +194,7 @@ public final class CosmeticsManager {
         long now = System.currentTimeMillis();
         JsonArray uuids = new JsonArray();
         for (PlayerListEntry e : mc.getNetworkHandler().getPlayerList()) {
-            UUID id = e.getProfile().getId();
+            UUID id = e.getProfile().id();
             UserInfo info = USERS.get(id);
             if (info == null || now - info.fetchedAt() > 60_000) uuids.add(id.toString());
             if (uuids.size() >= 200) break;

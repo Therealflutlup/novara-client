@@ -33,7 +33,7 @@ public class DurabilityAlertModule extends Module {
                     mc.player.sendMessage(Text.literal("⚠ ").formatted(Formatting.GOLD)
                             .append(s.getName().copy().formatted(Formatting.WHITE))
                             .append(Text.literal(" hat nur noch " + left + " Haltbarkeit!").formatted(Formatting.GOLD)), true);
-                    mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_ITEM_BREAK, 1.6f, 0.5f));
+                    mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.ENTITY_ITEM_BREAK.value(), 1.6f, 0.5f));
                 }
             } else warned.remove(key);
         }

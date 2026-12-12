@@ -17,7 +17,7 @@ public abstract class PlayerEntityMixin {
     @Inject(method = "getDisplayName", at = @At("RETURN"), cancellable = true)
     private void novara$badge(CallbackInfoReturnable<Text> cir) {
         PlayerEntity self = (PlayerEntity) (Object) this;
-        if (!self.getWorld().isClient()) return;
+        if (!self.getEntityWorld().isClient()) return;
         if (!ModuleManager.on(BadgeModule.class) || !ModuleManager.get(BadgeModule.class).nametag.isOn()) return;
         if (CosmeticsManager.isNovaraUser(self.getUuid())) {
             cir.setReturnValue(Text.literal("⛏ ").formatted(Formatting.GOLD).append(cir.getReturnValue()));
