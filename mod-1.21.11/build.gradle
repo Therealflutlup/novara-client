@@ -37,3 +37,12 @@ java {
 tasks.withType(JavaCompile).configureEach {
     it.options.compilerArgs += ['-Xmaxerrs', '2000']
 }
+
+loom {
+    runs {
+        client {
+            vmArg "-Dgranit.audit=true"
+            vmArg "-Dmixin.debug.verbose=false"
+        }
+    }
+}

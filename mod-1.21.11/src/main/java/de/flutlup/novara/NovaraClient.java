@@ -86,6 +86,18 @@ public class NovaraClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(NovaraClient::tick);
+        // Selbsttest fuer die Entwicklung: alle Mixins anwenden und danach beenden
+        if (Boolean.getBoolean("granit.audit")) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
+                try {
+                    org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+                    LOGGER.info("GRANIT-AUDIT-OK");
+                } catch (Throwable t) {
+                    LOGGER.error("GRANIT-AUDIT-FAILED", t);
+                }
+                c.scheduleStop();
+            });
+        }
         de.flutlup.novara.util.CombatTracker.init();
 
         HudElementRegistry.addLast(Identifier.of("novara", "hud"), (ctx, tickCounter) -> {
