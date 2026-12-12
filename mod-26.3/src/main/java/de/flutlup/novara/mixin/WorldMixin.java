@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Level.class)
 public abstract class WorldMixin {
 
-    @Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"getOverworldClockTime", "getDefaultClockTime"}, at = @At("HEAD"), cancellable = true)
     private void novara$time(CallbackInfoReturnable<Long> cir) {
         if ((Object) this instanceof ClientLevel && ModuleManager.on(TimeChangerModule.class)) {
             cir.setReturnValue((long) ModuleManager.get(TimeChangerModule.class).time.getInt());

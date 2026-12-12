@@ -3,7 +3,7 @@ package de.flutlup.novara.hud.impl;
 import de.flutlup.novara.hud.HudElement;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.effect.MobEffectInstance;
 
 public class PotionHud extends HudElement {
@@ -11,7 +11,7 @@ public class PotionHud extends HudElement {
 
     public PotionHud() { super("Effekte", "Aktive Trank-Effekte mit Restzeit", 0.005, 0.45, true); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         List<String> l = new ArrayList<>();
         if (mc.player != null) {
             for (MobEffectInstance e : mc.player.getActiveEffects()) {

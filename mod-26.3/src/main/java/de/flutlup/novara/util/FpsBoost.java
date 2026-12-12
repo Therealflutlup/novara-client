@@ -22,6 +22,6 @@ public final class FpsBoost {
         if (o.renderDistance().get() > 12) o.renderDistance().set(12);
         if (o.simulationDistance().get() > 8) o.simulationDistance().set(8);
         o.save();
-        if (mc.levelRenderer != null) mc.levelRenderer.allChanged();
+        if (mc.levelExtractor != null) mc.levelExtractor.allChanged();
     }
 }

@@ -1,14 +1,14 @@
 package de.flutlup.novara.hud.impl;
 
 import de.flutlup.novara.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class SessionHud extends HudElement {
     private long joinedAt;
     private boolean inWorld;
 
     public SessionHud() { super("Spielzeit", "Wie lange du schon auf dem Server/der Welt bist", 0.005, 0.48, false); }
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         boolean now = mc.level != null;
         if (now && !inWorld) joinedAt = System.currentTimeMillis();
         inWorld = now;

@@ -11,8 +11,8 @@ public final class CpsTracker {
 
     public static synchronized void click(int button) {
         long now = System.currentTimeMillis();
-        if (button == 0) LEFT.add(now);
-        else if (button == 1) RIGHT.add(now);
+        if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) LEFT.add(now);
+        else if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) RIGHT.add(now);
     }
 
     private static int count(Deque<Long> q) {

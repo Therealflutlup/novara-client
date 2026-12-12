@@ -5,7 +5,7 @@ import de.flutlup.novara.module.setting.BoolSetting;
 import de.flutlup.novara.module.setting.SliderSetting;
 import de.flutlup.novara.waypoint.Waypoint;
 import de.flutlup.novara.waypoint.WaypointManager;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +27,7 @@ public class MinimapHud extends HudElement {
     public MinimapHud() { super("Minimap", "Kleine Karte der Umgebung", 0.82, 0.01, true); }
 
     @Override
-    protected void draw(GuiGraphics ctx, boolean editor) {
+    protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         int s = size.getInt();
         width = s + 4;
         height = s + 14;
@@ -35,7 +35,7 @@ public class MinimapHud extends HudElement {
         ctx.fill(1, 1, width - 1, s + 3, 0xFF2A2A3A);
 
         if (mc.player == null || mc.level == null) {
-            ctx.drawString(mc.font, "Minimap", 6, s / 2, 0xFFAAAAAA, true);
+            ctx.text(mc.font, "Minimap", 6, s / 2, 0xFFAAAAAA, true);
             return;
         }
 
@@ -91,9 +91,9 @@ public class MinimapHud extends HudElement {
         ctx.fill(mid - 2, mid - 2, mid + 2, mid + 2, 0xFF000000);
         ctx.fill(mid - 1, mid - 1, mid + 1, mid + 1, 0xFFFFFFFF);
 
-        ctx.drawString(mc.font, "N", mid - 2, 3, 0xFFFF5555, true);
+        ctx.text(mc.font, "N", mid - 2, 3, 0xFFFF5555, true);
         String coords = pp.getX() + ", " + pp.getY() + ", " + pp.getZ();
-        ctx.drawString(mc.font, coords, (width - mc.font.width(coords)) / 2, s + 5, textColor.color(), true);
+        ctx.text(mc.font, coords, (width - mc.font.width(coords)) / 2, s + 5, textColor.color(), true);
     }
 
     private void rebuild(int n, int z, int cx, int cz) {

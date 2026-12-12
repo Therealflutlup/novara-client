@@ -2,7 +2,7 @@ package de.flutlup.novara.hud.impl;
 
 import de.flutlup.novara.gui.Theme;
 import de.flutlup.novara.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 public class CompassHud extends HudElement {
@@ -10,7 +10,7 @@ public class CompassHud extends HudElement {
 
     public CompassHud() { super("Kompass", "Kompass-Leiste oben am Bildschirm", 0.40, 0.005, false); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         width = 140; height = 16;
         if (background.isOn()) ctx.fill(0, 0, width, height, 0x90000000);
         float yaw = mc.player != null ? Mth.wrapDegrees(mc.player.getYRot()) : 0f;
@@ -23,7 +23,7 @@ public class CompassHud extends HudElement {
             if (Math.floorMod((int) deg, 45) == 0) {
                 String d = DIRS[idx];
                 int col = d.equals("N") ? 0xFFFF5555 : textColor.color();
-                ctx.drawString(mc.font, d, x - mc.font.width(d) / 2, 4, col, true);
+                ctx.text(mc.font, d, x - mc.font.width(d) / 2, 4, col, true);
             } else {
                 ctx.fill(x, 6, x + 1, 10, 0x80FFFFFF);
             }

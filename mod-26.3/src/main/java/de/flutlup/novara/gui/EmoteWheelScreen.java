@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import de.flutlup.novara.NovaraClient;
 import de.flutlup.novara.emote.EmoteManager;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -23,13 +23,13 @@ public class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         float e = Theme.openEase(openedAt);
         int cx = width / 2, cy = height / 2;
         int n = owned.size();
         if (n == 0) {
             String t = "Noch keine Emotes – kauf welche im Emote-Shop!";
-            ctx.drawString(font, t, cx - font.width(t) / 2, cy, Theme.TEXT, true);
+            ctx.text(font, t, cx - font.width(t) / 2, cy, Theme.TEXT, true);
             return;
         }
         float r = (40 + n * 5) * e;
@@ -52,10 +52,10 @@ public class EmoteWheelScreen extends Screen {
         }
         if (hovered >= 0 && hovered < n) {
             String t = owned.get(hovered).name();
-            ctx.drawString(font, t, cx - font.width(t) / 2, cy + (int) r + 26, Theme.TEXT, true);
+            ctx.text(font, t, cx - font.width(t) / 2, cy + (int) r + 26, Theme.TEXT, true);
         }
         String hint = "Loslassen zum Abspielen";
-        ctx.drawString(font, hint, cx - font.width(hint) / 2, cy - (int) r - 34, Theme.MUTED, true);
+        ctx.text(font, hint, cx - font.width(hint) / 2, cy - (int) r - 34, Theme.MUTED, true);
     }
 
     @Override
@@ -63,7 +63,7 @@ public class EmoteWheelScreen extends Screen {
         // Taste losgelassen -> Emote abspielen
         long win = minecraft.getWindow().handle();
         int key = InputConstants.getKey(NovaraClient.emoteKey.saveString()).getValue();
-        if (key > 0 && !InputConstants.isKeyDown(minecraft.getWindow(), key)) pick();
+        if (key > 0 && !InputConstants.isKeyDown(key)) pick();
     }
 
     @Override
@@ -73,9 +73,9 @@ public class EmoteWheelScreen extends Screen {
     private void pick() {
         if (hovered >= 0 && owned != null && hovered < owned.size()) {
             String id = owned.get(hovered).id();
-            minecraft.setScreen(null);
+            minecraft.gui.setScreen(null);
             EmoteManager.play(id);
-        } else minecraft.setScreen(null);
+        } else minecraft.gui.setScreen(null);
     }
 
     @Override

@@ -8,7 +8,7 @@ import de.flutlup.novara.waypoint.WaypointManager;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 public class WaypointHud extends HudElement {
@@ -18,7 +18,7 @@ public class WaypointHud extends HudElement {
 
     public WaypointHud() { super("Wegpunkte", "Nächste Wegpunkte mit Richtung (/wp add <Name>)", 0.40, 0.01, true); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         List<String> l = new ArrayList<>();
         if (mc.player != null) {
             List<Waypoint> list = new ArrayList<>(WaypointManager.forCurrentWorld());

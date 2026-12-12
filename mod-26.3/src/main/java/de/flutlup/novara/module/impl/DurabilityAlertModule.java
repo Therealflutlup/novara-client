@@ -29,9 +29,9 @@ public class DurabilityAlertModule extends Module {
             String key = slot.name() + ":" + s.getItem();
             if (pct <= percent.getInt()) {
                 if (warned.add(key)) {
-                    mc.player.displayClientMessage(Component.literal("⚠ ").withStyle(ChatFormatting.GOLD)
+                    mc.player.sendOverlayMessage(Component.literal("⚠ ").withStyle(ChatFormatting.GOLD)
                             .append(s.getHoverName().copy().withStyle(ChatFormatting.WHITE))
-                            .append(Component.literal(" hat nur noch " + left + " Haltbarkeit!").withStyle(ChatFormatting.GOLD)), true);
+                            .append(Component.literal(" hat nur noch " + left + " Haltbarkeit!").withStyle(ChatFormatting.GOLD)));
                     mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK.value(), 1.6f, 0.5f));
                 }
             } else warned.remove(key);

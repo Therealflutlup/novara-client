@@ -2,7 +2,7 @@ package de.flutlup.novara.gui;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -31,26 +31,26 @@ public abstract class GranitScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-        super.renderBackground(ctx, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractBackground(ctx, mouseX, mouseY, delta);
         regions.clear();
         float e = Theme.openEase(openedAt);
         int a = (int) (e * 255);
         ctx.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, ((int) (a * 0.4f) << 24));
         ctx.fill(px, py, px + pw, py + ph, Theme.BG);
         Theme.gradientH(ctx, px, py, pw, 2, Theme.ACCENT, Theme.ACCENT_2);
-        ctx.drawString(font, title, px + 12, py + 12, Theme.TEXT, true);
+        ctx.text(font, title, px + 12, py + 12, Theme.TEXT, true);
         drawPanel(ctx, mouseX, mouseY);
         if (message != null && System.currentTimeMillis() - messageAt < 4000) {
             int mw = font.width(message) + 16;
             int mx = px + (pw - mw) / 2, my = py + ph - 24;
             ctx.fill(mx, my, mx + mw, my + 16, 0xF01C1D21);
             ctx.fill(mx, my, mx + 2, my + 16, messageError ? 0xFFE5484D : Theme.ACCENT);
-            ctx.drawString(font, message, mx + 9, my + 4, Theme.TEXT, false);
+            ctx.text(font, message, mx + 9, my + 4, Theme.TEXT, false);
         }
     }
 
-    protected abstract void drawPanel(GuiGraphics ctx, int mouseX, int mouseY);
+    protected abstract void drawPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY);
 
     protected void say(String text, boolean error) {
         message = text;
@@ -58,11 +58,11 @@ public abstract class GranitScreen extends Screen {
         messageAt = System.currentTimeMillis();
     }
 
-    protected boolean button(GuiGraphics ctx, int x, int y, int w, int h, String label, int mouseX, int mouseY, int color, Runnable run) {
+    protected boolean button(GuiGraphicsExtractor ctx, int x, int y, int w, int h, String label, int mouseX, int mouseY, int color, Runnable run) {
         boolean hover = Theme.inside(mouseX, mouseY, x, y, w, h);
         int bg = color != 0 ? color : Theme.CARD;
         Theme.roundRect(ctx, x, y, w, h, hover ? Theme.lerp(bg, 0xFFFFFFFF, 0.12f) : bg);
-        ctx.drawString(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, Theme.TEXT, false);
+        ctx.text(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, Theme.TEXT, false);
         if (run != null) regions.add(new Region(x, y, w, h, run));
         return hover;
     }
@@ -79,7 +79,7 @@ public abstract class GranitScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.setScreen(parent); }
+    public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
     public boolean isPauseScreen() { return false; }

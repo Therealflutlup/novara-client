@@ -20,7 +20,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -31,8 +31,7 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import org.lwjgl.glfw.GLFW;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,13 +58,13 @@ public class NovaraClient implements ClientModInitializer {
     public void onInitializeClient() {
         ModuleManager.init();
 
-        menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novara.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
-        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novara.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
-        freelookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novara.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
-        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novara.emotes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
-        shopKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novara.shop", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.gui", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, CATEGORY));
+        zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, CATEGORY));
+        freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, CATEGORY));
+        emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.emotes", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY));
+        shopKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.shop", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, CATEGORY));
 
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer playerRenderer) {
                 helper.register(new CosmeticFeatureRenderer(playerRenderer));
             }
@@ -102,7 +101,7 @@ public class NovaraClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("novara", "hud"), (ctx, tickCounter) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || mc.screen instanceof HudEditorScreen) return;
+            if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen) return;
             if (ModuleManager.on(de.flutlup.novara.module.impl.LowHealthModule.class))
                 ModuleManager.get(de.flutlup.novara.module.impl.LowHealthModule.class).render(ctx);
             if (mc.getDebugOverlay().showDebugScreen()) return;
@@ -132,13 +131,13 @@ public class NovaraClient implements ClientModInitializer {
         de.flutlup.novara.util.CombatTracker.tick();
 
         while (menuKey.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new ClickGuiScreen());
+            if (mc.gui.screen() == null) mc.gui.setScreen(new ClickGuiScreen());
         }
         while (emoteKey.consumeClick()) {
-            if (mc.screen == null && mc.player != null) mc.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());
+            if (mc.gui.screen() == null && mc.player != null) mc.gui.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());
         }
         while (shopKey.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new de.flutlup.novara.gui.EmoteShopScreen(null));
+            if (mc.gui.screen() == null) mc.gui.setScreen(new de.flutlup.novara.gui.EmoteShopScreen(null));
         }
         de.flutlup.novara.emote.EmoteManager.tick();
 
@@ -146,13 +145,13 @@ public class NovaraClient implements ClientModInitializer {
         long window = mc.getWindow().handle();
         for (Module m : ModuleManager.all()) {
             if (m.getKey() < 0) continue;
-            boolean down = mc.screen == null && InputConstants.isKeyDown(mc.getWindow(), m.getKey());
+            boolean down = mc.gui.screen() == null && InputConstants.isKeyDown(m.getKey());
             boolean before = KEY_STATE.getOrDefault(m, false);
             if (down && !before) {
                 m.toggle();
                 if (mc.player != null) {
-                    mc.player.displayClientMessage(Component.literal(m.getName() + ": ").withStyle(ChatFormatting.GRAY)
-                            .append(m.isEnabled() ? Component.literal("AN").withStyle(ChatFormatting.GREEN) : Component.literal("AUS").withStyle(ChatFormatting.RED)), true);
+                    mc.player.sendOverlayMessage(Component.literal(m.getName() + ": ").withStyle(ChatFormatting.GRAY)
+                            .append(m.isEnabled() ? Component.literal("AN").withStyle(ChatFormatting.GREEN) : Component.literal("AUS").withStyle(ChatFormatting.RED)));
                 }
             }
             KEY_STATE.put(m, down);

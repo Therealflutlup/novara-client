@@ -6,6 +6,7 @@ import java.util.Map;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Alle Cosmetics, die die Mod darstellen kann. Die IDs muessen mit dem Katalog im Backend uebereinstimmen.
@@ -204,32 +205,32 @@ public final class CosmeticRegistry {
                 new Box(2, 4.5f, 0.35f, 9, 4.9f, 0.85f, 0xFF22D3EE, true)));
 
         // ---------------- Haustiere ----------------
-        pet("dog", new Pet("Hund", EntityType.WOLF, true, false));
-        pet("cat", new Pet("Katze", EntityType.CAT, true, false));
-        pet("fox", new Pet("Fuchs", EntityType.FOX, true, false));
-        pet("parrot", new Pet("Papagei", EntityType.PARROT, false, true));
-        pet("axolotl", new Pet("Axolotl", EntityType.AXOLOTL, true, false));
-        pet("bee", new Pet("Biene", EntityType.BEE, false, true));
-        pet("allay", new Pet("Allay", EntityType.ALLAY, false, true));
-        pet("frog", new Pet("Frosch", EntityType.FROG, false, false));
-        pet("rabbit", new Pet("Hase", EntityType.RABBIT, true, false));
-        pet("panda", new Pet("Panda", EntityType.PANDA, true, false));
-        pet("sheep", new Pet("Schaf", EntityType.SHEEP, true, false));
-        pet("pig", new Pet("Schwein", EntityType.PIG, true, false));
-        pet("chicken", new Pet("Küken", EntityType.CHICKEN, true, false));
-        pet("turtle", new Pet("Schildkröte", EntityType.TURTLE, true, false));
-        pet("armadillo", new Pet("Gürteltier", EntityType.ARMADILLO, true, false));
-        pet("sniffer", new Pet("Schnüffler", EntityType.SNIFFER, true, false));
-        pet("ocelot", new Pet("Ozelot", EntityType.OCELOT, true, false));
-        pet("mooshroom", new Pet("Pilzkuh", EntityType.MOOSHROOM, true, false));
-        pet("goat", new Pet("Ziege", EntityType.GOAT, true, false));
-        pet("camel", new Pet("Kamel", EntityType.CAMEL, true, false, 0.6));
-        pet("strider", new Pet("Schreiter", EntityType.STRIDER, true, false));
-        pet("snowgolem", new Pet("Schneemann", EntityType.SNOW_GOLEM, false, false, 0.5));
-        pet("bat", new Pet("Fledermaus", EntityType.BAT, false, true));
-        pet("vex", new Pet("Plagegeist", EntityType.VEX, false, true));
+        pet("dog", new Pet("Hund", EntityTypes.WOLF, true, false));
+        pet("cat", new Pet("Katze", EntityTypes.CAT, true, false));
+        pet("fox", new Pet("Fuchs", EntityTypes.FOX, true, false));
+        pet("parrot", new Pet("Papagei", EntityTypes.PARROT, false, true));
+        pet("axolotl", new Pet("Axolotl", EntityTypes.AXOLOTL, true, false));
+        pet("bee", new Pet("Biene", EntityTypes.BEE, false, true));
+        pet("allay", new Pet("Allay", EntityTypes.ALLAY, false, true));
+        pet("frog", new Pet("Frosch", EntityTypes.FROG, false, false));
+        pet("rabbit", new Pet("Hase", EntityTypes.RABBIT, true, false));
+        pet("panda", new Pet("Panda", EntityTypes.PANDA, true, false));
+        pet("sheep", new Pet("Schaf", EntityTypes.SHEEP, true, false));
+        pet("pig", new Pet("Schwein", EntityTypes.PIG, true, false));
+        pet("chicken", new Pet("Küken", EntityTypes.CHICKEN, true, false));
+        pet("turtle", new Pet("Schildkröte", EntityTypes.TURTLE, true, false));
+        pet("armadillo", new Pet("Gürteltier", EntityTypes.ARMADILLO, true, false));
+        pet("sniffer", new Pet("Schnüffler", EntityTypes.SNIFFER, true, false));
+        pet("ocelot", new Pet("Ozelot", EntityTypes.OCELOT, true, false));
+        pet("mooshroom", new Pet("Pilzkuh", EntityTypes.MOOSHROOM, true, false));
+        pet("goat", new Pet("Ziege", EntityTypes.GOAT, true, false));
+        pet("camel", new Pet("Kamel", EntityTypes.CAMEL, true, false, 0.6));
+        pet("strider", new Pet("Schreiter", EntityTypes.STRIDER, true, false));
+        pet("snowgolem", new Pet("Schneemann", EntityTypes.SNOW_GOLEM, false, false, 0.5));
+        pet("bat", new Pet("Fledermaus", EntityTypes.BAT, false, true));
+        pet("vex", new Pet("Plagegeist", EntityTypes.VEX, false, true));
         // Exklusiv (nur fuer bestimmte Spieler im Backend freigeschaltet)
-        pet("minigolem", new Pet("Mini-Golem", EntityType.IRON_GOLEM, false, false, 0.38));
+        pet("minigolem", new Pet("Mini-Golem", EntityTypes.IRON_GOLEM, false, false, 0.38));
 
         // ---------------- Partikel-Auren ----------------
         aura("hearts", new Aura("Herzen", ParticleTypes.HEART, 6));

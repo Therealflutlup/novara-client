@@ -28,7 +28,7 @@ public class FreelookModule extends Module {
     @Override
     public void onTick() {
         if (mc.player == null || NovaraClient.freelookKey == null) return;
-        boolean pressed = NovaraClient.freelookKey.isDown() && mc.screen == null;
+        boolean pressed = NovaraClient.freelookKey.isDown() && mc.gui.screen() == null;
         boolean want;
         if (mode.is("Umschalten")) {
             if (pressed && !prevPressed) toggled = !toggled;

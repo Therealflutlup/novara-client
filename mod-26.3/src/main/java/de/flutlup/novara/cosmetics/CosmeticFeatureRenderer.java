@@ -41,7 +41,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
     }
 
     @Override
-    public void render(PoseStack matrices, SubmitNodeCollector queue, int light, AvatarRenderState state,
+    public void submit(PoseStack matrices, SubmitNodeCollector queue, int light, AvatarRenderState state,
                        float limbAngle, float limbDistance) {
         if (!textureReady || state.isInvisible) return;
         if (!ModuleManager.on(CapeModule.class)) return;
@@ -77,8 +77,8 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
                 matrices.pushPose();
                 getParentModel().body.translateAndRotate(matrices);
                 matrices.translate(side * 1.5f / 16f, 2.5f / 16f, 2.6f / 16f);
-                matrices.mulPose(Axis.YP.rotationDegrees(side * -flap));
-                matrices.mulPose(Axis.ZP.rotationDegrees(side * 12f));
+                matrices.rotateDegrees(Axis.YP, side * -flap);
+                matrices.rotateDegrees(Axis.ZP, side * 12f);
                 final int sd = side;
                 final List<CosmeticRegistry.Box> wb = wings;
                 queue.submitCustomGeometry(matrices, layer, (entry, vc) -> {

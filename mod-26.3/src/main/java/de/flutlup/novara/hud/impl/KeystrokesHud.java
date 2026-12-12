@@ -5,7 +5,7 @@ import de.flutlup.novara.module.setting.BoolSetting;
 import de.flutlup.novara.module.setting.ColorSetting;
 import de.flutlup.novara.util.CpsTracker;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class KeystrokesHud extends HudElement {
     public final BoolSetting mouse = add(new BoolSetting("Maustasten", true));
@@ -14,7 +14,7 @@ public class KeystrokesHud extends HudElement {
 
     public KeystrokesHud() { super("Keystrokes", "Zeigt gedrückte Tasten (WASD, Maus)", 0.005, 0.60, true); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         int s = 22, g = 2;
         key(ctx, mc.options.keyUp, "W", s + g, 0, s, s);
         key(ctx, mc.options.keyLeft, "A", 0, s + g, s, s);
@@ -36,21 +36,21 @@ public class KeystrokesHud extends HudElement {
         height = y - g;
     }
 
-    private void key(GuiGraphics ctx, KeyMapping kb, String label, int x, int y, int w, int h) { key(ctx, kb, label, x, y, w, h, null); }
+    private void key(GuiGraphicsExtractor ctx, KeyMapping kb, String label, int x, int y, int w, int h) { key(ctx, kb, label, x, y, w, h, null); }
 
-    private void key(GuiGraphics ctx, KeyMapping kb, String label, int x, int y, int w, int h, String sub) {
+    private void key(GuiGraphicsExtractor ctx, KeyMapping kb, String label, int x, int y, int w, int h, String sub) {
         boolean down = kb.isDown();
         int bg = down ? (pressedColor.color() & 0x00FFFFFF) | 0xC0000000 : 0x90000000;
         if (background.isOn() || down) ctx.fill(x, y, x + w, y + h, bg);
         int tc = down ? 0xFFFFFFFF : textColor.color();
         if (sub == null) {
-            ctx.drawString(mc.font, label, x + (w - mc.font.width(label)) / 2, y + (h - 8) / 2, tc, true);
+            ctx.text(mc.font, label, x + (w - mc.font.width(label)) / 2, y + (h - 8) / 2, tc, true);
         } else {
-            ctx.drawString(mc.font, label, x + (w - mc.font.width(label)) / 2, y + 2, tc, true);
+            ctx.text(mc.font, label, x + (w - mc.font.width(label)) / 2, y + 2, tc, true);
             ctx.pose().pushMatrix();
             ctx.pose().translate(x + w / 2f, y + 12);
             ctx.pose().scale(0.6f, 0.6f);
-            ctx.drawString(mc.font, sub, -mc.font.width(sub) / 2, 0, tc, true);
+            ctx.text(mc.font, sub, -mc.font.width(sub) / 2, 0, tc, true);
             ctx.pose().popMatrix();
         }
     }

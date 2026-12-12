@@ -1,7 +1,7 @@
 package de.flutlup.novara.hud.impl;
 
 import de.flutlup.novara.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,7 +16,7 @@ public class CountHud extends HudElement {
         this.extra = extra;
     }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         int n = 0;
         if (mc.player != null) {
             var inv = mc.player.getInventory();
@@ -31,7 +31,7 @@ public class CountHud extends HudElement {
         width = 22 + mc.font.width(t);
         height = 18;
         if (background.isOn()) ctx.fill(0, 0, width, height, 0x90000000);
-        ctx.renderItem(new ItemStack(item), 1, 1);
-        ctx.drawString(mc.font, t, 19, 5, n == 0 ? 0xFFFF5555 : textColor.color(), true);
+        ctx.item(new ItemStack(item), 1, 1);
+        ctx.text(mc.font, t, 19, 5, n == 0 ? 0xFFFF5555 : textColor.color(), true);
     }
 }

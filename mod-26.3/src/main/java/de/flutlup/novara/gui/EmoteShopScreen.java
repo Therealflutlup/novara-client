@@ -4,7 +4,7 @@ import de.flutlup.novara.NovaraClient;
 import de.flutlup.novara.cosmetics.CosmeticsManager;
 import de.flutlup.novara.emote.EmoteManager;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 
@@ -25,7 +25,7 @@ public class EmoteShopScreen extends GranitScreen {
     static Identifier icon(String id) { return Identifier.fromNamespaceAndPath("novara", "textures/emotes/" + id + ".png"); }
 
     @Override
-    protected void drawPanel(GuiGraphics ctx, int mouseX, int mouseY) {
+    protected void drawPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
         // Coins oben rechts
         String c = EmoteManager.coins < 0 ? "…" : String.format("%,d", EmoteManager.coins).replace(',', '.');
         String label = c + " Coins";
@@ -34,15 +34,15 @@ public class EmoteShopScreen extends GranitScreen {
         Theme.roundRect(ctx, cx, py + 8, cw, 16, 0xFF2A2116);
         ctx.fill(cx + 6, py + 12, cx + 14, py + 20, 0xFFF5B041);
         ctx.fill(cx + 8, py + 14, cx + 12, py + 18, 0xFFE8833A);
-        ctx.drawString(font, label, cx + 18, py + 12, 0xFFF5C542, true);
-        if (EmoteManager.admin) button(ctx, cx - 56, py + 8, 50, 16, "Admin", mouseX, mouseY, 0xFF3A2A1F, () -> minecraft.setScreen(new AdminScreen(this)));
+        ctx.text(font, label, cx + 18, py + 12, 0xFFF5C542, true);
+        if (EmoteManager.admin) button(ctx, cx - 56, py + 8, 50, 16, "Admin", mouseX, mouseY, 0xFF3A2A1F, () -> minecraft.gui.setScreen(new AdminScreen(this)));
 
         if (CosmeticsManager.getStatus() != CosmeticsManager.Status.CONNECTED) {
-            ctx.drawString(font, "Nicht mit dem Granit-Dienst verbunden.", px + 12, py + 40, Theme.MUTED, false);
+            ctx.text(font, "Nicht mit dem Granit-Dienst verbunden.", px + 12, py + 40, Theme.MUTED, false);
             return;
         }
         List<EmoteManager.ShopEntry> list = EmoteManager.shop();
-        if (list.isEmpty()) { ctx.drawString(font, "Lade Shop …", px + 12, py + 40, Theme.MUTED, false); return; }
+        if (list.isEmpty()) { ctx.text(font, "Lade Shop …", px + 12, py + 40, Theme.MUTED, false); return; }
 
         int cols = Math.max(1, (pw - 20) / 80), cardW = (pw - 20 - (cols - 1) * 6) / cols, cardH = 74;
         int top = py + 32, bottom = py + ph - 30;
@@ -57,20 +57,20 @@ public class EmoteShopScreen extends GranitScreen {
             if (e.owned()) ctx.fill(x, y + cardH - 2, x + cardW, y + cardH, Theme.ACCENT);
             ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 64, 64, 64, 64);
             String n = e.name();
-            ctx.drawString(font, n, x + (cardW - font.width(n)) / 2, y + 43, Theme.TEXT, false);
+            ctx.text(font, n, x + (cardW - font.width(n)) / 2, y + 43, Theme.TEXT, false);
             String sub = e.owned() ? "▶ Abspielen" : conf ? "Kaufen?" : e.price() == 0 ? "Gratis" : e.price() + " Coins";
             int col = e.owned() ? Theme.ACCENT : conf ? 0xFFF5C542 : EmoteManager.coins >= e.price() ? 0xFFF5C542 : 0xFFE5484D;
-            ctx.drawString(font, sub, x + (cardW - font.width(sub)) / 2, y + 57, col, false);
+            ctx.text(font, sub, x + (cardW - font.width(sub)) / 2, y + 57, col, false);
             if (y + cardH > top && y < bottom) regions.add(new Region(x, Math.max(y, top), cardW, Math.min(y + cardH, bottom) - Math.max(y, top), () -> click(e)));
         }
         ctx.disableScissor();
-        ctx.drawString(font, "2 Coins pro Minute online • 100 Coins Tagesbonus • Emote-Rad: Taste "
+        ctx.text(font, "2 Coins pro Minute online • 100 Coins Tagesbonus • Emote-Rad: Taste "
                 + NovaraClient.emoteKey.getTranslatedKeyMessage().getString(), px + 12, py + ph - 14, Theme.MUTED, false);
     }
 
     private void click(EmoteManager.ShopEntry e) {
         if (busy) return;
-        if (e.owned()) { minecraft.setScreen(null); EmoteManager.play(e.id()); return; }
+        if (e.owned()) { minecraft.gui.setScreen(null); EmoteManager.play(e.id()); return; }
         if (!e.id().equals(confirm)) { confirm = e.id(); return; }
         busy = true;
         EmoteManager.buy(e.id(), err -> {

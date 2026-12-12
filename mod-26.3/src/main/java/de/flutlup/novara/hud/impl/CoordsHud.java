@@ -4,7 +4,7 @@ import de.flutlup.novara.hud.HudElement;
 import de.flutlup.novara.module.setting.BoolSetting;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 
 public class CoordsHud extends HudElement {
@@ -15,7 +15,7 @@ public class CoordsHud extends HudElement {
     public CoordsHud() { super("Koordinaten", "X/Y/Z, Richtung und Biom", 0.005, 0.10, true); }
 
     @Override
-    protected void draw(GuiGraphics ctx, boolean editor) {
+    protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         List<String> l = new ArrayList<>();
         if (mc.player == null || mc.level == null) {
             l.add("X: 123  Y: 64  Z: -456");

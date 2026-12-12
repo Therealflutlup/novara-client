@@ -8,7 +8,7 @@ import de.flutlup.novara.emote.EmoteManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -87,13 +87,13 @@ public class AdminScreen extends GranitScreen {
     }
 
     @Override
-    protected void drawPanel(GuiGraphics ctx, int mouseX, int mouseY) {
-        ctx.drawString(font, online + " online • " + total + " Spieler", px + 100, py + 12, Theme.MUTED, false);
+    protected void drawPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
+        ctx.text(font, online + " online • " + total + " Spieler", px + 100, py + 12, Theme.MUTED, false);
         button(ctx, px + pw - 70, py + 8, 60, 16, "Aktualisieren", mouseX, mouseY, 0, this::load);
 
         // Spielerliste links
         int lx = px + 10, lw = pw - 220, top = py + 32, bottom = py + ph - 10;
-        ctx.drawString(font, "SPIELER", lx, top, Theme.MUTED, false);
+        ctx.text(font, "SPIELER", lx, top, Theme.MUTED, false);
         ctx.enableScissor(lx, top + 12, lx + lw, bottom);
         int y = top + 14 - scroll;
         for (User u : users) {
@@ -101,19 +101,19 @@ public class AdminScreen extends GranitScreen {
             boolean hover = Theme.inside(mouseX, mouseY, lx, y, lw, 22) && mouseY > top + 12 && mouseY < bottom;
             Theme.roundRect(ctx, lx, y, lw, 22, sel ? 0xFF3A2A1F : hover ? Theme.CARD_HOVER : Theme.CARD);
             ctx.fill(lx + 6, y + 8, lx + 11, y + 13, u.online() ? 0xFF3DDC84 : 0xFF4A4C52);
-            ctx.drawString(font, u.name() + (u.admin() ? " ★" : ""), lx + 16, y + 3, Theme.TEXT, false);
+            ctx.text(font, u.name() + (u.admin() ? " ★" : ""), lx + 16, y + 3, Theme.TEXT, false);
             String sub = u.coins() + " Coins • " + u.emotes() + " Emotes" + (u.discord() != null ? " • @" + u.discord() : "");
-            ctx.drawString(font, sub, lx + 16, y + 13, Theme.MUTED, false);
+            ctx.text(font, sub, lx + 16, y + 13, Theme.MUTED, false);
             final String name = u.name();
             if (y + 22 > top + 12 && y < bottom) regions.add(new Region(lx, Math.max(y, top + 12), lw, 22, () -> target.setValue(name)));
             y += 24;
         }
         ctx.disableScissor();
-        if (users.isEmpty()) ctx.drawString(font, loading ? "Lade …" : "Keine Spieler", lx, top + 18, Theme.MUTED, false);
+        if (users.isEmpty()) ctx.text(font, loading ? "Lade …" : "Keine Spieler", lx, top + 18, Theme.MUTED, false);
 
         // Aktionen rechts
         int rx = px + pw - 196;
-        ctx.drawString(font, "SPIELER & COINS", rx, py + 30, Theme.MUTED, false);
+        ctx.text(font, "SPIELER & COINS", rx, py + 30, Theme.MUTED, false);
         int by = py + 60;
         button(ctx, rx + 66, by + 20, 58, 16, "Geben", mouseX, mouseY, 0xFF3A2A1F, () -> coins(target.getValue(), amountValue(), "add"));
         button(ctx, rx + 128, by + 20, 58, 16, "Setzen", mouseX, mouseY, 0, () -> coins(target.getValue(), amountValue(), "set"));
@@ -124,7 +124,7 @@ public class AdminScreen extends GranitScreen {
             b.addProperty("emote", "*");
             post("/api/admin/grant", b, "Alle Emotes freigeschaltet");
         });
-        ctx.drawString(font, "DURCHSAGE", rx, py + 132, Theme.MUTED, false);
+        ctx.text(font, "DURCHSAGE", rx, py + 132, Theme.MUTED, false);
         button(ctx, rx, by + 106, 186, 16, "An alle senden", mouseX, mouseY, 0xFF3A2A1F, () -> {
             if (broadcast.getValue().isBlank()) return;
             JsonObject b = new JsonObject();
@@ -132,7 +132,7 @@ public class AdminScreen extends GranitScreen {
             post("/api/admin/broadcast", b, "Durchsage gesendet");
             broadcast.setValue("");
         });
-        ctx.drawString(font, "NEWS IM LAUNCHER", rx, py + 196, Theme.MUTED, false);
+        ctx.text(font, "NEWS IM LAUNCHER", rx, py + 196, Theme.MUTED, false);
         button(ctx, rx, by + 192, 186, 16, "News veröffentlichen", mouseX, mouseY, 0xFF3A2A1F, () -> {
             if (newsTitle.getValue().isBlank()) { say("Titel fehlt", true); return; }
             JsonObject b = new JsonObject();

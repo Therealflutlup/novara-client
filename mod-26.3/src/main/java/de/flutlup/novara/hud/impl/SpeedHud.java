@@ -2,7 +2,7 @@ package de.flutlup.novara.hud.impl;
 
 import de.flutlup.novara.hud.HudElement;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class SpeedHud extends HudElement {
     private double lastX, lastZ, speed;
@@ -10,7 +10,7 @@ public class SpeedHud extends HudElement {
 
     public SpeedHud() { super("Tempo", "Deine Geschwindigkeit in Blöcken pro Sekunde", 0.005, 0.325, false); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         if (mc.player != null) {
             long now = System.currentTimeMillis();
             if (now - lastTime >= 250) {

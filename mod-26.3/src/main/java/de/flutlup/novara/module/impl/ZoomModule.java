@@ -24,7 +24,7 @@ public class ZoomModule extends Module {
     }
 
     public boolean isActive() {
-        return isEnabled() && mc.screen == null && NovaraClient.zoomKey != null && NovaraClient.zoomKey.isDown();
+        return isEnabled() && mc.gui.screen() == null && NovaraClient.zoomKey != null && NovaraClient.zoomKey.isDown();
     }
 
     @Override

@@ -4,7 +4,7 @@ import de.flutlup.novara.gui.Theme;
 import de.flutlup.novara.hud.HudElement;
 import de.flutlup.novara.util.CombatTracker;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.LivingEntity;
 
 public class TargetHud extends HudElement {
@@ -12,7 +12,7 @@ public class TargetHud extends HudElement {
 
     public TargetHud() { super("Ziel-Anzeige", "Name und Leben deines letzten Ziels", 0.55, 0.55, false); }
 
-    @Override protected void draw(GuiGraphics ctx, boolean editor) {
+    @Override protected void draw(GuiGraphicsExtractor ctx, boolean editor) {
         LivingEntity t = CombatTracker.target;
         String name; float hp, max;
         if (t != null) { name = t.getName().getString(); hp = t.getHealth(); max = Math.max(1, t.getMaxHealth()); }
@@ -24,7 +24,7 @@ public class TargetHud extends HudElement {
         height = 30;
         ctx.fill(0, 0, width, height, 0xB0101114);
         ctx.fill(0, 0, 2, height, Theme.ACCENT);
-        ctx.drawString(mc.font, name, 8, 5, 0xFFFFFFFF, true);
+        ctx.text(mc.font, name, 8, 5, 0xFFFFFFFF, true);
         int bw = width - 16;
         ctx.fill(8, 18, 8 + bw, 24, 0xFF2A2C31);
         int lag = (int) (bw * Math.min(1, shown / max));
@@ -33,6 +33,6 @@ public class TargetHud extends HudElement {
         float f = hp / max;
         ctx.fill(8, 18, 8 + cur, 24, f > 0.5f ? 0xFF3DDC84 : f > 0.25f ? 0xFFF5C542 : 0xFFE5484D);
         String v = String.format(Locale.ROOT, "%.1f", hp / 2f) + " ❤";
-        ctx.drawString(mc.font, v, width - 8 - mc.font.width(v), 5, 0xFFE5484D, true);
+        ctx.text(mc.font, v, width - 8 - mc.font.width(v), 5, 0xFFE5484D, true);
     }
 }

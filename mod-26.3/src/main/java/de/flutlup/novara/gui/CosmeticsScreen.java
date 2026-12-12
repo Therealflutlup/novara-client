@@ -4,7 +4,7 @@ import de.flutlup.novara.cosmetics.CosmeticsManager;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -49,8 +49,8 @@ public class CosmeticsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
         float e = Theme.openEase(openedAt);
         var m = ctx.pose();
         m.pushMatrix();
@@ -66,7 +66,7 @@ public class CosmeticsScreen extends Screen {
 
     private final long openedAt = System.currentTimeMillis();
 
-    private void renderPanel(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    private void renderPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         boxes.clear();
         actions.clear();
 
@@ -74,7 +74,7 @@ public class CosmeticsScreen extends Screen {
         int x = (width - w) / 2, y = (height - h) / 2;
         ctx.fill(x, y, x + w, y + h, Theme.BG);
         Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
-        ctx.drawString(font, "Cosmetics", x + 12, y + 12, Theme.TEXT, true);
+        ctx.text(font, "Cosmetics", x + 12, y + 12, Theme.TEXT, true);
 
         CosmeticsManager.Status st = CosmeticsManager.getStatus();
         String info = switch (st) {
@@ -84,13 +84,13 @@ public class CosmeticsScreen extends Screen {
         };
         while (font.width(info) > w - 140 && info.length() > 10) info = info.substring(0, info.length() - 2);
         int stColor = st == CosmeticsManager.Status.CONNECTED ? 0xFF4ADE80 : st == CosmeticsManager.Status.CONNECTING ? 0xFFFACC15 : 0xFFF87171;
-        ctx.drawString(font, info, x + 12, y + 25, stColor, false);
+        ctx.text(font, info, x + 12, y + 25, stColor, false);
 
         String rc = "Neu verbinden";
         int rw = font.width(rc) + 14;
         boolean rh = Theme.inside(mouseX, mouseY, x + w - rw - 10, y + 10, rw, 16);
         Theme.roundRect(ctx, x + w - rw - 10, y + 10, rw, 16, rh ? 0xFF3A2A1F : 0xFF1A1B1F);
-        ctx.drawString(font, rc, x + w - rw - 3, y + 14, Theme.TEXT, false);
+        ctx.text(font, rc, x + w - rw - 3, y + 14, Theme.TEXT, false);
         click(x + w - rw - 10, y + 10, rw, 16, "#reconnect");
 
         // Reiter
@@ -100,13 +100,13 @@ public class CosmeticsScreen extends Screen {
             boolean sel = i == tab;
             Theme.roundRect(ctx, tx, ty, tw, 16, sel ? 0xFF3A2A1F : Theme.inside(mouseX, mouseY, tx, ty, tw, 16) ? 0xFF222327 : 0xFF16171A);
             if (sel) ctx.fill(tx + 3, ty + 14, tx + tw - 3, ty + 16, Theme.ACCENT);
-            ctx.drawString(font, TITLES[i], tx + 8, ty + 4, sel ? Theme.TEXT : Theme.MUTED, false);
+            ctx.text(font, TITLES[i], tx + 8, ty + 4, sel ? Theme.TEXT : Theme.MUTED, false);
             click(tx, ty, tw, 16, "#tab" + i);
             tx += tw + 4;
         }
 
         if (st != CosmeticsManager.Status.CONNECTED) {
-            ctx.drawString(font, "Cosmetics sind verfügbar, sobald die Verbindung steht.", x + 12, y + 70, Theme.MUTED, false);
+            ctx.text(font, "Cosmetics sind verfügbar, sobald die Verbindung steht.", x + 12, y + 70, Theme.MUTED, false);
             return;
         }
 
@@ -139,14 +139,14 @@ public class CosmeticsScreen extends Screen {
             boolean sel = id.equals(own);
             boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
             Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF3A2A1F : hover ? Theme.CARD_HOVER : Theme.CARD);
-            if (sel) ctx.renderOutline(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
+            if (sel) ctx.outline(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
 
             if (slot.equals("cape") && !id.isEmpty()) {
                 Identifier tex = CosmeticsManager.getCapeTexture(id);
                 if (tex != null) {
                     ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, cx + 22, cy + 8, 1f, 1f, 30, 48, 10, 16, 64, 32);
                 } else {
-                    ctx.drawString(font, "lädt…", cx + 22, cy + 30, Theme.MUTED, false);
+                    ctx.text(font, "lädt…", cx + 22, cy + 30, Theme.MUTED, false);
                 }
             } else if (!id.isEmpty()) {
                 Identifier icon = iconFor(slot, id);
@@ -157,18 +157,18 @@ public class CosmeticsScreen extends Screen {
                     int ic = ICON_COLORS[tab];
                     ctx.fill(cx + cardW / 2 - 10, cy + 8, cx + cardW / 2 + 10, cy + 28, ic);
                     String letter = name.substring(0, 1).toUpperCase();
-                    ctx.drawString(font, letter, cx + cardW / 2 - font.width(letter) / 2, cy + 14, Theme.TEXT, true);
+                    ctx.text(font, letter, cx + cardW / 2 - font.width(letter) / 2, cy + 14, Theme.TEXT, true);
                 }
             } else {
-                ctx.drawString(font, "—", cx + cardW / 2 - 3, cy + (cardH - 24) / 2, Theme.MUTED, false);
+                ctx.text(font, "—", cx + cardW / 2 - 3, cy + (cardH - 24) / 2, Theme.MUTED, false);
             }
             String n = name;
             while (font.width(n) > cardW - 6 && n.length() > 3) n = n.substring(0, n.length() - 1);
-            ctx.drawString(font, n, cx + (cardW - font.width(n)) / 2, cy + cardH - 14, Theme.TEXT, false);
+            ctx.text(font, n, cx + (cardW - font.width(n)) / 2, cy + cardH - 14, Theme.TEXT, false);
             if (cy >= top - cardH && cy + cardH <= bottom + cardH) click(cx, Math.max(cy, top), cardW, Math.min(cy + cardH, bottom) - Math.max(cy, top), "sel:" + id);
         }
         ctx.disableScissor();
-        ctx.drawString(font, "Alle Granit-Spieler sehen deine Auswahl.", x + 12, y + h - 9, Theme.MUTED, false);
+        ctx.text(font, "Alle Granit-Spieler sehen deine Auswahl.", x + 12, y + h - 9, Theme.MUTED, false);
     }
 
     @Override
@@ -194,6 +194,6 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 }

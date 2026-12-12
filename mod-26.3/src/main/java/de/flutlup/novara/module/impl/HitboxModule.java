@@ -11,7 +11,7 @@ public class HitboxModule extends Module {
     }
 
     @Override public void onEnable() {
-        if (mc.player != null) mc.player.displayClientMessage(Component.literal("Hitboxen: drücke F3 + B"), true);
+        if (mc.player != null) mc.player.sendOverlayMessage(Component.literal("Hitboxen: drücke F3 + B"));
         setEnabled(false);
     }
 }

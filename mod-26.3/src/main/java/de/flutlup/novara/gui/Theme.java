@@ -1,6 +1,6 @@
 package de.flutlup.novara.gui;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class Theme {
     public static final int BG = 0xF0111214;
@@ -15,13 +15,13 @@ public final class Theme {
 
     private Theme() {}
 
-    public static void roundRect(GuiGraphics ctx, int x, int y, int w, int h, int color) {
+    public static void roundRect(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int color) {
         ctx.fill(x + 1, y, x + w - 1, y + h, color);
         ctx.fill(x, y + 1, x + 1, y + h - 1, color);
         ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
-    public static void gradientH(GuiGraphics ctx, int x, int y, int w, int h, int left, int right) {
+    public static void gradientH(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int left, int right) {
         int steps = Math.max(1, w / 4);
         for (int i = 0; i < steps; i++) {
             float t = i / (float) Math.max(1, steps - 1);
@@ -37,7 +37,7 @@ public final class Theme {
                 | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
     }
 
-    public static void toggle(GuiGraphics ctx, int x, int y, boolean on) {
+    public static void toggle(GuiGraphicsExtractor ctx, int x, int y, boolean on) {
         roundRect(ctx, x, y, 22, 11, on ? ACCENT : OFF);
         int knob = on ? x + 12 : x + 2;
         ctx.fill(knob, y + 2, knob + 8, y + 9, 0xFFFFFFFF);

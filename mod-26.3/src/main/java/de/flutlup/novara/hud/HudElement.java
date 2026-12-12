@@ -7,7 +7,7 @@ import de.flutlup.novara.module.setting.BoolSetting;
 import de.flutlup.novara.module.setting.ColorSetting;
 import de.flutlup.novara.module.setting.SliderSetting;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public abstract class HudElement extends Module {
     public double xPct, yPct;
@@ -25,22 +25,22 @@ public abstract class HudElement extends Module {
     }
 
     /** Zeichnet das Element bei (0,0). Muss width/height setzen. */
-    protected abstract void draw(GuiGraphics ctx, boolean editor);
+    protected abstract void draw(GuiGraphicsExtractor ctx, boolean editor);
 
     public int getScaledWidth() { return (int) Math.ceil(width * scale.get()); }
     public int getScaledHeight() { return (int) Math.ceil(height * scale.get()); }
 
-    public int getX(GuiGraphics ctx) {
+    public int getX(GuiGraphicsExtractor ctx) {
         int x = (int) Math.round(xPct * ctx.guiWidth());
         return Math.max(0, Math.min(x, ctx.guiWidth() - getScaledWidth()));
     }
 
-    public int getY(GuiGraphics ctx) {
+    public int getY(GuiGraphicsExtractor ctx) {
         int y = (int) Math.round(yPct * ctx.guiHeight());
         return Math.max(0, Math.min(y, ctx.guiHeight() - getScaledHeight()));
     }
 
-    public void renderAt(GuiGraphics ctx, boolean editor) {
+    public void renderAt(GuiGraphicsExtractor ctx, boolean editor) {
         var m = ctx.pose();
         m.pushMatrix();
         m.translate(getX(ctx), getY(ctx));
@@ -55,15 +55,15 @@ public abstract class HudElement extends Module {
 
     // ---- Hilfsfunktionen ----
 
-    protected void textBox(GuiGraphics ctx, String text) {
+    protected void textBox(GuiGraphicsExtractor ctx, String text) {
         int w = mc.font.width(text) + 8;
         width = Math.max(w, 20);
         height = 14;
         if (background.isOn()) ctx.fill(0, 0, width, height, 0x90000000);
-        ctx.drawString(mc.font, text, (width - w) / 2 + 4, 3, textColor.color(), true);
+        ctx.text(mc.font, text, (width - w) / 2 + 4, 3, textColor.color(), true);
     }
 
-    protected void lines(GuiGraphics ctx, List<String> lines) {
+    protected void lines(GuiGraphicsExtractor ctx, List<String> lines) {
         int w = 20;
         for (String l : lines) w = Math.max(w, mc.font.width(l) + 8);
         width = w;
@@ -71,7 +71,7 @@ public abstract class HudElement extends Module {
         if (background.isOn()) ctx.fill(0, 0, width, height, 0x90000000);
         int y = 3;
         for (String l : lines) {
-            ctx.drawString(mc.font, l, 4, y, textColor.color(), true);
+            ctx.text(mc.font, l, 4, y, textColor.color(), true);
             y += 10;
         }
     }

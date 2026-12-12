@@ -25,6 +25,6 @@ public abstract class MouseMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"))
     private void novara$cps(long window, net.minecraft.client.input.MouseButtonInfo input, int action, CallbackInfo ci) {
-        if (action == 1 && Minecraft.getInstance().screen == null) CpsTracker.click(input.button());
+        if (action == 1 && Minecraft.getInstance().gui.screen() == null) CpsTracker.click(input.button());
     }
 }

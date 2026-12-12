@@ -148,7 +148,7 @@ public final class EmoteManager {
                             String text = b.get("text").getAsString();
                             mc.execute(() -> {
                                 toast("Durchsage", text);
-                                if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Granit] ").withStyle(ChatFormatting.GOLD).append(Component.literal(text).withStyle(ChatFormatting.WHITE)), false);
+                                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Granit] ").withStyle(ChatFormatting.GOLD).append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
                             });
                         }
                     }
@@ -158,6 +158,6 @@ public final class EmoteManager {
     }
 
     public static void toast(String title, String text) {
-        SystemToast.add(mc.getToastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, Component.literal(title), Component.literal(text));
+        SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, Component.literal(title), Component.literal(text));
     }
 }

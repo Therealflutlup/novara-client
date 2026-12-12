@@ -11,11 +11,10 @@ import de.flutlup.novara.module.setting.ModeSetting;
 import de.flutlup.novara.module.setting.Setting;
 import de.flutlup.novara.module.setting.SliderSetting;
 import de.flutlup.novara.util.FpsBoost;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -46,8 +45,8 @@ public class ClickGuiScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
         float e = Theme.openEase(openedAt);
         var m = ctx.pose();
         m.pushMatrix();
@@ -63,7 +62,7 @@ public class ClickGuiScreen extends Screen {
 
     private final long openedAt = System.currentTimeMillis();
 
-    private void renderPanel(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    private void renderPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         regions.clear();
 
         int w = Math.min(470, width - 20), h = Math.min(320, height - 20);
@@ -77,8 +76,8 @@ public class ClickGuiScreen extends Screen {
         Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
 
         // Logo
-        ctx.drawString(font, "GRANIT", x + 12, y + 12, Theme.ACCENT, true);
-        ctx.drawString(font, "CLIENT", x + 12 + font.width("GRANIT "), y + 12, Theme.TEXT, true);
+        ctx.text(font, "GRANIT", x + 12, y + 12, Theme.ACCENT, true);
+        ctx.text(font, "CLIENT", x + 12 + font.width("GRANIT "), y + 12, Theme.TEXT, true);
 
         // Kategorien
         int cy = y + 34;
@@ -88,7 +87,7 @@ public class ClickGuiScreen extends Screen {
             if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF3A2A1F);
             else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1B1F);
             if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 15, Theme.ACCENT);
-            ctx.drawString(font, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
+            ctx.text(font, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
             final Category cat = c;
             regions.add(new Region(x + 6, cy, side - 12, 18, b -> { selected = cat; scroll = 0; }));
             cy += 21;
@@ -100,18 +99,18 @@ public class ClickGuiScreen extends Screen {
                 () -> {
                     java.io.File dir = new java.io.File(minecraft.gameDirectory, "screenshots");
                     dir.mkdirs();
-                    Util.getPlatform().openFile(dir);
+                    de.flutlup.novara.util.Files2.open(dir);
                 });
         by -= 20; sideButton(ctx, x + 6, by, side - 12, "⚡ FPS-Boost", mouseX, mouseY, () -> {
             FpsBoost.apply();
             showToast("FPS-Boost angewendet");
         });
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Cosmetics", mouseX, mouseY, () -> minecraft.setScreen(new CosmeticsScreen(this)));
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Emote-Shop", mouseX, mouseY, () -> minecraft.setScreen(new EmoteShopScreen(this)));
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Cosmetics", mouseX, mouseY, () -> minecraft.gui.setScreen(new CosmeticsScreen(this)));
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Emote-Shop", mouseX, mouseY, () -> minecraft.gui.setScreen(new EmoteShopScreen(this)));
         if (de.flutlup.novara.emote.EmoteManager.admin) {
-            by -= 20; sideButton(ctx, x + 6, by, side - 12, "Admin-Panel", mouseX, mouseY, () -> minecraft.setScreen(new AdminScreen(this)));
+            by -= 20; sideButton(ctx, x + 6, by, side - 12, "Admin-Panel", mouseX, mouseY, () -> minecraft.gui.setScreen(new AdminScreen(this)));
         }
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "HUD bearbeiten", mouseX, mouseY, () -> minecraft.setScreen(new HudEditorScreen(this)));
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "HUD bearbeiten", mouseX, mouseY, () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
 
         // Inhalt
         int cx = x + side + 8, cw = w - side - 16;
@@ -136,14 +135,14 @@ public class ClickGuiScreen extends Screen {
         if (toast != null && System.currentTimeMillis() < toastUntil) {
             int tw = font.width(toast) + 16;
             Theme.roundRect(ctx, (width - tw) / 2, y + h + 6, tw, 16, Theme.ACCENT);
-            ctx.drawString(font, toast, (width - tw) / 2 + 8, y + h + 10, Theme.TEXT, false);
+            ctx.text(font, toast, (width - tw) / 2 + 8, y + h + 10, Theme.TEXT, false);
         }
     }
 
-    private void sideButton(GuiGraphics ctx, int x, int y, int w, String label, int mx, int my, Runnable action) {
+    private void sideButton(GuiGraphicsExtractor ctx, int x, int y, int w, String label, int mx, int my, Runnable action) {
         boolean hover = Theme.inside(mx, my, x, y, w, 17);
         Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF3A2A1F : 0xFF1A1B1F);
-        ctx.drawString(font, label, x + (w - font.width(label)) / 2, y + 5, Theme.TEXT, false);
+        ctx.text(font, label, x + (w - font.width(label)) / 2, y + 5, Theme.TEXT, false);
         regions.add(new Region(x, y, w, 17, b -> action.run()));
     }
 
@@ -151,16 +150,16 @@ public class ClickGuiScreen extends Screen {
 
     private boolean visible(int y, int h, int top, int bottom) { return y + h > top && y < bottom; }
 
-    private int drawModule(GuiGraphics ctx, Module m, int x, int y, int w, int mx, int my, int top, int bottom) {
+    private int drawModule(GuiGraphicsExtractor ctx, Module m, int x, int y, int w, int mx, int my, int top, int bottom) {
         boolean open = EXPANDED.contains(m);
         int headH = 30;
         boolean hover = Theme.inside(mx, my, x, y, w, headH) && my >= top && my < bottom;
         Theme.roundRect(ctx, x, y, w, headH, hover ? Theme.CARD_HOVER : Theme.CARD);
-        ctx.drawString(font, m.getName(), x + 8, y + 6, m.isEnabled() ? Theme.TEXT : 0xFFD1D5DB, false);
+        ctx.text(font, m.getName(), x + 8, y + 6, m.isEnabled() ? Theme.TEXT : 0xFFD1D5DB, false);
         String desc = trim(m.getDescription(), w - 70);
-        ctx.drawString(font, desc, x + 8, y + 18, Theme.MUTED, false);
+        ctx.text(font, desc, x + 8, y + 18, Theme.MUTED, false);
         Theme.toggle(ctx, x + w - 30, y + 10, m.isEnabled());
-        ctx.drawString(font, open ? "▾" : "▸", x + w - 42, y + 11, Theme.MUTED, false);
+        ctx.text(font, open ? "▾" : "▸", x + w - 42, y + 11, Theme.MUTED, false);
         if (visible(y, headH, top, bottom)) {
             regions.add(new Region(x + w - 34, y, 34, headH, b -> m.toggle()));
             regions.add(new Region(x, y, w - 34, headH, b -> {
@@ -177,14 +176,14 @@ public class ClickGuiScreen extends Screen {
         y += 2;
         for (Setting<?> s : m.getSettings()) {
             ctx.fill(x, y, x + w, y + rowH, 0xFF17171F);
-            ctx.drawString(font, s.getName(), sx, y + 4, 0xFFD1D5DB, false);
+            ctx.text(font, s.getName(), sx, y + 4, 0xFFD1D5DB, false);
             boolean vis = visible(y, rowH, top, bottom);
             if (s instanceof BoolSetting b) {
                 Theme.toggle(ctx, sx + sw - 22, y + 3, b.isOn());
                 if (vis) regions.add(new Region(sx, y, sw, rowH, btn -> b.toggle()));
             } else if (s instanceof SliderSetting sl) {
                 int tw = 110, tx = sx + sw - tw;
-                ctx.drawString(font, sl.display(), tx - 6 - font.width(sl.display()), y + 4, Theme.MUTED, false);
+                ctx.text(font, sl.display(), tx - 6 - font.width(sl.display()), y + 4, Theme.MUTED, false);
                 ctx.fill(tx, y + 7, tx + tw, y + 9, Theme.OFF);
                 int kx = tx + (int) (sl.getPercent() * tw);
                 ctx.fill(tx, y + 7, kx, y + 9, Theme.ACCENT);
@@ -195,8 +194,8 @@ public class ClickGuiScreen extends Screen {
             } else if (s instanceof ModeSetting md) {
                 String label = "‹ " + md.get() + " ›";
                 int lw = font.width(label);
-                ctx.drawString(font, label, sx + sw - lw, y + 4, Theme.ACCENT_2, false);
-                if (vis) regions.add(new Region(sx, y, sw, rowH, btn -> md.cycle(btn == 1 ? -1 : 1)));
+                ctx.text(font, label, sx + sw - lw, y + 4, Theme.ACCENT_2, false);
+                if (vis) regions.add(new Region(sx, y, sw, rowH, btn -> md.cycle(btn == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 1)));
             } else if (s instanceof ColorSetting col) {
                 int tw = 90, tx = sx + sw - tw - 40;
                 for (int i = 0; i < tw; i++) {
@@ -205,10 +204,10 @@ public class ClickGuiScreen extends Screen {
                 int kx = tx + (int) (col.getHue() * tw);
                 ctx.fill(kx - 1, y + 3, kx + 1, y + 13, 0xFFFFFFFF);
                 ctx.fill(sx + sw - 34, y + 3, sx + sw - 22, y + 13, col.color());
-                ctx.drawString(font, col.isChroma() ? "RGB" : "W", sx + sw - 18, y + 4, col.isChroma() ? Theme.ACCENT_2 : Theme.MUTED, false);
+                ctx.text(font, col.isChroma() ? "RGB" : "W", sx + sw - 18, y + 4, col.isChroma() ? Theme.ACCENT_2 : Theme.MUTED, false);
                 if (vis) {
                     regions.add(new Region(tx, y, tw, rowH, btn -> { draggingColor = col; dragX = tx; dragW = tw; }));
-                    regions.add(new Region(sx + sw - 20, y, 20, rowH, btn -> { if (btn == 1) col.setWhite(); else col.toggleChroma(); }));
+                    regions.add(new Region(sx + sw - 20, y, 20, rowH, btn -> { if (btn == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) col.setWhite(); else col.toggleChroma(); }));
                     regions.add(new Region(sx + sw - 34, y, 12, rowH, btn -> col.setWhite()));
                 }
             }
@@ -216,13 +215,13 @@ public class ClickGuiScreen extends Screen {
         }
         // Tastenbelegung
         ctx.fill(x, y, x + w, y + rowH, 0xFF17171F);
-        ctx.drawString(font, "Taste zum Umschalten", sx, y + 4, 0xFFD1D5DB, false);
+        ctx.text(font, "Taste zum Umschalten", sx, y + 4, 0xFFD1D5DB, false);
         String keyName = listening == m ? "… Taste drücken" : (m.getKey() < 0 ? "keine" : keyName(m.getKey()));
         int kw = font.width("[" + keyName + "]");
-        ctx.drawString(font, "[" + keyName + "]", sx + sw - kw, y + 4, listening == m ? Theme.ACCENT : Theme.ACCENT_2, false);
+        ctx.text(font, "[" + keyName + "]", sx + sw - kw, y + 4, listening == m ? Theme.ACCENT : Theme.ACCENT_2, false);
         if (visible(y, rowH, top, bottom)) {
             regions.add(new Region(sx, y, sw, rowH, btn -> {
-                if (btn == 1) { m.setKey(-1); listening = null; }
+                if (btn == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { m.setKey(-1); listening = null; }
                 else listening = m;
             }));
         }
@@ -233,7 +232,7 @@ public class ClickGuiScreen extends Screen {
 
     private String keyName(int key) {
         try {
-            return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
+            return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
         } catch (Exception e) {
             return "#" + key;
         }
@@ -284,9 +283,9 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
-        int keyCode = input.key(), scanCode = input.scancode(), modifiers = input.modifiers();
+        int keyCode = input.key(), scanCode = input.keycode(), modifiers = input.modifiers();
         if (listening != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) listening.setKey(-1);
+            if (keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_BACKSPACE || keyCode == InputConstants.KEY_DELETE) listening.setKey(-1);
             else listening.setKey(keyCode);
             listening = null;
             return true;

@@ -4,7 +4,7 @@ import de.flutlup.novara.gui.Theme;
 import de.flutlup.novara.module.Category;
 import de.flutlup.novara.module.Module;
 import de.flutlup.novara.module.setting.SliderSetting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Roter, pulsierender Bildschirmrand bei wenig Leben. */
 public class LowHealthModule extends Module {
@@ -13,7 +13,7 @@ public class LowHealthModule extends Module {
 
     public LowHealthModule() { super("Wenig-Leben-Warnung", "Roter Rand, wenn dein Leben knapp wird", Category.VISUAL); }
 
-    public void render(GuiGraphics ctx) {
+    public void render(GuiGraphicsExtractor ctx) {
         if (mc.player == null || mc.player.isCreative() || mc.player.isSpectator()) return;
         float hp = mc.player.getHealth() / 2f;
         if (hp > hearts.get() || hp <= 0) return;

@@ -6,7 +6,7 @@ import de.flutlup.novara.module.setting.BoolSetting;
 import de.flutlup.novara.module.setting.ColorSetting;
 import de.flutlup.novara.module.setting.ModeSetting;
 import de.flutlup.novara.module.setting.SliderSetting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class CrosshairModule extends Module {
     public final ModeSetting style = add(new ModeSetting("Form", "Kreuz", "Kreuz", "Kreuz + Punkt", "Punkt", "T-Form", "Kreis"));
@@ -20,7 +20,7 @@ public class CrosshairModule extends Module {
         super("Fadenkreuz", "Eigenes Fadenkreuz mit Form und Farbe", Category.PVP);
     }
 
-    public void render(GuiGraphics ctx) {
+    public void render(GuiGraphicsExtractor ctx) {
         int cx = ctx.guiWidth() / 2;
         int cy = ctx.guiHeight() / 2;
         int len = size.getInt(), g = gap.getInt(), t = thickness.getInt();
@@ -50,7 +50,7 @@ public class CrosshairModule extends Module {
         }
     }
 
-    private void rect(GuiGraphics ctx, int x, int y, int w, int h, int col) {
+    private void rect(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int col) {
         if (outline.isOn()) ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xC0000000);
         ctx.fill(x, y, x + w, y + h, col);
     }
