@@ -40,3 +40,8 @@ loom {
         }
     }
 }
+
+tasks.register('dumpCp') {
+    def files = sourceSets.main.compileClasspath
+    doLast { file('cp.txt').text = files.files.join('\n') }
+}
