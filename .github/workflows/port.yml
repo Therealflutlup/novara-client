@@ -1,0 +1,38 @@
+name: Port 1.21.11
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mod-1-21-11:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Bauen
+        working-directory: mod-1.21.11
+        run: |
+          set -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
+      - name: Fehler zusammenfassen
+        if: failure()
+        working-directory: mod-1.21.11
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -E "error:|warning: \[|FAILURE|What went wrong|Could not|> " build.log | grep -v "^> Task" | head -c 60000 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo '### Kontext' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -A3 "error:" build.log | head -c 40000 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mod-1.21.11
+          path: mod-1.21.11/build/libs/*.jar
