@@ -54,6 +54,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Aufraeumen
+        run: |
+          if [ -n "$(git ls-files mod-26.3/.gradle mod-26.3/build mod-26.3/run | head -1)" ]; then
+            git rm -r -q --cached mod-26.3/.gradle mod-26.3/build mod-26.3/run 2>/dev/null || true
+            printf '.gradle/\nbuild/\nrun/\ncp.txt\nbuild.log\nrun.log\n' > mod-26.3/.gitignore
+            git add mod-26.3/.gitignore
+            git -c user.name=granit-bot -c user.email=granit-bot@users.noreply.github.com commit -qm "26.3: Cache-Dateien entfernen"
+            git push
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
