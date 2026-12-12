@@ -57,6 +57,29 @@ jobs:
           name: novara-client-mod-1.21.11
           path: mod-1.21.11/build/libs/*.jar
 
+  mod263:
+    name: Client-Mod 26.3 (.jar)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Version aus Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "MOD_VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
+      - name: Bauen
+        working-directory: mod-26.3
+        run: gradle build --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: novara-client-mod-26.3
+          path: mod-26.3/build/libs/*.jar
+
   launcher:
     name: Launcher (.exe)
     runs-on: windows-latest
@@ -83,7 +106,7 @@ jobs:
 
   release:
     name: GitHub-Release
-    needs: [mod, mod1211, launcher]
+    needs: [mod, mod1211, mod263, launcher]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

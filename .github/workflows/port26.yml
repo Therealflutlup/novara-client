@@ -78,9 +78,10 @@ jobs:
       - name: Spiel starten (Mixin-Test)
         working-directory: mod-26.3
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 mesa-vulkan-drivers > /dev/null
           set +e
-          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" gradle runClient --no-daemon > run.log 2>&1
+          export LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" gradle runClient --no-daemon > run.log 2>&1
           echo "Exit: $?"
           echo '## Spieltest' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
