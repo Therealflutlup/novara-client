@@ -118,6 +118,7 @@ handle('app:init', async () => {
     account: acc && acc.mc ? { name: acc.mc.name, uuid: acc.mc.uuid } : null,
     version: app.getVersion(),
     novaraVersion: profiles.NOVARA_VERSION,
+    novaraVersions: profiles.NOVARA_VERSIONS,
     running: !!running,
   };
 });

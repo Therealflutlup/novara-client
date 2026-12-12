@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InGameOverlayRendererMixin {
 
     @Inject(method = "renderFireOverlay", at = @At("HEAD"))
-    private static void novara$lowFireStart(MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
+    private static void novara$lowFireStart(MatrixStack matrices, VertexConsumerProvider vertexConsumers, net.minecraft.client.texture.Sprite sprite, CallbackInfo ci) {
         matrices.push();
         if (ModuleManager.on(LowFireModule.class)) {
             matrices.translate(0.0, -ModuleManager.get(LowFireModule.class).height.get(), 0.0);
@@ -22,7 +22,7 @@ public abstract class InGameOverlayRendererMixin {
     }
 
     @Inject(method = "renderFireOverlay", at = @At("RETURN"))
-    private static void novara$lowFireEnd(MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
+    private static void novara$lowFireEnd(MatrixStack matrices, VertexConsumerProvider vertexConsumers, net.minecraft.client.texture.Sprite sprite, CallbackInfo ci) {
         matrices.pop();
     }
 }

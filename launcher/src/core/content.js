@@ -12,10 +12,14 @@ const { getJson, download, readJson, writeJson } = require('./http');
 const GITHUB_API = process.env.NOVARA_GITHUB_API || 'https://api.github.com';
 const GITHUB_REPO = 'Therealflutlup/novara-client';
 
-async function latestNovaraJar() {
+async function latestNovaraJar(mcVersion = '1.21.4') {
   const rel = await getJson(`${GITHUB_API}/repos/${GITHUB_REPO}/releases/latest`);
-  const asset = (rel.assets || []).find((a) => a.name.endsWith('.jar') && !a.name.includes('sources'));
-  if (!asset) throw new Error('Im neuesten Release liegt keine Novara-.jar');
+  const jars = (rel.assets || []).filter((a) => a.name.endsWith('.jar') && !a.name.includes('sources'));
+  // 1.21.4: novara-client-<ver>.jar   andere: novara-client-mc<mc>-<ver>.jar
+  const asset = mcVersion === '1.21.4'
+    ? jars.find((a) => !/-mc\d/.test(a.name))
+    : jars.find((a) => a.name.includes(`-mc${mcVersion}-`));
+  if (!asset) throw new Error(`Im neuesten Release liegt keine Granit-.jar für ${mcVersion}`);
   return { url: asset.browser_download_url, filename: asset.name, version: rel.tag_name, size: asset.size };
 }
 
@@ -49,7 +53,7 @@ async function ensure(profile, backendUrl, progress = () => {}) {
   if (profile.novara) {
     progress('Granit Client wird geprüft …');
     try {
-      const nv = await latestNovaraJar();
+      const nv = await latestNovaraJar(profile.version);
       const dest = path.join(modsDir, nv.filename);
       const stat = fs.existsSync(dest) ? fs.statSync(dest) : null;
       if (!stat || stat.size !== nv.size) await download(nv.url, dest);

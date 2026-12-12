@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const api = window.novara;
 
-let state = { settings: {}, profiles: { profiles: [], selected: null }, account: null, novaraVersion: '1.21.4', running: false };
+let state = { settings: {}, profiles: { profiles: [], selected: null }, account: null, novaraVersion: '1.21.4', novaraVersions: ['1.21.4', '1.21.11'], running: false };
 let overview = null;
 let versionList = [];
 
@@ -254,7 +254,7 @@ async function openProfileEditor(p) {
   renderSwatches();
   $('#profile-modal').classList.remove('hidden');
   await ensureVersions();
-  const opts = versionList.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (Snapshot)' : ''}${v.id === state.novaraVersion ? ' (empfohlen)' : ''}</option>`);
+  const opts = versionList.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (Snapshot)' : ''}${(state.novaraVersions || []).includes(v.id) ? ' (Granit)' : ''}</option>`);
   if (!versionList.some((v) => v.id === editing.version)) opts.unshift(`<option value="${esc(editing.version)}">${esc(editing.version)}</option>`);
   $('#pm-version').innerHTML = opts.join('');
   $('#pm-version').value = editing.version;
@@ -268,7 +268,7 @@ function renderSwatches() {
 
 function updateNovaraRow() {
   const fabric = $('#pm-loader').value === 'fabric';
-  const novaraOk = fabric && $('#pm-version').value === state.novaraVersion;
+  const novaraOk = fabric && (state.novaraVersions || [state.novaraVersion]).includes($('#pm-version').value);
   $('#pm-novara-row').classList.toggle('hidden', !novaraOk);
   $('#pm-perf-row').classList.toggle('hidden', !fabric);
 }
@@ -903,7 +903,7 @@ function renderAll() {
   fillSettings();
   renderAccount();
   renderAll();
-  $('#about').textContent = `Granit Launcher ${data.version} • Granit Client für Minecraft ${data.novaraVersion}`;
+  $('#about').textContent = `Granit Launcher ${data.version} • Granit Client für Minecraft ${(data.novaraVersions || [data.novaraVersion]).join(' & ')}`;
   $('#top-version').textContent = 'v' + data.version;
   checkAdmin();
   $('#set-skinName').value = state.settings.skinName || '';

@@ -6,6 +6,8 @@ const P = require('./paths');
 const { readJson, writeJson } = require('./http');
 
 const NOVARA_VERSION = '1.21.4';
+/** Versionen, fuer die es den Granit Client gibt. */
+const NOVARA_VERSIONS = ['1.21.4', '1.21.11'];
 
 /** Performance-Mods, die Novara-Profile automatisch bekommen (Modrinth-Slugs). */
 const PERFORMANCE_MODS = ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'modmenu'];
@@ -20,15 +22,25 @@ function defaultProfile() {
   };
 }
 
+function defaultProfile12111() {
+  return { ...defaultProfile(), id: 'granit-12111', name: 'Granit Client 1.21.11', color: '#c96f2e', version: '1.21.11' };
+}
+
 async function load() {
   const data = await readJson(P.profilesFile(), null);
   if (data && Array.isArray(data.profiles) && data.profiles.length) {
     // altes Design: Lila-Standardfarbe auf die neue Farbe umstellen
     for (const p of data.profiles) if (p.id === 'novara' && (p.color === '#8b5cf6' || p.color === '#3ddc84')) p.color = '#e8833a';
     for (const p of data.profiles) if (p.id === 'novara' && p.name === 'Novara Client') p.name = 'Granit Client';
+    // einmalig ein Profil fuer 1.21.11 anlegen
+    if (!data.added12111) {
+      data.added12111 = true;
+      if (!data.profiles.some((p) => p.id === 'granit-12111')) data.profiles.push(defaultProfile12111());
+      await writeJson(P.profilesFile(), data);
+    }
     return data;
   }
-  const fresh = { selected: 'novara', profiles: [defaultProfile()] };
+  const fresh = { selected: 'novara', added12111: true, profiles: [defaultProfile(), defaultProfile12111()] };
   await writeJson(P.profilesFile(), fresh);
   return fresh;
 }
@@ -50,7 +62,7 @@ async function upsert(profile) {
     profile.mods = profile.mods || [];
   }
   // Novara-Mod gibt es nur fuer die passende Version mit Fabric
-  if (profile.version !== NOVARA_VERSION || profile.loader !== 'fabric') profile.novara = false;
+  if (!NOVARA_VERSIONS.includes(profile.version) || profile.loader !== 'fabric') profile.novara = false;
   if (profile.loader !== 'fabric') profile.performance = false;
   const i = d.profiles.findIndex((p) => p.id === profile.id);
   if (i >= 0) {
@@ -108,4 +120,4 @@ async function update(id, fn) {
   return p;
 }
 
-module.exports = { NOVARA_VERSION, PERFORMANCE_MODS, load, list, get, upsert, remove, duplicate, select, update };
+module.exports = { NOVARA_VERSION, NOVARA_VERSIONS, PERFORMANCE_MODS, load, list, get, upsert, remove, duplicate, select, update };
