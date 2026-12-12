@@ -566,7 +566,6 @@ $('#set-discordRpc').addEventListener('change', async () => { await saveSettings
 // ---------------- Einstellungen ----------------
 function fillSettings() {
   const s = state.settings;
-  $('#set-clientId').value = s.clientId || '';
   $('#set-startMode').value = s.startMode;
   $('#set-afterLaunch').value = s.afterLaunch;
   $('#set-defaultRam').value = s.defaultRam;
@@ -594,7 +593,6 @@ function fillSettings() {
 
 async function saveSettingsFromForm() {
   const s = state.settings;
-  s.clientId = $('#set-clientId').value.trim();
   s.startMode = $('#set-startMode').value;
   s.afterLaunch = $('#set-afterLaunch').value;
   s.defaultRam = Number($('#set-defaultRam').value);
@@ -607,7 +605,7 @@ async function saveSettingsFromForm() {
   s.adminKey = $('#set-adminKey').value.trim();
   state.settings = await api.saveSettings(s);
 }
-['#set-clientId', '#set-startMode', '#set-afterLaunch', '#set-defaultRam', '#set-width', '#set-height', '#set-fullscreen', '#set-showSnapshots', '#set-autoUpdate']
+['#set-startMode', '#set-afterLaunch', '#set-defaultRam', '#set-width', '#set-height', '#set-fullscreen', '#set-showSnapshots', '#set-autoUpdate']
   .forEach((id) => $(id).addEventListener('change', saveSettingsFromForm));
 $('#set-defaultRam').addEventListener('input', () => ($('#ram-value').textContent = $('#set-defaultRam').value + ' GB'));
 

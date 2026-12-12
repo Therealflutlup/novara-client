@@ -52,7 +52,7 @@ const DEFAULTS = {
 function loadSettings() {
   let s;
   try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { s = { ...DEFAULTS }; }
-  if (!s.clientId) s.clientId = DEFAULTS.clientId; // leeres Feld = offizielle Novara-App
+  s.clientId = DEFAULTS.clientId; // Microsoft-Login laeuft immer ueber die feste Granit-Azure-App
   if (!s.themeV3) { if (!s.accent || s.accent === '#3ddc84') s.accent = DEFAULTS.accent; s.background = 'shot'; s.themeV3 = true; } // Granit: Kupfer statt Gruen
   if (!s.themeV2) { s.accent = DEFAULTS.accent; s.accent2 = DEFAULTS.accent2; s.background = 'auto'; s.themeV2 = true; } // neues Design
   return s;
