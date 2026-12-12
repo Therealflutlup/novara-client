@@ -45,6 +45,8 @@ public class NovaraClient implements ClientModInitializer {
     public static KeyBinding menuKey;
     public static KeyBinding zoomKey;
     public static KeyBinding freelookKey;
+    public static KeyBinding emoteKey;
+    public static KeyBinding shopKey;
 
     private static final Map<Module, Boolean> KEY_STATE = new HashMap<>();
     private static boolean started;
@@ -58,6 +60,8 @@ public class NovaraClient implements ClientModInitializer {
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.novara"));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "category.novara"));
         freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.novara"));
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.novara"));
+        shopKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.shop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, "category.novara"));
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof PlayerEntityRenderer playerRenderer) {
@@ -116,6 +120,13 @@ public class NovaraClient implements ClientModInitializer {
         while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) mc.setScreen(new ClickGuiScreen());
         }
+        while (emoteKey.wasPressed()) {
+            if (mc.currentScreen == null && mc.player != null) mc.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());
+        }
+        while (shopKey.wasPressed()) {
+            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.EmoteShopScreen(null));
+        }
+        de.flutlup.novara.emote.EmoteManager.tick();
 
         // Eigene Tasten der Module
         long window = mc.getWindow().getHandle();

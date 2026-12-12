@@ -2,5 +2,7 @@
   "category.novara": "Granit Client",
   "key.novara.gui": "Granit-Menü öffnen",
   "key.novara.zoom": "Zoom",
-  "key.novara.freelook": "Freelook (Umschauen)"
+  "key.novara.freelook": "Freelook (Umschauen)",
+  "key.novara.emotes": "Emote-Rad (halten)",
+  "key.novara.shop": "Emote-Shop öffnen"
 }

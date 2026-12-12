@@ -48,6 +48,7 @@ public final class CosmeticsManager {
     private CosmeticsManager() {}
 
     public static Status getStatus() { return status; }
+    public static String token() { return token; }
     public static String getStatusText() { return statusText; }
     public static int getOnlineCount() { return onlineCount; }
     public static synchronized List<CapeEntry> getCapes() { return new ArrayList<>(CAPES); }
@@ -82,6 +83,7 @@ public final class CosmeticsManager {
             return BackendClient.post("/api/login", body, null);
         }).thenAccept(res -> {
             token = res.get("token").getAsString();
+            de.flutlup.novara.emote.EmoteManager.onLogin(res);
             status = Status.CONNECTED;
             statusText = "Verbunden";
             USERS.clear();
@@ -179,6 +181,7 @@ public final class CosmeticsManager {
     private static void heartbeat() {
         BackendClient.post("/api/heartbeat", new JsonObject(), token).thenAccept(res -> {
             if (res.has("online")) onlineCount = res.get("online").getAsInt();
+            if (res.has("coins")) de.flutlup.novara.emote.EmoteManager.coins = res.get("coins").getAsInt();
         }).exceptionally(e -> {
             status = Status.FAILED;
             statusText = "Verbindung verloren";
@@ -215,6 +218,7 @@ public final class CosmeticsManager {
                 }
             }
             if (res.has("online")) onlineCount = res.get("online").getAsInt();
+            if (res.has("coins")) de.flutlup.novara.emote.EmoteManager.coins = res.get("coins").getAsInt();
         }).whenComplete((r, e) -> queryRunning = false);
     }
 

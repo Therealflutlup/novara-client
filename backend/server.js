@@ -221,6 +221,39 @@ function limited(ip) {
   return e.n > 300;
 }
 
+// ---------- Coins, Emotes & Admin ----------
+const ADMIN_UUIDS = new Set(['ee5b0c1e-121e-465c-8f3d-63d20fe99e1d', ...String(process.env.ADMIN_UUIDS || '').split(',').map(normUuid).filter(Boolean)]); // StarCometX2
+const EMOTES = [
+  { id: 'wave', name: 'Winken', price: 0 }, { id: 'clap', name: 'Klatschen', price: 100 }, { id: 'think', name: 'Nachdenken', price: 150 },
+  { id: 'cheer', name: 'Jubeln', price: 150 }, { id: 'bow', name: 'Verbeugen', price: 150 }, { id: 'facepalm', name: 'Facepalm', price: 200 },
+  { id: 'salute', name: 'Salutieren', price: 200 }, { id: 'sit', name: 'Hinsetzen', price: 250 }, { id: 'zombie', name: 'Zombie', price: 250 },
+  { id: 'dance', name: 'Tanzen', price: 300 }, { id: 'dab', name: 'Dab', price: 300 }, { id: 'flex', name: 'Muskeln zeigen', price: 350 },
+  { id: 'spin', name: 'Drehen', price: 400 }, { id: 'robot', name: 'Roboter', price: 500 }, { id: 'helicopter', name: 'Propeller', price: 500 },
+];
+const START_COINS = 200, DAILY_BONUS = 100, COINS_PER_MIN = 2;
+const liveEmotes = new Map(); // uuid -> { id, at }
+let broadcast = null;          // { text, at }
+const today = () => new Date().toISOString().slice(0, 10);
+
+function econ(u) {
+  if (typeof u.coins !== 'number') u.coins = START_COINS;
+  if (!Array.isArray(u.emotes)) u.emotes = ['wave'];
+  return u;
+}
+function isAdminReq(req) {
+  const h = req.headers.authorization || '';
+  if (ADMIN_KEY && h === `Bearer ${ADMIN_KEY}`) return true;
+  const uuid = auth(req);
+  return !!uuid && ADMIN_UUIDS.has(uuid);
+}
+function findUser(target) {
+  const t = String(target || '').trim();
+  const id = normUuid(t);
+  if (id && data.users[id]) return id;
+  const low = t.toLowerCase();
+  return Object.keys(data.users).find((k) => String(data.users[k].name || '').toLowerCase() === low) || null;
+}
+
 // ---------- Routen ----------
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -273,14 +306,24 @@ async function handle(req, res) {
     lastSeen.set(uuid, Date.now());
     save();
     console.log(`[login] ${profile.name} (${uuid})`);
-    return send(res, 200, { token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
+    econ(user);
+    let bonus = 0;
+    if (user.lastDaily !== today()) { user.lastDaily = today(); user.coins += DAILY_BONUS; bonus = DAILY_BONUS; save(); }
+    return send(res, 200, { coins: user.coins, dailyBonus: bonus, admin: ADMIN_UUIDS.has(uuid), token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
 
   if (req.method === 'POST' && p === '/api/heartbeat') {
     const uuid = auth(req);
     if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
-    lastSeen.set(uuid, Date.now());
-    return send(res, 200, { ok: true, online: onlineCount() });
+    const now = Date.now();
+    lastSeen.set(uuid, now);
+    const u = data.users[uuid] && econ(data.users[uuid]);
+    if (u) {
+      const mins = Math.min(5, Math.floor((now - (u.lastCoinAt || now)) / 60000));
+      if (!u.lastCoinAt) u.lastCoinAt = now;
+      else if (mins >= 1) { u.coins += mins * COINS_PER_MIN; u.lastCoinAt += mins * 60000; if (now - u.lastCoinAt > 300000) u.lastCoinAt = now; save(); }
+    }
+    return send(res, 200, { ok: true, online: onlineCount(), coins: u ? u.coins : 0 });
   }
 
   if (req.method === 'POST' && p === '/api/users') {
@@ -354,8 +397,7 @@ async function handle(req, res) {
 
   // News posten (nur mit ADMIN_KEY):  curl -X POST -H "Authorization: Bearer KEY" -d '{"title":"..","text":".."}'
   if (req.method === 'POST' && p === '/api/news') {
-    const h = req.headers.authorization || '';
-    if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
+    if (!isAdminReq(req)) return send(res, 403, { error: 'Kein Zugriff' });
     const body = await readBody(req);
     if (!body.title) return send(res, 400, { error: 'title fehlt' });
     const item = { id: crypto.randomBytes(6).toString('hex'), title: String(body.title), text: String(body.text || ''), date: new Date().toISOString().slice(0, 10) };
@@ -385,14 +427,95 @@ async function handle(req, res) {
   // News loeschen (nur mit ADMIN_KEY): DELETE /api/news/<id oder index>
   const nd = p.match(/^\/api\/news\/([A-Za-z0-9]+)$/);
   if (req.method === 'DELETE' && nd) {
-    const h = req.headers.authorization || '';
-    if (!ADMIN_KEY || h !== `Bearer ${ADMIN_KEY}`) return send(res, 403, { error: 'Kein Zugriff' });
+    if (!isAdminReq(req)) return send(res, 403, { error: 'Kein Zugriff' });
     let i = data.news.findIndex((n) => n.id === nd[1]);
     if (i < 0 && /^\d+$/.test(nd[1])) i = Number(nd[1]);
     if (i < 0 || i >= data.news.length) return send(res, 404, { error: 'News nicht gefunden' });
     data.news.splice(i, 1);
     save();
     return send(res, 200, { ok: true });
+  }
+
+  // ---- Shop ----
+  if (req.method === 'GET' && p === '/api/shop') {
+    const uuid = auth(req);
+    if (!uuid || !data.users[uuid]) return send(res, 401, { error: 'Nicht angemeldet' });
+    const u = econ(data.users[uuid]);
+    return send(res, 200, { coins: u.coins, admin: ADMIN_UUIDS.has(uuid), emotes: EMOTES.map((e) => ({ ...e, owned: u.emotes.includes(e.id) })) });
+  }
+  if (req.method === 'POST' && p === '/api/shop/buy') {
+    const uuid = auth(req);
+    if (!uuid || !data.users[uuid]) return send(res, 401, { error: 'Nicht angemeldet' });
+    const u = econ(data.users[uuid]);
+    const body = await readBody(req);
+    const e = EMOTES.find((x) => x.id === body.id);
+    if (!e) return send(res, 404, { error: 'Unbekanntes Emote' });
+    if (u.emotes.includes(e.id)) return send(res, 400, { error: 'Schon gekauft' });
+    if (u.coins < e.price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${e.price})` });
+    u.coins -= e.price;
+    u.emotes.push(e.id);
+    save();
+    console.log(`[shop] ${u.name} kauft ${e.id} (${e.price})`);
+    return send(res, 200, { ok: true, coins: u.coins });
+  }
+  // Emote abspielen (alle Granit-Spieler sehen es)
+  if (req.method === 'POST' && p === '/api/emote') {
+    const uuid = auth(req);
+    if (!uuid || !data.users[uuid]) return send(res, 401, { error: 'Nicht angemeldet' });
+    const u = econ(data.users[uuid]);
+    const body = await readBody(req);
+    if (body.id === null || body.id === '') { liveEmotes.delete(uuid); return send(res, 200, { ok: true }); }
+    if (!u.emotes.includes(body.id)) return send(res, 403, { error: 'Emote nicht gekauft' });
+    liveEmotes.set(uuid, { id: body.id, at: Date.now() });
+    return send(res, 200, { ok: true });
+  }
+  // Live-Daten: laufende Emotes + Durchsage
+  if (req.method === 'GET' && p === '/api/live') {
+    const now = Date.now();
+    const emotes = {};
+    for (const [k, v] of liveEmotes) { if (now - v.at > 30000) liveEmotes.delete(k); else emotes[k] = { id: v.id, ago: now - v.at }; }
+    return send(res, 200, { emotes, broadcast: broadcast && now - broadcast.at < 120000 ? { text: broadcast.text, id: broadcast.at } : null });
+  }
+
+  // ---- Admin (StarCometX2 oder ADMIN_KEY) ----
+  if (p.startsWith('/api/admin/') && p !== '/api/admin/check') {
+    if (!isAdminReq(req)) return send(res, 403, { error: 'Kein Zugriff' });
+    const now = Date.now();
+    if (req.method === 'GET' && p === '/api/admin/users') {
+      const list = Object.entries(data.users).map(([id, u]) => ({
+        uuid: id, name: u.name || '?', coins: econ(u).coins, emotes: u.emotes.length, online: now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS,
+        lastSeen: lastSeen.get(id) || null, discord: u.discord ? u.discord.name : null, admin: ADMIN_UUIDS.has(id),
+      })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+      return send(res, 200, { users: list, online: onlineCount(), total: list.length });
+    }
+    const body = req.method === 'POST' ? await readBody(req) : {};
+    if (req.method === 'POST' && p === '/api/admin/coins') {
+      const id = findUser(body.target);
+      if (!id) return send(res, 404, { error: 'Spieler nicht gefunden' });
+      const u = econ(data.users[id]);
+      const amt = Math.round(Number(body.amount) || 0);
+      u.coins = Math.max(0, body.mode === 'set' ? amt : u.coins + amt);
+      save();
+      console.log(`[admin] Coins ${u.name}: ${u.coins}`);
+      return send(res, 200, { ok: true, name: u.name, coins: u.coins });
+    }
+    if (req.method === 'POST' && p === '/api/admin/grant') {
+      const id = findUser(body.target);
+      if (!id) return send(res, 404, { error: 'Spieler nicht gefunden' });
+      const u = econ(data.users[id]);
+      const ids = body.emote === '*' ? EMOTES.map((e) => e.id) : [String(body.emote)];
+      for (const e of ids) if (EMOTES.some((x) => x.id === e) && !u.emotes.includes(e)) u.emotes.push(e);
+      save();
+      return send(res, 200, { ok: true, name: u.name, emotes: u.emotes.length });
+    }
+    if (req.method === 'POST' && p === '/api/admin/broadcast') {
+      const text = String(body.text || '').trim().slice(0, 200);
+      if (!text) return send(res, 400, { error: 'Text fehlt' });
+      broadcast = { text, at: now };
+      console.log(`[admin] Durchsage: ${text}`);
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Unbekannte Admin-Aktion' });
   }
 
   // Admin-Schluessel pruefen (fuer den Launcher)

@@ -66,7 +66,7 @@ public class ClickGuiScreen extends Screen {
     private void renderPanel(DrawContext ctx, int mouseX, int mouseY, float delta) {
         regions.clear();
 
-        int w = Math.min(470, width - 20), h = Math.min(290, height - 20);
+        int w = Math.min(470, width - 20), h = Math.min(320, height - 20);
         int x = (width - w) / 2, y = (height - h) / 2;
         int side = 118;
 
@@ -85,7 +85,7 @@ public class ClickGuiScreen extends Screen {
         for (Category c : Category.values()) {
             boolean sel = c == selected;
             boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 18);
-            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1F3A2A);
+            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF3A2A1F);
             else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1B1F);
             if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 15, Theme.ACCENT);
             ctx.drawText(textRenderer, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
@@ -107,6 +107,10 @@ public class ClickGuiScreen extends Screen {
             showToast("FPS-Boost angewendet");
         });
         by -= 20; sideButton(ctx, x + 6, by, side - 12, "Cosmetics", mouseX, mouseY, () -> client.setScreen(new CosmeticsScreen(this)));
+        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Emote-Shop", mouseX, mouseY, () -> client.setScreen(new EmoteShopScreen(this)));
+        if (de.flutlup.novara.emote.EmoteManager.admin) {
+            by -= 20; sideButton(ctx, x + 6, by, side - 12, "Admin-Panel", mouseX, mouseY, () -> client.setScreen(new AdminScreen(this)));
+        }
         by -= 20; sideButton(ctx, x + 6, by, side - 12, "HUD bearbeiten", mouseX, mouseY, () -> client.setScreen(new HudEditorScreen(this)));
 
         // Inhalt
@@ -138,7 +142,7 @@ public class ClickGuiScreen extends Screen {
 
     private void sideButton(DrawContext ctx, int x, int y, int w, String label, int mx, int my, Runnable action) {
         boolean hover = Theme.inside(mx, my, x, y, w, 17);
-        Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF1F3A2A : 0xFF1A1B1F);
+        Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF3A2A1F : 0xFF1A1B1F);
         ctx.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + 5, Theme.TEXT, false);
         regions.add(new Region(x, y, w, 17, b -> action.run()));
     }

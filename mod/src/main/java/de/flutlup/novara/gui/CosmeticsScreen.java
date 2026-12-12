@@ -91,7 +91,7 @@ public class CosmeticsScreen extends Screen {
         String rc = "Neu verbinden";
         int rw = textRenderer.getWidth(rc) + 14;
         boolean rh = Theme.inside(mouseX, mouseY, x + w - rw - 10, y + 10, rw, 16);
-        Theme.roundRect(ctx, x + w - rw - 10, y + 10, rw, 16, rh ? 0xFF1F3A2A : 0xFF1A1B1F);
+        Theme.roundRect(ctx, x + w - rw - 10, y + 10, rw, 16, rh ? 0xFF3A2A1F : 0xFF1A1B1F);
         ctx.drawText(textRenderer, rc, x + w - rw - 3, y + 14, Theme.TEXT, false);
         click(x + w - rw - 10, y + 10, rw, 16, "#reconnect");
 
@@ -100,7 +100,7 @@ public class CosmeticsScreen extends Screen {
         for (int i = 0; i < SLOTS.length; i++) {
             int tw = textRenderer.getWidth(TITLES[i]) + 16;
             boolean sel = i == tab;
-            Theme.roundRect(ctx, tx, ty, tw, 16, sel ? 0xFF1F3A2A : Theme.inside(mouseX, mouseY, tx, ty, tw, 16) ? 0xFF222327 : 0xFF16171A);
+            Theme.roundRect(ctx, tx, ty, tw, 16, sel ? 0xFF3A2A1F : Theme.inside(mouseX, mouseY, tx, ty, tw, 16) ? 0xFF222327 : 0xFF16171A);
             if (sel) ctx.fill(tx + 3, ty + 14, tx + tw - 3, ty + 16, Theme.ACCENT);
             ctx.drawText(textRenderer, TITLES[i], tx + 8, ty + 4, sel ? Theme.TEXT : Theme.MUTED, false);
             click(tx, ty, tw, 16, "#tab" + i);
@@ -140,7 +140,7 @@ public class CosmeticsScreen extends Screen {
             String id = items.get(i)[0], name = items.get(i)[1];
             boolean sel = id.equals(own);
             boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
-            Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF1F3A2A : hover ? Theme.CARD_HOVER : Theme.CARD);
+            Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF3A2A1F : hover ? Theme.CARD_HOVER : Theme.CARD);
             if (sel) ctx.drawBorder(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
 
             if (slot.equals("cape") && !id.isEmpty()) {
