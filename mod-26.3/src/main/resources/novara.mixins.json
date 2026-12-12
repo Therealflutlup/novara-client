@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.flutlup.novara.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AbstractClientPlayerEntityMixin",
+    "CameraMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "InGameOverlayRendererMixin",
+    "LivingEntityMixin",
+    "MouseMixin",
+    "PlayerEntityMixin",
+    "PlayerListHudMixin",
+    "SimpleOptionAccessor",
+    "WorldMixin",
+    "PlayerEntityModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

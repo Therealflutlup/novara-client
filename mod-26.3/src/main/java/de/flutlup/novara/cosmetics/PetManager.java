@@ -1,0 +1,194 @@
+package de.flutlup.novara.cosmetics;
+
+import de.flutlup.novara.NovaraClient;
+import de.flutlup.novara.module.ModuleManager;
+import de.flutlup.novara.module.impl.CapeModule;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+
+/**
+ * Haustiere sind reine Client-Objekte: echte Minecraft-Tiere, die nur auf deinem Bildschirm existieren
+ * und ihrem Besitzer folgen. Der Server weiss nichts davon.
+ */
+public final class PetManager {
+    private record Active(String petId, Entity entity) {}
+
+    private static final Map<UUID, Active> PETS = new HashMap<>();
+    private static final Set<Integer> PET_IDS = ConcurrentHashMap.newKeySet();
+    private static final Random RANDOM = new Random();
+    private static int nextId = -1_000_000;
+    private static ClientLevel lastWorld;
+
+    private PetManager() {}
+
+    public static boolean isPet(int entityId) { return entityId <= -1_000_000 && PET_IDS.contains(entityId); }
+
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel world = mc.level;
+        if (world != lastWorld) {
+            PETS.clear();
+            PET_IDS.clear();
+            lastWorld = world;
+        }
+        if (world == null) return;
+        boolean enabled = ModuleManager.on(CapeModule.class);
+
+        Set<UUID> seen = new HashSet<>();
+        if (enabled) {
+            for (AbstractClientPlayer player : world.players()) {
+                if (player != mc.player && !ModuleManager.get(CapeModule.class).others.isOn()) continue;
+                CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(player.getUUID());
+                String petId = info == null ? null : info.pet();
+                CosmeticRegistry.Pet def = petId == null ? null : CosmeticRegistry.PETS.get(petId);
+                if (def == null || player.isSpectator() || player.isInvisible()) continue;
+                seen.add(player.getUUID());
+
+                Active active = PETS.get(player.getUUID());
+                if (active != null && (!active.petId().equals(petId) || active.entity().isRemoved())) {
+                    remove(world, active);
+                    active = null;
+                }
+                if (active == null) {
+                    Entity pet = spawn(world, def, player);
+                    if (pet == null) continue;
+                    active = new Active(petId, pet);
+                    PETS.put(player.getUUID(), active);
+                }
+                follow(active.entity(), def, player);
+                // Mini-Golem: haelt dir eine Mohnblume hin, solange du schleichst
+                if (active.entity() instanceof IronGolem golem) {
+                    boolean offer = player.isShiftKeyDown();
+                    if (offer && golem.getOfferFlowerTick() < 20) golem.offerFlower(true);
+                    else if (!offer && golem.getOfferFlowerTick() > 0) golem.offerFlower(false);
+                }
+            }
+        }
+
+        Iterator<Map.Entry<UUID, Active>> it = PETS.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Active> e = it.next();
+            if (!seen.contains(e.getKey())) {
+                remove(world, e.getValue());
+                it.remove();
+            }
+        }
+    }
+
+    private static Entity spawn(ClientLevel world, CosmeticRegistry.Pet def, AbstractClientPlayer owner) {
+        try {
+            Entity e = def.type().create(world, EntitySpawnReason.COMMAND);
+            if (e == null) return null;
+            int id = nextId--;
+            e.setId(id);
+            e.setSilent(true);
+            e.setNoGravity(true);
+            e.noPhysics = true;
+            if (e instanceof AgeableMob p && def.baby()) p.setBaby(true);
+            if (e instanceof Mob m) m.setNoAi(true);
+            if (def.scale() != 1.0 && e instanceof LivingEntity le) {
+                AttributeInstance scale = le.getAttribute(Attributes.SCALE);
+                if (scale != null) scale.setBaseValue(def.scale());
+            }
+            double[] t = target(def, owner);
+            e.snapTo(t[0], t[1], t[2], owner.getYRot(), 0);
+            PET_IDS.add(id);
+            world.addEntity(e);
+            return e;
+        } catch (Exception ex) {
+            NovaraClient.LOGGER.warn("[Granit] Haustier konnte nicht erzeugt werden", ex);
+            return null;
+        }
+    }
+
+    /** Platz schraeg hinter dem Besitzer. */
+    private static double[] target(CosmeticRegistry.Pet def, AbstractClientPlayer owner) {
+        double yaw = Math.toRadians(owner.getVisualRotationYInDegrees());
+        double side = 0.8, back = 0.9;
+        double x = owner.getX() + Math.cos(yaw) * side + Math.sin(yaw) * back;
+        double z = owner.getZ() + Math.sin(yaw) * side - Math.cos(yaw) * back;
+        double y = owner.getY();
+        if (def.flying()) y += 1.4 + Math.sin(owner.tickCount * 0.15) * 0.12;
+        return new double[]{x, y, z};
+    }
+
+    private static void follow(Entity pet, CosmeticRegistry.Pet def, AbstractClientPlayer owner) {
+        double[] t = target(def, owner);
+        double dx = t[0] - pet.getX(), dy = t[1] - pet.getY(), dz = t[2] - pet.getZ();
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist > 10) {
+            pet.snapTo(t[0], t[1], t[2], owner.getYRot(), 0);
+            return;
+        }
+        double f = dist > 3 ? 0.45 : 0.22;
+        double nx = pet.getX() + dx * f, ny = pet.getY() + dy * f, nz = pet.getZ() + dz * f;
+        float yaw = dist > 0.15
+                ? (float) (Mth.atan2(dz, dx) * 180.0 / Math.PI) - 90f
+                : owner.getVisualRotationYInDegrees();
+        pet.moveOrInterpolateTo(new net.minecraft.world.phys.Vec3(nx, ny, nz), yaw, 0);
+        pet.lerpHeadTo(yaw, 3);
+    }
+
+    private static void remove(ClientLevel world, Active a) {
+        PET_IDS.remove(a.entity().getId());
+        world.removeEntity(a.entity().getId(), Entity.RemovalReason.DISCARDED);
+    }
+
+    public static void clear() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) for (Active a : PETS.values()) remove(mc.level, a);
+        PETS.clear();
+    }
+
+    /** Partikel-Auren um Spieler. */
+    public static void tickAuras(int tick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !ModuleManager.on(CapeModule.class)) return;
+        for (AbstractClientPlayer player : mc.level.players()) {
+            if (player != mc.player && !ModuleManager.get(CapeModule.class).others.isOn()) continue;
+            if (player.isInvisible() || player.isSpectator()) continue;
+            CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(player.getUUID());
+            if (info == null) continue;
+            // Spur: nur beim Laufen, an den Fuessen
+            CosmeticRegistry.Aura trail = info.trail() == null ? null : CosmeticRegistry.TRAILS.get(info.trail());
+            if (trail != null && tick % trail.every() == 0) {
+                double mx = player.getX() - player.xo, mz = player.getZ() - player.zo;
+                if (mx * mx + mz * mz > 0.0016) {
+                    mc.level.addParticle(trail.particle(),
+                            player.getX() - mx * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
+                            player.getY() + 0.1,
+                            player.getZ() - mz * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
+                            0, 0.01, 0);
+                }
+            }
+            if (info.aura() == null) continue;
+            CosmeticRegistry.Aura aura = CosmeticRegistry.AURAS.get(info.aura());
+            if (aura == null || tick % aura.every() != 0) continue;
+            double a = RANDOM.nextDouble() * Math.PI * 2;
+            double r = 0.6 + RANDOM.nextDouble() * 0.3;
+            mc.level.addParticle(aura.particle(),
+                    player.getX() + Math.cos(a) * r,
+                    player.getY() + 0.2 + RANDOM.nextDouble() * 1.8,
+                    player.getZ() + Math.sin(a) * r,
+                    0, 0.02, 0);
+        }
+    }
+}

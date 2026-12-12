@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "novara",
+  "version": "${version}",
+  "name": "Granit Client",
+  "description": "PvP- und Komfort-Client: HUD-Editor, Zoom, Freelook, Minimap, Waypoints, Capes, Haustiere und mehr. Inoffiziell – nicht mit Mojang oder Microsoft verbunden.",
+  "authors": ["flutlup"],
+  "contact": { "sources": "https://github.com/Therealflutlup/novara-client", "issues": "https://github.com/Therealflutlup/novara-client/issues" },
+  "license": "MIT",
+  "icon": "assets/novara/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["de.flutlup.novara.NovaraClient"]
+  },
+  "mixins": ["novara.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
