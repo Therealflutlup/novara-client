@@ -25,14 +25,25 @@ jobs:
         working-directory: mod-1.21.11
         run: |
           echo '```' >> $GITHUB_STEP_SUMMARY
-          grep -E "error:|warning: \[|FAILURE|What went wrong|Could not|> " build.log | grep -v "^> Task" | head -c 60000 >> $GITHUB_STEP_SUMMARY || true
+          grep -A3 "error:" build.log | head -c 60000 >> $GITHUB_STEP_SUMMARY || true
+          grep -E "What went wrong|Could not" -A4 build.log | head -c 8000 >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo '### Kontext' >> $GITHUB_STEP_SUMMARY
+      - name: Spiel starten (Mixin-Test)
+        working-directory: mod-1.21.11
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          set +e
+          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" gradle runClient --no-daemon > run.log 2>&1
+          echo "Exit: $?"
+          echo '## Spieltest' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          grep -A3 "error:" build.log | head -c 40000 >> $GITHUB_STEP_SUMMARY || true
+          grep -E "GRANIT-AUDIT|Mixin|mixin|Exception|ERROR|Caused by|novara|Granit|Crash" run.log | grep -v "DEBUG" | head -c 50000 >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -q "GRANIT-AUDIT-OK" run.log
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always()
         with:
           name: mod-1.21.11
-          path: mod-1.21.11/build/libs/*.jar
+          path: |
+            mod-1.21.11/build/libs/*.jar
+            mod-1.21.11/run.log
