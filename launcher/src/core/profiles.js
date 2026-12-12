@@ -7,7 +7,7 @@ const { readJson, writeJson } = require('./http');
 
 const NOVARA_VERSION = '1.21.4';
 /** Versionen, fuer die es den Granit Client gibt. */
-const NOVARA_VERSIONS = ['1.21.4', '1.21.11'];
+const NOVARA_VERSIONS = ['1.21.4', '1.21.11', '26.3'];
 
 /** Performance-Mods, die Novara-Profile automatisch bekommen (Modrinth-Slugs). */
 const PERFORMANCE_MODS = ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'modmenu'];
@@ -20,6 +20,10 @@ function defaultProfile() {
     version: NOVARA_VERSION, loader: 'fabric', novara: true, performance: true,
     ram: 4, jvmArgs: '', mods: [], created: new Date().toISOString(), lastPlayed: null,
   };
+}
+
+function defaultProfile263() {
+  return { ...defaultProfile(), id: 'granit-263', name: 'Granit Client 26.3', color: '#d9a066', version: '26.3' };
 }
 
 function defaultProfile12111() {
@@ -38,9 +42,14 @@ async function load() {
       if (!data.profiles.some((p) => p.id === 'granit-12111')) data.profiles.push(defaultProfile12111());
       await writeJson(P.profilesFile(), data);
     }
+    if (!data.added263) {
+      data.added263 = true;
+      if (!data.profiles.some((p) => p.id === 'granit-263')) data.profiles.push(defaultProfile263());
+      await writeJson(P.profilesFile(), data);
+    }
     return data;
   }
-  const fresh = { selected: 'novara', added12111: true, profiles: [defaultProfile(), defaultProfile12111()] };
+  const fresh = { selected: 'novara', added12111: true, added263: true, profiles: [defaultProfile(), defaultProfile12111(), defaultProfile263()] };
   await writeJson(P.profilesFile(), fresh);
   return fresh;
 }
