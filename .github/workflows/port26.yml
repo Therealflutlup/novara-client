@@ -102,7 +102,13 @@ jobs:
             done
             mkdir -p ref/fapi
             find ~/.gradle/caches/modules-2 -path "*net.fabricmc.fabric-api*" -name "*.jar" ! -name "*sources*" -exec cp {} ref/fapi/ \;
-            ls -la ref ref/fapi | head -80
+            ( cd $GITHUB_WORKSPACE/mod-26.3 && gradle dumpCp --no-daemon --no-configuration-cache -q ) || true
+            mkdir -p ref/libs
+            while read f; do [ -f "$f" ] && cp "$f" ref/libs/; done < $GITHUB_WORKSPACE/mod-26.3/cp.txt
+            cp $GITHUB_WORKSPACE/mod-26.3/cp.txt ref/
+            jlink --add-modules java.base,java.compiler,jdk.compiler,jdk.zipfs,java.logging,java.xml,java.desktop,jdk.unsupported,java.management,java.sql,java.naming,java.instrument,jdk.jdi --output /tmp/jdk25 --strip-debug --no-header-files --no-man-pages
+            tar czf ref/jdk25.tgz -C /tmp jdk25
+            ls -la ref ref/libs | head -120
           fi
           git init -q -b ci && git add -A
           git -c user.name=granit-bot -c user.email=granit-bot@users.noreply.github.com commit -qm "ci logs"
