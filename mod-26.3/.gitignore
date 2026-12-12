@@ -1,0 +1,6 @@
+.gradle/
+build/
+run/
+cp.txt
+build.log
+run.log
