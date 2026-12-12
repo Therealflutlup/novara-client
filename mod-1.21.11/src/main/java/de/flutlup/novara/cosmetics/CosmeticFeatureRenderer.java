@@ -1,0 +1,133 @@
+package de.flutlup.novara.cosmetics;
+
+import de.flutlup.novara.module.ModuleManager;
+import de.flutlup.novara.module.impl.CapeModule;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Zeichnet Huete und Fluegel an Spielern. */
+public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
+    public static final Identifier WHITE = Identifier.of("novara", "white");
+    private static boolean textureReady;
+
+    public CosmeticFeatureRenderer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
+        super(context);
+    }
+
+    /** Einfarbige weisse Textur – die Farbe kommt aus den Eckpunkten. */
+    public static void initTexture() {
+        if (textureReady) return;
+        NativeImage img = new NativeImage(4, 4, true);
+        for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) img.setColorArgb(x, y, 0xFFFFFFFF);
+        MinecraftClient.getInstance().getTextureManager().registerTexture(WHITE, new NativeImageBackedTexture(() -> "granit_white", img));
+        textureReady = true;
+    }
+
+    @Override
+    public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state,
+                       float limbAngle, float limbDistance) {
+        if (!textureReady || state.invisible) return;
+        if (!ModuleManager.on(CapeModule.class)) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) return;
+        Entity e = mc.world.getEntityById(state.id);
+        if (!(e instanceof PlayerEntity player)) return;
+        if (!ModuleManager.get(CapeModule.class).others.isOn() && player != mc.player) return;
+        UUID id = player.getUuid();
+        CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(id);
+        if (info == null) return;
+
+        RenderLayer layer = RenderLayers.entityTranslucent(WHITE);
+
+        // Hut
+        List<CosmeticRegistry.Box> hat = info.hat() == null ? null : CosmeticRegistry.HATS.get(info.hat());
+        if (hat != null) {
+            matrices.push();
+            getContextModel().head.rotate(matrices);
+            float lift = state.equippedHeadStack.isEmpty() ? 0f : -1.2f;
+            matrices.translate(0, lift / 16f, 0);
+            final List<CosmeticRegistry.Box> boxes = hat;
+            queue.submitCustom(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : boxes) box(vc, entry, b, light); });
+            matrices.pop();
+        }
+
+        // Fluegel
+        List<CosmeticRegistry.Box> wings = info.wings() == null ? null : CosmeticRegistry.WINGS.get(info.wings());
+        if (wings != null) {
+            float t = (System.currentTimeMillis() % 1_000_000L) / 50f * 0.12f + state.id;
+            float flap = state.isGliding ? 55f : 20f + (float) Math.sin(t) * 12f;
+            for (int side = -1; side <= 1; side += 2) {
+                matrices.push();
+                getContextModel().body.rotate(matrices);
+                matrices.translate(side * 1.5f / 16f, 2.5f / 16f, 2.6f / 16f);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -flap));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 12f));
+                final int sd = side;
+                final List<CosmeticRegistry.Box> wb = wings;
+                queue.submitCustom(matrices, layer, (entry, vc) -> {
+                    for (CosmeticRegistry.Box b : wb) {
+                        CosmeticRegistry.Box m = sd > 0 ? b
+                                : new CosmeticRegistry.Box(-b.x2(), b.y1(), b.z1(), -b.x1(), b.y2(), b.z2(), b.color(), b.glow());
+                        box(vc, entry, m, light);
+                    }
+                });
+                matrices.pop();
+            }
+        }
+    }
+
+    /** Quader in Pixel-Einheiten zeichnen, mit einfacher Schattierung je Seite. */
+    static void box(VertexConsumer vc, MatrixStack.Entry e, CosmeticRegistry.Box b, int light) {
+        float x1 = b.x1() / 16f, y1 = b.y1() / 16f, z1 = b.z1() / 16f;
+        float x2 = b.x2() / 16f, y2 = b.y2() / 16f, z2 = b.z2() / 16f;
+        int l = b.glow() ? 0xF000F0 : light;
+        int c = b.color();
+        // oben (y1 ist oben, da y nach unten zeigt)
+        quad(vc, e, shade(c, 1.0f), l, 0, -1, 0, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2);
+        quad(vc, e, shade(c, 0.55f), l, 0, 1, 0, x1, y2, z2, x2, y2, z2, x2, y2, z1, x1, y2, z1);
+        quad(vc, e, shade(c, 0.8f), l, 0, 0, -1, x1, y2, z1, x2, y2, z1, x2, y1, z1, x1, y1, z1);
+        quad(vc, e, shade(c, 0.8f), l, 0, 0, 1, x2, y2, z2, x1, y2, z2, x1, y1, z2, x2, y1, z2);
+        quad(vc, e, shade(c, 0.68f), l, -1, 0, 0, x1, y2, z2, x1, y2, z1, x1, y1, z1, x1, y1, z2);
+        quad(vc, e, shade(c, 0.68f), l, 1, 0, 0, x2, y2, z1, x2, y2, z2, x2, y1, z2, x2, y1, z1);
+    }
+
+    private static void quad(VertexConsumer vc, MatrixStack.Entry e, int color, int light, float nx, float ny, float nz,
+                             float ax, float ay, float az, float bx, float by, float bz,
+                             float cx, float cy, float cz, float dx, float dy, float dz) {
+        vert(vc, e, ax, ay, az, 0, 0, color, light, nx, ny, nz);
+        vert(vc, e, bx, by, bz, 1, 0, color, light, nx, ny, nz);
+        vert(vc, e, cx, cy, cz, 1, 1, color, light, nx, ny, nz);
+        vert(vc, e, dx, dy, dz, 0, 1, color, light, nx, ny, nz);
+    }
+
+    private static void vert(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float u, float v,
+                             int color, int light, float nx, float ny, float nz) {
+        vc.vertex(e, x, y, z).color(color).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, nx, ny, nz);
+    }
+
+    private static int shade(int argb, float f) {
+        int a = argb >>> 24;
+        int r = (int) (((argb >> 16) & 0xFF) * f);
+        int g = (int) (((argb >> 8) & 0xFF) * f);
+        int bl = (int) ((argb & 0xFF) * f);
+        return (a << 24) | (r << 16) | (g << 8) | bl;
+    }
+}
