@@ -222,7 +222,7 @@ function limited(ip) {
 }
 
 // ---------- Coins, Emotes & Admin ----------
-const ADMIN_UUIDS = new Set(['ee5b0c1e-121e-465c-8f3d-63d20fe99e1d', ...String(process.env.ADMIN_UUIDS || '').split(',').map(normUuid).filter(Boolean)]); // StarCometX2
+const ADMIN_UUIDS = new Set(['ee5b0c1e-121e-465c-8f3d-63d20fe99e1d', '3abaeecf-f31f-44ee-a90b-9f99faaefa4c', ...String(process.env.ADMIN_UUIDS || '').split(',').map(normUuid).filter(Boolean)]); // StarCometX2
 const EMOTES = [
   { id: 'wave', name: 'Winken', price: 0 }, { id: 'clap', name: 'Klatschen', price: 100 }, { id: 'think', name: 'Nachdenken', price: 150 },
   { id: 'cheer', name: 'Jubeln', price: 150 }, { id: 'bow', name: 'Verbeugen', price: 150 }, { id: 'facepalm', name: 'Facepalm', price: 200 },
