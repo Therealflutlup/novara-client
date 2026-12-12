@@ -9,7 +9,7 @@ public class CapeModule extends Module {
     public final BoolSetting elytra = add(new BoolSetting("Auch auf Elytra", true));
 
     public CapeModule() {
-        super("Capes", "Novara-Capes anzeigen (Auswahl unter Cosmetics)", Category.COSMETICS);
+        super("Capes", "Granit-Capes anzeigen (Auswahl unter Cosmetics)", Category.COSMETICS);
         setEnabled(true);
     }
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeImage, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeImage, clipboard, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const P = require('./core/paths');
@@ -15,28 +15,30 @@ const { getJson, postJson } = require('./core/http');
 const serverping = require('./core/serverping');
 const serversdat = require('./core/serversdat');
 const updater = require('./core/updater');
+// Einstellungen bleiben nach der Umbenennung (Novara -> Granit) im alten Ordner erhalten
+app.setPath('userData', path.join(app.getPath('appData'), 'Novara Launcher'));
 const { DiscordRpc } = require('./core/discordrpc');
 const crypto = require('crypto');
 
-// Discord-App „Novara Client“ (Rich Presence + Discord-Anmeldung)
+// Discord-App „Granit Client“ (Rich Presence + Discord-Anmeldung)
 const DISCORD_CLIENT_ID = '1580684416861347973';
 const DISCORD_REDIRECT = 'http://localhost:53134/discord';
 const rpc = new DiscordRpc(/^\d+$/.test(DISCORD_CLIENT_ID) ? DISCORD_CLIENT_ID : '');
 const launcherStart = Date.now();
 const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/latest';
 
-// Adresse des Novara-Dienstes – bewusst nicht in der Oberflaeche sichtbar
+// Adresse des Granit-Dienstes – bewusst nicht in der Oberflaeche sichtbar
 const BACKEND = process.env.NOVARA_BACKEND || 'https://dcl.tailafcfe1.ts.net:8443';
 
 let win;
 let running = null;      // laufender Spielprozess
-let backendToken = null; // Anmeldung am Novara-Dienst (ueber das Microsoft-Konto)
+let backendToken = null; // Anmeldung am Granit-Dienst (ueber das Microsoft-Konto)
 let loginCancelled = false;
 
 // ---------------- Einstellungen ----------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
-  accent: '#3ddc84', accent2: '#f5b041', background: 'auto', themeV2: true,
+  accent: '#e8833a', accent2: '#f5b041', background: 'shot', themeV2: true, themeV3: true, bgImage: '',
   clientId: 'a624eeb9-2575-413e-bf28-4fbd87d9c751', startMode: 'auto', afterLaunch: 'minimize',
   width: 0, height: 0, fullscreen: false, defaultRam: 4, showSnapshots: false, skinName: '', autoUpdate: true, adminKey: '', discordRpc: true, discord: null,
   servers: [
@@ -51,6 +53,7 @@ function loadSettings() {
   let s;
   try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { s = { ...DEFAULTS }; }
   if (!s.clientId) s.clientId = DEFAULTS.clientId; // leeres Feld = offizielle Novara-App
+  if (!s.themeV3) { if (!s.accent || s.accent === '#3ddc84') s.accent = DEFAULTS.accent; s.background = 'shot'; s.themeV3 = true; } // Granit: Kupfer statt Gruen
   if (!s.themeV2) { s.accent = DEFAULTS.accent; s.accent2 = DEFAULTS.accent2; s.background = 'auto'; s.themeV2 = true; } // neues Design
   return s;
 }
@@ -222,7 +225,7 @@ handle('game:play', async (profileId, server) => {
     if (server) serversdat.addServer(P.instance(profile.id), server.name || server.address, server.address);
     await official.prepare(profile, iconDataUrl());
     official.start();
-    progress('Fertig – im Minecraft Launcher das Profil „Novara – ' + profile.name + '“ wählen.', 1);
+    progress('Fertig – im Minecraft Launcher das Profil „Granit – ' + profile.name + '“ wählen.', 1);
     if (server) note = (note ? note + ' ' : '') + `${server.name || server.address} steht ganz oben in deiner Mehrspieler-Liste.`;
     return { mode: 'official', problems, note };
   }
@@ -248,7 +251,7 @@ handle('game:play', async (profileId, server) => {
 });
 handle('game:stop', () => { if (running) running.kill(); });
 
-// ---- Novara-Dienst (Neuigkeiten, Cosmetics) ----
+// ---- Granit-Dienst (Neuigkeiten, Cosmetics) ----
 async function backendLogin() {
   if (backendToken) return backendToken;
   const mc = await getAccount();
@@ -323,7 +326,7 @@ handle('skin:get', async () => {
       const c = await getJson(`${BACKEND}/api/cosmetics/${uuid}`);
       result.cosmetics = c;
       if (c.cape) result.cape = await fetchDataUrl(`${BACKEND}/capes/${c.cape}.png`);
-    } catch { /* Novara-Dienst nicht erreichbar */ }
+    } catch { /* Granit-Dienst nicht erreichbar */ }
   }
   return result;
 });
@@ -347,6 +350,54 @@ ipcMain.on('win:minimize', () => win && win.minimize());
 ipcMain.on('win:maximize', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('win:close', () => app.quit());
 
+// ---- Hintergrund der Startseite ----
+let bgCache = { key: '', url: null };
+function imageDataUrl(file) {
+  const st = fs.statSync(file);
+  const key = file + ':' + st.mtimeMs;
+  if (bgCache.key === key) return bgCache.url;
+  let img = nativeImage.createFromPath(file);
+  if (img.isEmpty()) return null;
+  const { width } = img.getSize();
+  if (width > 1920) img = img.resize({ width: 1920, quality: 'good' });
+  const url = 'data:image/jpeg;base64,' + img.toJPEG(88).toString('base64');
+  bgCache = { key, url };
+  return url;
+}
+async function newestScreenshot() {
+  let best = null;
+  const all = (await profiles.list()).profiles || [];
+  for (const prof of all) {
+    const dir = path.join(P.instance(prof.id), 'screenshots');
+    let files = [];
+    try { files = fs.readdirSync(dir).filter((f) => /\.png$/i.test(f)); } catch { continue; }
+    for (const f of files) {
+      const file = path.join(dir, f);
+      const t = fs.statSync(file).mtimeMs;
+      if (!best || t > best.t) best = { file, t };
+    }
+  }
+  return best && best.file;
+}
+handle('bg:get', async () => {
+  const s = loadSettings();
+  try {
+    if (s.background === 'image' && s.bgImage && fs.existsSync(s.bgImage)) return { type: 'image', url: imageDataUrl(s.bgImage) };
+    if (s.background === 'shot') { const f = await newestScreenshot(); return f ? { type: 'image', url: imageDataUrl(f) } : { type: 'plain', empty: true }; }
+  } catch { /* Bild kaputt */ }
+  return { type: s.background === 'plain' || s.background === 'image' || s.background === 'shot' ? 'plain' : 'landscape' };
+});
+handle('bg:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Hintergrundbild wählen', properties: ['openFile'], filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const src = r.filePaths[0];
+  const dest = path.join(app.getPath('userData'), 'hintergrund' + path.extname(src).toLowerCase());
+  for (const f of fs.readdirSync(app.getPath('userData'))) if (/^hintergrund\./.test(f)) { try { fs.unlinkSync(path.join(app.getPath('userData'), f)); } catch { /* egal */ } }
+  fs.copyFileSync(src, dest);
+  const s = loadSettings(); s.background = 'image'; s.bgImage = dest; saveSettings(s);
+  return s;
+});
+
 // ---- Discord Rich Presence ----
 async function launcherPresence() {
   const s = loadSettings();
@@ -356,21 +407,21 @@ async function launcherPresence() {
   let prof = null;
   try { const d = await profiles.list(); prof = d.profiles.find((p) => p.id === d.selected); } catch { /* egal */ }
   rpc.set({
-    details: 'Im Novara Launcher',
+    details: 'Im Granit Launcher',
     state: prof ? `Profil: ${prof.name} (${prof.version})` : 'Wählt ein Profil',
     timestamps: { start: Math.floor(launcherStart / 1000) },
-    assets: { large_image: 'logo', large_text: 'Novara Client', small_image: 'play', small_text: 'Launcher' },
-    buttons: [{ label: 'Novara Launcher holen', url: RELEASES_URL }],
+    assets: { large_image: 'logo', large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
+    buttons: [{ label: 'Granit Launcher holen', url: RELEASES_URL }],
   });
 }
 function gamePresence(profile, server) {
   if (!loadSettings().discordRpc) return;
   rpc.set({
     details: server ? `Spielt auf ${server.name || server.address}` : `Spielt Minecraft ${profile.version}`,
-    state: `${profile.novara ? 'Novara Client' : profile.loader === 'fabric' ? 'Fabric' : 'Vanilla'} • ${profile.name}`,
+    state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : 'Vanilla'} • ${profile.name}`,
     timestamps: { start: Math.floor(Date.now() / 1000) },
-    assets: { large_image: 'logo', large_text: 'Novara Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
-    buttons: [{ label: 'Novara Launcher holen', url: RELEASES_URL }],
+    assets: { large_image: 'logo', large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
+    buttons: [{ label: 'Granit Launcher holen', url: RELEASES_URL }],
   });
 }
 app.whenReady().then(() => setTimeout(launcherPresence, 1500));
@@ -404,7 +455,7 @@ handle('discord:login', () => new Promise((resolve, reject) => {
       const me = await discordMe(token);
       const d = { id: me.id, name: me.global_name || me.username, username: me.username, avatar: me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null };
       const s = loadSettings(); s.discord = d; saveSettings(s);
-      // Mit dem Novara-Konto verknuepfen (klappt nur, wenn auch Microsoft angemeldet ist)
+      // Mit dem Granit-Konto verknuepfen (klappt nur, wenn auch Microsoft angemeldet ist)
       try {
         const bt = await backendLogin();
         await postJson(`${BACKEND}/api/discord/link`, { accessToken: token }, { Authorization: `Bearer ${bt}` });

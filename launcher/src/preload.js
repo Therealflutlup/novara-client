@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('novara', {
   openUrl: call('open:url'),
   servers: { ping: call('servers:ping') },
   skin: { get: call('skin:get'), upload: call('skin:upload') },
+  bg: { get: call('bg:get'), pick: call('bg:pick') },
   discord: { login: call('discord:login'), logout: call('discord:logout'), presence: call('discord:presence') },
   update: { check: call('update:check'), download: call('update:download'), install: call('update:install') },
   admin: { check: call('admin:check') },

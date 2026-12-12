@@ -1,14 +1,14 @@
-# ✦ Novara Client
+# Granit Client
 
 Eigener Minecraft-Client im Stil von NoRisk: **Fabric-Mod + Windows-Launcher + Cosmetics-Server**.
 Minecraft **1.21.4**, Fabric, Java 21. Kostenlos und Open Source (MIT-Lizenz) – für alle.
 
-> Novara ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu Mojang Studios oder Microsoft. „Minecraft“ ist eine Marke von Mojang Synergies AB. Zum Spielen wird ein gekauftes Minecraft: Java Edition benötigt.
+> Granit ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu Mojang Studios oder Microsoft. „Minecraft“ ist eine Marke von Mojang Synergies AB. Zum Spielen wird ein gekauftes Minecraft: Java Edition benötigt.
 
 | Teil | Ordner | Ergebnis |
 |---|---|---|
 | Client-Mod | `mod/` | `novara-client-x.y.z.jar` (gebaut von GitHub Actions) |
-| Launcher | `launcher/` | `Novara-Launcher-…-nsis.exe` (Installer) und `…-portable.exe` |
+| Launcher | `launcher/` | `Granit-Launcher-…-nsis.exe` (Installer) und `…-portable.exe` |
 | Backend | `backend/` | Node.js-Server für Capes, ✦-Symbol und News |
 
 ---
@@ -68,7 +68,7 @@ Läuft dann auf Port **8787**. Als Dienst, der immer mitläuft: siehe `backend/n
 
 ## 4. Launcher benutzen
 
-1. `Novara-Launcher-…-nsis.exe` installieren (oder die portable `.exe` direkt starten).
+1. `Granit-Launcher-…-nsis.exe` installieren (oder die portable `.exe` direkt starten).
 2. **Einstellungen:** Adresse deines Backends eintragen, z. B. `http://192.168.178.20:8787`, und speichern.
 3. **SPIELEN** drücken → Fabric und alle Mods werden installiert, danach öffnet sich der offizielle Minecraft Launcher.
 4. Dort unten links das Profil **„Novara Client“** wählen und spielen.

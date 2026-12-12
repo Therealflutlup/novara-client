@@ -41,11 +41,11 @@ public class DiscordStatusModule extends Module {
             details = "Spielt auf " + srv; small = "server"; smallText = srv;
         }
         if (!details.equals(where)) { where = details; since = System.currentTimeMillis() / 1000; }
-        String state = "Minecraft " + SharedConstants.getGameVersion().getName() + " • Novara Client";
+        String state = "Minecraft " + SharedConstants.getGameVersion().getName() + " • Granit Client";
         if (mc.world != null && showDimension.isOn()) {
             String dim = mc.world.getRegistryKey().getValue().getPath();
-            if (dim.equals("the_nether")) state = "Im Nether • Novara Client";
-            else if (dim.equals("the_end")) state = "Im End • Novara Client";
+            if (dim.equals("the_nether")) state = "Im Nether • Granit Client";
+            else if (dim.equals("the_end")) state = "Im End • Granit Client";
         }
         String key = details + "|" + state + "|" + since;
         if (key.equals(last)) return;
@@ -59,13 +59,13 @@ public class DiscordStatusModule extends Module {
         a.add("timestamps", ts);
         JsonObject assets = new JsonObject();
         assets.addProperty("large_image", "logo");
-        assets.addProperty("large_text", "Novara Client");
+        assets.addProperty("large_text", "Granit Client");
         assets.addProperty("small_image", small);
         assets.addProperty("small_text", smallText);
         a.add("assets", assets);
         JsonArray buttons = new JsonArray();
         JsonObject b = new JsonObject();
-        b.addProperty("label", "Novara Launcher holen");
+        b.addProperty("label", "Granit Launcher holen");
         b.addProperty("url", "https://github.com/Therealflutlup/novara-client/releases/latest");
         buttons.add(b);
         a.add("buttons", buttons);

@@ -123,7 +123,7 @@ public final class DiscordRpc {
                     sleep(1000);
                 }
             } catch (Exception e) {
-                NovaraClient.LOGGER.debug("[Novara] Discord-Verbindung getrennt: {}", e.toString());
+                NovaraClient.LOGGER.debug("[Granit] Discord-Verbindung getrennt: {}", e.toString());
             } finally {
                 pipe.close();
             }

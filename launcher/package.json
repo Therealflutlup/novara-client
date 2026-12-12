@@ -1,8 +1,8 @@
 {
   "name": "novara-launcher",
-  "productName": "Novara Launcher",
+  "productName": "Granit Launcher",
   "version": "1.0.0",
-  "description": "Novara Launcher – eigener Minecraft-Launcher mit Profilen, Modrinth und Cosmetics",
+  "description": "Granit Launcher – eigener Minecraft-Launcher mit Profilen, Modrinth und Cosmetics",
   "author": "flutlup",
   "license": "MIT",
   "main": "src/main.js",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "de.flutlup.novara.launcher",
-    "productName": "Novara Launcher",
+    "productName": "Granit Launcher",
     "files": [
       "src/**/*",
       "package.json"
@@ -47,11 +47,11 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Novara Launcher",
-      "artifactName": "Novara-Launcher-Setup-${version}.${ext}"
+      "shortcutName": "Granit Launcher",
+      "artifactName": "Granit-Launcher-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Novara-Launcher-Portable-${version}.${ext}"
+      "artifactName": "Granit-Launcher-Portable-${version}.${ext}"
     }
   },
   "repository": {

@@ -8,9 +8,10 @@ let state = { settings: {}, profiles: { profiles: [], selected: null }, account:
 let overview = null;
 let versionList = [];
 
-const COLORS = ['#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#e07a3f', '#3fb8a8', '#d6c26b', '#6b7280'];
-const ACCENTS = ['#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#ff7ab6', '#e8e6df'];
-const BACKGROUNDS = [['auto', 'Tageszeit'], ['day', 'Tag'], ['sunset', 'Abend'], ['night', 'Nacht'], ['nether', 'Nether']];
+const COLORS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#e07a3f', '#3fb8a8', '#d6c26b', '#6b7280'];
+const ACCENTS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#ff7ab6', '#e8e6df'];
+const BACKGROUNDS = [['shot', 'Neuester Screenshot'], ['image', 'Eigenes Bild …'], ['plain', 'Schlicht'], ['auto', 'Pixel-Landschaft']];
+const LANDSCAPES = ['auto', 'day', 'sunset', 'night', 'nether'];
 const SLOT_ICON = { cape: 'i-cape', hat: 'i-hat', wings: 'i-wings', pet: 'i-pet', aura: 'i-aura', trail: 'i-trail' };
 let landscape = null;
 
@@ -39,7 +40,7 @@ function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' Mio.' : n >= 1e3 ? 
 function selectedProfile() { return state.profiles.profiles.find((p) => p.id === state.profiles.selected) || state.profiles.profiles[0]; }
 function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : 'Vanilla'; }
 
-// Fehlende Bilder (z. B. Mod-Icons) durch das Novara-Symbol ersetzen
+// Fehlende Bilder (z. B. Mod-Icons) durch das Granit-Symbol ersetzen
 document.addEventListener('error', (e) => {
   const t = e.target;
   if (t && t.tagName === 'IMG' && t.dataset.fallback) { t.outerHTML = `<svg style="color:var(--muted)"><use href="#${t.dataset.fallback}"/></svg>`; return; }
@@ -103,7 +104,8 @@ function applyTheme() {
   const accent = ACCENTS.includes(s.accent) || /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : ACCENTS[0];
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--accent-ink', inkFor(accent) === '#ffffff' ? '#ffffff' : '#0e1110');
-  if (landscape) landscape.setMode(BACKGROUNDS.some(([id]) => id === s.background) ? s.background : 'auto');
+  if (landscape && LANDSCAPES.includes(s.background)) landscape.setMode(s.background);
+  loadBackground();
 }
 
 // ---------------- Start ----------------
@@ -127,7 +129,7 @@ function bindProfileMenu(menu) {
 
 function renderHome() {
   const p = selectedProfile();
-  $('#play-sub').textContent = `${loaderName(p)} ${p.version}${p.novara ? ' • Novara Client' : ''}`;
+  $('#play-sub').textContent = `${loaderName(p)} ${p.version}${p.novara ? ' • Granit Client' : ''}`;
   const ic = $('#top-profile-icon');
   ic.innerHTML = initial(p.name);
   ic.style.background = p.color;
@@ -173,6 +175,7 @@ api.on('game:state', (s) => {
     $('#progress-text').textContent = s.code && s.code !== 0 ? `Minecraft wurde beendet (Code ${s.code}) – Details unter Logs` : 'Bereit';
     $('#progress-bar').style.width = '0%';
     api.profiles.list().then((pr) => { state.profiles = pr; renderAll(); }).catch(() => {});
+    loadBackground();
   }
 });
 
@@ -208,7 +211,7 @@ function renderProfiles() {
       </div>
       <div class="meta">
         <span class="tag">${esc(p.version)}</span><span class="tag">${esc(loaderName(p))}</span>
-        ${p.novara ? '<span class="tag acc">Novara</span>' : ''}${p.performance ? '<span class="tag">FPS-Paket</span>' : ''}
+        ${p.novara ? '<span class="tag acc">Granit</span>' : ''}${p.performance ? '<span class="tag">FPS-Paket</span>' : ''}
         <span class="tag">${(p.mods || []).length} Inhalte</span><span class="tag">${esc(p.ram)} GB</span>
       </div>
       <div class="pactions">
@@ -251,7 +254,7 @@ async function openProfileEditor(p) {
   renderSwatches();
   $('#profile-modal').classList.remove('hidden');
   await ensureVersions();
-  const opts = versionList.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (Snapshot)' : ''}${v.id === state.novaraVersion ? ' ✦' : ''}</option>`);
+  const opts = versionList.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (Snapshot)' : ''}${v.id === state.novaraVersion ? ' (empfohlen)' : ''}</option>`);
   if (!versionList.some((v) => v.id === editing.version)) opts.unshift(`<option value="${esc(editing.version)}">${esc(editing.version)}</option>`);
   $('#pm-version').innerHTML = opts.join('');
   $('#pm-version').value = editing.version;
@@ -379,7 +382,7 @@ function renderInstalled() {
   const mods = p.mods || [];
   const typeName = { mod: 'Mod', resourcepack: 'Ressourcenpaket', shader: 'Shader' };
   let html = '';
-  if (p.novara) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Novara Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="tag acc">Automatisch</span></div>`;
+  if (p.novara) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Granit Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="tag acc">Automatisch</span></div>`;
   if (p.performance) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>FPS-Paket</b><p>Fabric API, Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu</p></div><span class="tag acc">Automatisch</span></div>`;
   html += mods.map((m) => `
     <div class="item">
@@ -437,12 +440,12 @@ $$('#cosm-tabs .tab').forEach((t) => t.addEventListener('click', () => {
 
 async function renderCosmetics() {
   if (!overview || !overview.catalog) {
-    $('#cosm-grid').innerHTML = '<p class="muted">Der Novara-Dienst ist gerade nicht erreichbar.</p>';
+    $('#cosm-grid').innerHTML = '<p class="muted">Der Granit-Dienst ist gerade nicht erreichbar.</p>';
     return;
   }
   const canSelect = !!state.account;
   $('#cosm-hint').textContent = canSelect
-    ? 'Klick auf ein Cosmetic, um es anzulegen. Alle Novara-Spieler sehen deine Auswahl.'
+    ? 'Klick auf ein Cosmetic, um es anzulegen. Alle Granit-Spieler sehen deine Auswahl.'
     : 'Auswählen kannst du im Spiel (Rechte Shift → Cosmetics) – oder hier, sobald du im Launcher angemeldet bist.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
   const own = (ownCosmetics || {})[cosmSlot] || '';
@@ -490,7 +493,7 @@ function renderAccount() {
   if (mo) mo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   $('#acc-box').innerHTML = a
     ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Angemeldet</div></div></div><button class="btn" id="acc-logout">Abmelden</button>`
-    : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Novara Launcher zu starten.</p><div class="row"><button class="btn primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
+    : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Granit Launcher zu starten.</p><div class="row"><button class="btn primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
   const lo = $('#acc-logout');
   if (lo) lo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
   const li = $('#acc-login');
@@ -514,12 +517,37 @@ api.on('auth:error', (e) => {
   toast(e.message, true, 12000);
 });
 
+// ---------------- Hintergrund ----------------
+async function loadBackground() {
+  const bg = await api.bg.get().catch(() => ({ type: 'plain' }));
+  const el = $('#home-bg'), cv = $('#landscape');
+  const isLand = bg.type === 'landscape';
+  cv.classList.toggle('hidden', !isLand);
+  el.classList.toggle('hidden', isLand);
+  el.classList.toggle('plain', bg.type !== 'image');
+  if (bg.type === 'image' && bg.url) {
+    el.style.backgroundImage = `url("${bg.url}")`;
+    el.classList.remove('kb'); void el.offsetWidth; el.classList.add('kb');
+  } else el.style.backgroundImage = '';
+  $('.home').classList.toggle('photo', !isLand);
+  if (bg.empty) $('#bg-change span').textContent = 'Bild wählen';
+}
+async function pickBackground() {
+  const s = await api.bg.pick();
+  if (!s) return;
+  state.settings = s;
+  toast('Hintergrund geändert');
+  loadBackground();
+  if ($('#page-settings').classList.contains('active')) fillSettings();
+}
+$('#bg-change').onclick = () => guard(pickBackground);
+
 // ---------------- Discord ----------------
 function renderDiscord() {
   const d = state.settings.discord;
   $('#discord-box').innerHTML = d
     ? `<div class="acc-row"><img src="${esc(d.avatar || 'icon.png')}" alt="" style="border-radius:50%;image-rendering:auto"><div><b>${esc(d.name)}</b><div class="muted">@${esc(d.username || '')}${d.linked ? ' • mit Novara verknüpft' : ''}</div></div></div><button class="btn" id="dc-logout">Discord trennen</button>`
-    : `<p class="muted">Verbinde dein Discord-Konto, damit Freunde sehen, dass du Novara spielst.</p><div class="row"><button class="btn discord" id="dc-login"><svg><use href="#i-discord"/></svg>Mit Discord anmelden</button></div>`;
+    : `<p class="muted">Verbinde dein Discord-Konto, damit Freunde sehen, dass du Granit spielst.</p><div class="row"><button class="btn discord" id="dc-login"><svg><use href="#i-discord"/></svg>Mit Discord anmelden</button></div>`;
   const li = $('#dc-login');
   if (li) li.onclick = () => guard(async () => {
     li.disabled = true;
@@ -558,7 +586,10 @@ function fillSettings() {
   $$('#accent-swatches .swatch').forEach((b) => (b.onclick = () => { s.accent = b.dataset.a; applyTheme(); saveSettingsFromForm(); fillSettings(); }));
   $('#accent-custom').oninput = (e) => { s.accent = e.target.value; applyTheme(); };
   $('#accent-custom').onchange = () => { saveSettingsFromForm(); fillSettings(); };
-  $$('#bg-swatches .swatch').forEach((b) => (b.onclick = () => { s.background = b.dataset.bg; applyTheme(); saveSettingsFromForm(); fillSettings(); }));
+  $$('#bg-swatches .swatch').forEach((b) => (b.onclick = async () => {
+    if (b.dataset.bg === 'image') { await pickBackground(); return; }
+    s.background = b.dataset.bg; await saveSettingsFromForm(); applyTheme(); fillSettings();
+  }));
 }
 
 async function saveSettingsFromForm() {
@@ -580,14 +611,14 @@ async function saveSettingsFromForm() {
   .forEach((id) => $(id).addEventListener('change', saveSettingsFromForm));
 $('#set-defaultRam').addEventListener('input', () => ($('#ram-value').textContent = $('#set-defaultRam').value + ' GB'));
 
-// ---------------- Novara-Dienst ----------------
+// ---------------- Granit-Dienst ----------------
 async function loadOverview() {
   overview = await api.overview().catch(() => null);
   const st = $('#server-status');
   const online = overview && overview.online;
   st.className = 'server-status ' + (online ? 'ok' : 'bad');
-  st.querySelector('span').textContent = online ? `${overview.players} Novara-Spieler online` : 'Novara-Dienst offline';
-  const news = online && overview.news.length ? overview.news.slice(0, 4) : [{ title: 'Willkommen bei Novara', text: 'Rechte Shift-Taste im Spiel öffnet das Novara-Menü.', date: '' }];
+  st.querySelector('span').textContent = online ? `${overview.players} Granit-Spieler online` : 'Granit-Dienst offline';
+  const news = online && overview.news.length ? overview.news.slice(0, 4) : [{ title: 'Willkommen bei Granit', text: 'Rechte Shift-Taste im Spiel öffnet das Granit-Menü.', date: '' }];
   $('#news').innerHTML = news.map((n) => `
     <div class="ncard">
       ${n.image ? `<div class="nimg" style="background-image:url('${esc(n.image)}')"></div>` : ''}
@@ -819,7 +850,7 @@ function showUpdate(u) {
   if (u.state === 'none') { toast(`Du hast die neueste Version (${state.version || ''})`); return; }
   if (u.state === 'error') { toast('Update fehlgeschlagen: ' + u.message, true, 9000); pill.classList.add('hidden'); return; }
   pill.classList.remove('hidden');
-  $('#up-title').textContent = `Novara Launcher ${u.version}`;
+  $('#up-title').textContent = `Granit Launcher ${u.version}`;
   if (u.notes !== undefined) $('#up-notes').textContent = u.notes || 'Eine neue Version ist da.';
   const go = $('#up-go');
   if (u.state === 'available') {
@@ -872,7 +903,7 @@ function renderAll() {
   fillSettings();
   renderAccount();
   renderAll();
-  $('#about').textContent = `Novara Launcher ${data.version} • Novara Client für Minecraft ${data.novaraVersion}`;
+  $('#about').textContent = `Granit Launcher ${data.version} • Granit Client für Minecraft ${data.novaraVersion}`;
   $('#top-version').textContent = 'v' + data.version;
   checkAdmin();
   $('#set-skinName').value = state.settings.skinName || '';

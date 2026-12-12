@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "novara",
   "version": "${version}",
-  "name": "Novara Client",
+  "name": "Granit Client",
   "description": "PvP- und Komfort-Client: HUD-Editor, Zoom, Freelook, Minimap, Waypoints, Capes, Haustiere und mehr. Inoffiziell – nicht mit Mojang oder Microsoft verbunden.",
   "authors": ["flutlup"],
   "contact": { "sources": "https://github.com/Therealflutlup/novara-client", "issues": "https://github.com/Therealflutlup/novara-client/issues" },

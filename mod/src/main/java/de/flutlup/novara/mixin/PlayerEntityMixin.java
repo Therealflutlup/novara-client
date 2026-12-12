@@ -20,7 +20,7 @@ public abstract class PlayerEntityMixin {
         if (!self.getWorld().isClient()) return;
         if (!ModuleManager.on(BadgeModule.class) || !ModuleManager.get(BadgeModule.class).nametag.isOn()) return;
         if (CosmeticsManager.isNovaraUser(self.getUuid())) {
-            cir.setReturnValue(Text.literal("✦ ").formatted(Formatting.LIGHT_PURPLE).append(cir.getReturnValue()));
+            cir.setReturnValue(Text.literal("⛏ ").formatted(Formatting.GOLD).append(cir.getReturnValue()));
         }
     }
 }

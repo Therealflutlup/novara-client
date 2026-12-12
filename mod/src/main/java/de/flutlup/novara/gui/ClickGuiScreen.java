@@ -41,7 +41,7 @@ public class ClickGuiScreen extends Screen {
 
     private record Region(int x, int y, int w, int h, Consumer<Integer> onClick) {}
 
-    public ClickGuiScreen() { super(Text.literal("Novara Client")); }
+    public ClickGuiScreen() { super(Text.literal("Granit Client")); }
 
     @Override public boolean shouldPause() { return false; }
 
@@ -77,8 +77,8 @@ public class ClickGuiScreen extends Screen {
         Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
 
         // Logo
-        ctx.drawText(textRenderer, "✦ NOVARA", x + 12, y + 12, Theme.ACCENT, true);
-        ctx.drawText(textRenderer, "CLIENT", x + 12 + textRenderer.getWidth("✦ NOVARA "), y + 12, Theme.TEXT, true);
+        ctx.drawText(textRenderer, "GRANIT", x + 12, y + 12, Theme.ACCENT, true);
+        ctx.drawText(textRenderer, "CLIENT", x + 12 + textRenderer.getWidth("GRANIT "), y + 12, Theme.TEXT, true);
 
         // Kategorien
         int cy = y + 34;

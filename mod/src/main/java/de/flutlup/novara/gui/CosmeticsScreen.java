@@ -76,11 +76,11 @@ public class CosmeticsScreen extends Screen {
         int x = (width - w) / 2, y = (height - h) / 2;
         ctx.fill(x, y, x + w, y + h, Theme.BG);
         Theme.gradientH(ctx, x, y, w, 2, Theme.ACCENT, Theme.ACCENT_2);
-        ctx.drawText(textRenderer, "✦ Cosmetics", x + 12, y + 12, Theme.TEXT, true);
+        ctx.drawText(textRenderer, "Cosmetics", x + 12, y + 12, Theme.TEXT, true);
 
         CosmeticsManager.Status st = CosmeticsManager.getStatus();
         String info = switch (st) {
-            case CONNECTED -> "Verbunden • " + CosmeticsManager.getOnlineCount() + " Novara-Spieler online";
+            case CONNECTED -> "Verbunden • " + CosmeticsManager.getOnlineCount() + " Granit-Spieler online";
             case CONNECTING -> "Verbinde …";
             default -> "Nicht verbunden – " + CosmeticsManager.getStatusText().replaceFirst("^Fehler: ", "");
         };
@@ -170,7 +170,7 @@ public class CosmeticsScreen extends Screen {
             if (cy >= top - cardH && cy + cardH <= bottom + cardH) click(cx, Math.max(cy, top), cardW, Math.min(cy + cardH, bottom) - Math.max(cy, top), "sel:" + id);
         }
         ctx.disableScissor();
-        ctx.drawText(textRenderer, "Alle Novara-Spieler sehen deine Auswahl.", x + 12, y + h - 9, Theme.MUTED, false);
+        ctx.drawText(textRenderer, "Alle Granit-Spieler sehen deine Auswahl.", x + 12, y + h - 9, Theme.MUTED, false);
     }
 
     @Override

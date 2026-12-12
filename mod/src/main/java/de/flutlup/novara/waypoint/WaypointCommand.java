@@ -16,7 +16,7 @@ public final class WaypointCommand {
     private WaypointCommand() {}
 
     private static Text prefix(String msg) {
-        return Text.literal("[Novara] ").formatted(Formatting.LIGHT_PURPLE).append(Text.literal(msg).formatted(Formatting.WHITE));
+        return Text.literal("[Granit] ").formatted(Formatting.GOLD).append(Text.literal(msg).formatted(Formatting.WHITE));
     }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> d) {

@@ -115,7 +115,7 @@ public final class PetManager {
             world.addEntity(e);
             return e;
         } catch (Exception ex) {
-            NovaraClient.LOGGER.warn("[Novara] Haustier konnte nicht erzeugt werden", ex);
+            NovaraClient.LOGGER.warn("[Granit] Haustier konnte nicht erzeugt werden", ex);
             return null;
         }
     }

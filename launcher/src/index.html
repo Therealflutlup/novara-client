@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; worker-src 'self' blob:">
-  <title>Novara Launcher</title>
+  <title>Granit Launcher</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -38,7 +38,7 @@
 <div class="app">
   <!-- Titelleiste -->
   <header class="titlebar">
-    <div class="brand"><img src="icon.png" alt=""><span>NOVARA</span></div>
+    <div class="brand"><img src="icon.png" alt=""><span>GRANIT</span></div>
     <div class="title-mid">
       <span class="server-status" id="server-status"><i></i><span>verbinde …</span></span>
     </div>
@@ -89,8 +89,11 @@
       <section class="page active" id="page-home">
         <div class="home">
           <canvas id="landscape" class="landscape"></canvas>
+          <div id="home-bg" class="home-bg hidden"></div>
+          <div class="home-shade"></div>
+          <button class="bg-btn" id="bg-change" title="Hintergrund ändern"><svg><use href="#i-shots"/></svg><span>Hintergrund</span></button>
           <div class="home-left">
-            <div class="nametag"><span class="star">✦</span><span id="nametag-name">Spieler</span></div>
+            <div class="nametag"><img class="tagicon" src="icon.png" alt=""><span id="nametag-name">Spieler</span></div>
             <canvas id="skin-canvas" width="300" height="380"></canvas>
           </div>
           <aside class="home-right">
@@ -233,7 +236,7 @@
 
       <!-- NEWS (Admin) -->
       <section class="page pad" id="page-admin">
-        <div class="page-head"><div><h1>News verwalten</h1><p class="muted">Erscheinen bei allen Novara-Spielern auf der Startseite.</p></div></div>
+        <div class="page-head"><div><h1>News verwalten</h1><p class="muted">Erscheinen bei allen Granit-Spielern auf der Startseite.</p></div></div>
         <div class="admin">
           <div class="card">
             <h2>Neue News</h2>
@@ -259,7 +262,7 @@
             <details class="adv">
               <summary>Erweitert</summary>
               <label class="lbl">Azure-Client-ID
-                <input type="text" id="set-clientId" class="field" placeholder="leer = Novara-Standard">
+                <input type="text" id="set-clientId" class="field" placeholder="leer = Granit-Standard">
                 <small>Nur ändern, wenn du eine eigene Azure-App nutzt. Solange Mojang die App nicht freigeschaltet hat, startet Minecraft über den offiziellen Launcher.</small>
               </label>
             </details>
@@ -297,7 +300,7 @@
             <h2>Aussehen</h2>
             <label class="lbl">Akzentfarbe</label>
             <div class="swatches" id="accent-swatches"></div>
-            <label class="lbl">Landschaft auf der Startseite</label>
+            <label class="lbl">Hintergrund der Startseite</label>
             <div class="swatches" id="bg-swatches"></div>
           </div>
           <div class="card">
@@ -309,7 +312,7 @@
           <div class="card">
             <h2>Updates</h2>
             <label class="check"><input type="checkbox" id="set-autoUpdate"><span></span>Updates automatisch herunterladen</label>
-            <p class="muted small" id="update-info">Der Launcher prüft beim Start und alle 30 Minuten auf neue Versionen. Der Novara Client im Spiel aktualisiert sich bei jedem Start selbst.</p>
+            <p class="muted small" id="update-info">Der Launcher prüft beim Start und alle 30 Minuten auf neue Versionen. Der Granit Client im Spiel aktualisiert sich bei jedem Start selbst.</p>
             <div class="row"><button class="btn" id="update-check">Jetzt prüfen</button></div>
           </div>
           <div class="card">
@@ -321,7 +324,7 @@
           </div>
         </div>
         <p class="muted small" id="about"></p>
-        <p class="muted small legal">Novara ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu Mojang Studios oder Microsoft. „Minecraft“ ist eine Marke von Mojang Synergies AB. Du brauchst ein gekauftes Minecraft: Java Edition.</p>
+        <p class="muted small legal">Granit ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu Mojang Studios oder Microsoft. „Minecraft“ ist eine Marke von Mojang Synergies AB. Du brauchst ein gekauftes Minecraft: Java Edition.</p>
       </section>
     </main>
   </div>
@@ -340,7 +343,7 @@
         <select id="pm-loader" class="field"><option value="fabric">Fabric</option><option value="vanilla">Vanilla (ohne Mods)</option></select>
       </label>
     </div>
-    <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"><span></span>Novara Client (HUD, Zoom, Cosmetics …)</label>
+    <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"><span></span>Granit Client (HUD, Zoom, Cosmetics …)</label>
     <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"><span></span>FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
     <label class="lbl">Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
     <label class="lbl">Eigene Java-Argumente <input type="text" id="pm-jvm" class="field" placeholder="optional"></label>

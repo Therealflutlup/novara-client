@@ -69,7 +69,7 @@ public class NovaraClient implements ClientModInitializer {
             CosmeticFeatureRenderer.initTexture();
             ConfigManager.load();
             started = true;
-            LOGGER.info("Novara Client gestartet – {} Module geladen", ModuleManager.all().size());
+            LOGGER.info("Granit Client gestartet – {} Module geladen", ModuleManager.all().size());
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {

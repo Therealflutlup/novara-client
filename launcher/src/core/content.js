@@ -1,6 +1,6 @@
 'use strict';
 // Sorgt dafuer, dass im Spielordner eines Profils alle Mods liegen:
-// Performance-Mods, der Novara Client und die selbst ausgewaehlten Modrinth-Inhalte.
+// Performance-Mods, der Granit Client und die selbst ausgewaehlten Modrinth-Inhalte.
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -45,9 +45,9 @@ async function ensure(profile, backendUrl, progress = () => {}) {
     }
   }
 
-  // 2) Novara Client
+  // 2) Granit Client
   if (profile.novara) {
-    progress('Novara Client wird geprüft …');
+    progress('Granit Client wird geprüft …');
     try {
       const nv = await latestNovaraJar();
       const dest = path.join(modsDir, nv.filename);
@@ -58,7 +58,7 @@ async function ensure(profile, backendUrl, progress = () => {}) {
       if (manifest.files.__novara && fs.existsSync(path.join(modsDir, manifest.files.__novara))) {
         next.files.__novara = manifest.files.__novara;
       } else {
-        problems.push(`Novara Client: ${e.message}`);
+        problems.push(`Granit Client: ${e.message}`);
       }
     }
     // Backend-Adresse fuer die Mod hinterlegen (wird nirgends angezeigt)

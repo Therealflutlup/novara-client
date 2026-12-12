@@ -100,7 +100,7 @@ h2 { font-family: var(--head); font-weight: 700; font-size: 18px; text-transform
 .landscape { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; }
 .home-left { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 4px; }
 .nametag { background: rgba(0,0,0,.42); padding: 4px 10px 3px; font-family: var(--pixel); font-size: 16px; display: flex; gap: 8px; align-items: center; margin-bottom: -18px; z-index: 2; }
-.nametag .star { color: var(--accent2); }
+
 #skin-canvas { cursor: grab; }
 .home-right { position: relative; z-index: 1; padding: 16px 16px 16px 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
 .panel { background: rgba(17,18,20,.86); border: 1px solid rgba(255,255,255,.08); border-radius: var(--r); padding: 12px; backdrop-filter: blur(2px); }
@@ -346,3 +346,19 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 
 .btn.discord { background: #5865f2; border-color: transparent; color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.22); }
 .btn.discord:hover:not(:disabled) { background: #6b77f5; }
+
+/* ---------- Hintergrund (eigenes Bild / Screenshot / schlicht) ---------- */
+.home-bg { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 0; }
+.home-bg.plain { background: url(assets/granit-tile.png) repeat; background-size: 256px 256px; image-rendering: pixelated; }
+.home-bg.kb { animation: kenburns 40s ease-in-out infinite alternate; }
+@keyframes kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+.home-shade { position: absolute; inset: 0; z-index: 0; pointer-events: none; display: none;
+  background: linear-gradient(90deg, rgba(10,10,11,.15) 0%, rgba(10,10,11,0) 40%, rgba(10,10,11,.55) 100%), linear-gradient(0deg, rgba(10,10,11,.7) 0%, rgba(10,10,11,0) 35%); }
+.home.photo .home-shade { display: block; }
+.home { isolation: isolate; }
+.home .landscape.hidden { display: none; }
+.bg-btn { position: absolute; top: 14px; left: 14px; z-index: 3; display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 2px;
+  background: rgba(10,10,11,.6); border: 1px solid rgba(255,255,255,.1); color: #d6d4cf; font-size: 12.5px; font-weight: 600; opacity: .75; transition: opacity .15s, background .15s; }
+.bg-btn svg { width: 15px; height: 15px; }
+.bg-btn:hover { opacity: 1; background: rgba(10,10,11,.85); }
+.nametag .tagicon { width: 16px; height: 16px; image-rendering: pixelated; }

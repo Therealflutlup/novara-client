@@ -9,7 +9,7 @@ public class BadgeModule extends Module {
     public final BoolSetting tablist = add(new BoolSetting("In der Tabliste", true));
 
     public BadgeModule() {
-        super("Novara-Symbol", "Zeigt ✦ bei Spielern, die auch Novara nutzen", Category.COSMETICS);
+        super("Granit-Symbol", "Zeigt ⛏ bei Spielern, die auch Granit nutzen", Category.COSMETICS);
         setEnabled(true);
     }
 }

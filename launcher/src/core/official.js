@@ -29,7 +29,7 @@ async function prepare(profile, iconDataUrl) {
   const now = new Date().toISOString();
   const ram = Math.max(2, Number(profile.ram) || 4);
   data.profiles[key] = {
-    ...old, name: `Novara – ${profile.name}`, type: 'custom', created: old.created || now, lastUsed: now,
+    ...old, name: `Granit – ${profile.name}`, type: 'custom', created: old.created || now, lastUsed: now,
     lastVersionId: versionId, gameDir: P.instance(profile.id),
     javaArgs: `-Xmx${ram}G -Xms${Math.min(2, ram)}G -XX:+UseG1GC ${profile.jvmArgs || ''}`.trim(),
     icon: iconDataUrl || old.icon || 'Grass',

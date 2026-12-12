@@ -91,7 +91,7 @@ public final class CosmeticsManager {
             status = Status.FAILED;
             Throwable c = err.getCause() != null ? err.getCause() : err;
             statusText = "Fehler: " + c.getMessage();
-            NovaraClient.LOGGER.warn("[Novara] Backend nicht erreichbar: {}", c.getMessage());
+            NovaraClient.LOGGER.warn("[Granit] Backend nicht erreichbar: {}", c.getMessage());
             return null;
         });
     }
@@ -252,7 +252,7 @@ public final class CosmeticsManager {
                 NativeImage img = NativeImage.read(stream);
                 mc.execute(() -> registerCape(capeId, img));
             } catch (Exception e) {
-                NovaraClient.LOGGER.warn("[Novara] Cape {} konnte nicht geladen werden", capeId);
+                NovaraClient.LOGGER.warn("[Granit] Cape {} konnte nicht geladen werden", capeId);
             }
         }).exceptionally(e -> null);
         return null;
