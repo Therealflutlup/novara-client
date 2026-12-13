@@ -52,6 +52,118 @@ public abstract class GranitScreen extends Screen {
 
     protected abstract void drawPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY);
 
+    // ------------------------------------------------------------------
+    // Hilfen, damit die Granit-Fenster in allen Minecraft-Versionen gleich aussehen.
+    // (Nur diese Methoden unterscheiden sich zwischen 1.21.4, 1.21.11 und 26.3.)
+    // ------------------------------------------------------------------
+
+    /** Eingabefeld, das in allen Versionen gleich bedient wird. */
+    public interface Field {
+        String get();
+        void set(String v);
+        void move(int x, int y, int w);
+    }
+
+    protected Field field(int x, int y, int w, String hint, int max) {
+        net.minecraft.client.gui.components.EditBox f = new net.minecraft.client.gui.components.EditBox(font, x, y, w, 16, Component.literal(hint));
+        f.setHint(Component.literal(hint));
+        f.setMaxLength(max);
+        addRenderableWidget(f);
+        return new Field() {
+            public String get() { return f.getValue(); }
+            public void set(String v) { f.setValue(v); }
+            public void move(int nx, int ny, int nw) { f.setX(nx); f.setY(ny); f.setWidth(nw); }
+        };
+    }
+
+    protected void txt(GuiGraphicsExtractor ctx, String s, int x, int y, int color) { ctx.text(font, s, x, y, color, false); }
+    protected void txtS(GuiGraphicsExtractor ctx, String s, int x, int y, int color) { ctx.text(font, s, x, y, color, true); }
+    protected int tw(String s) { return font.width(s); }
+
+    /** Text kuerzen, damit er in die Breite passt. */
+    protected String fit(String s, int maxW) {
+        if (s == null) return "";
+        if (tw(s) <= maxW) return s;
+        while (s.length() > 1 && tw(s + "…") > maxW) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+
+    /** Kleine Karte mit Rand, wie im restlichen Menue. */
+    protected void card(GuiGraphicsExtractor ctx, int x, int y, int w, int h, boolean hover, int border) {
+        Theme.roundRect(ctx, x, y, w, h, hover ? Theme.CARD_HOVER : Theme.CARD);
+        if (border != 0) {
+            rect(ctx, x + 1, y, x + w - 1, y + 1, border);
+            rect(ctx, x + 1, y + h - 1, x + w - 1, y + h, border);
+            rect(ctx, x, y + 1, x + 1, y + h - 1, border);
+            rect(ctx, x + w - 1, y + 1, x + w, y + h - 1, border);
+        }
+    }
+
+    /** Fortschrittsbalken 0..1. */
+    protected void bar(GuiGraphicsExtractor ctx, int x, int y, int w, int h, float p) {
+        Theme.roundRect(ctx, x, y, w, h, Theme.OFF);
+        int fw = Math.max(0, Math.min(w, (int) (w * p)));
+        if (fw > 2) Theme.gradientH(ctx, x + 1, y, fw - 1, h, Theme.ACCENT, Theme.ACCENT_2);
+    }
+    protected void rect(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2, int color) { ctx.fill(x1, y1, x2, y2, color); }
+    protected void clip(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2) { ctx.enableScissor(x1, y1, x2, y2); }
+    protected void unclip(GuiGraphicsExtractor ctx) { ctx.disableScissor(); }
+
+    /** Bild aus den Mod-Ressourcen (64x64), z. B. "textures/emotes/wave.png". */
+    protected void image(GuiGraphicsExtractor ctx, String path, int x, int y, int size) {
+        ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, net.minecraft.resources.Identifier.fromNamespaceAndPath("novara", path), x, y, 0f, 0f, size, size, 64, 64, 64, 64);
+    }
+
+    /** Vorderseite eines Capes (wird bei Bedarf geladen). */
+    protected void capeImage(GuiGraphicsExtractor ctx, String capeId, int x, int y, int w, int h) {
+        net.minecraft.resources.Identifier tex = de.flutlup.novara.cosmetics.CosmeticsManager.getCapeTexture(capeId);
+        if (tex == null) { rect(ctx, x, y, x + w, y + h, 0xFF2A2B30); return; }
+        ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, 1f, 1f, w, h, 10, 16, 64, 32);
+    }
+
+    /** Anderes Granit-Fenster oeffnen. */
+    protected void open(net.minecraft.client.gui.screens.Screen next) { minecraft.gui.setScreen(next); }
+    protected void openParent() { minecraft.gui.setScreen(parent); }
+    protected String playerName() { return minecraft.getUser().getName(); }
+
+    /** Kopfzeile mit Zurueck-Knopf und Coins rechts oben. */
+    protected void header(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
+        String coins = "● " + de.flutlup.novara.social.Granit.coinsText();
+        int cw = tw(coins) + 14;
+        Theme.roundRect(ctx, px + pw - cw - 10, py + 8, cw, 15, 0xFF2A2116);
+        txt(ctx, coins, px + pw - cw - 3, py + 12, Theme.ACCENT_2);
+        if (de.flutlup.novara.social.Granit.vip) {
+            String v = "VIP";
+            Theme.roundRect(ctx, px + pw - cw - 18 - tw(v), py + 8, tw(v) + 8, 15, 0xFF5A4410);
+            txt(ctx, v, px + pw - cw - 14 - tw(v), py + 12, 0xFFFFD45A);
+        }
+        if (parent != null) button(ctx, px + pw - cw - (de.flutlup.novara.social.Granit.vip ? 64 : 34) - 20, py + 8, 20, 15, "←", mouseX, mouseY, 0, this::openParent);
+    }
+
+    /** Scrollen: Unterklassen lesen "scrollY" und setzen "scrollMax". */
+    protected double scrollY;
+    protected int scrollMax;
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        scrollY = Math.max(0, Math.min(scrollMax, scrollY - v * 18));
+        return true;
+    }
+
+    /** Enter-Taste in einem Fenster (z. B. Eingabe absenden). */
+    protected boolean onEnter() { return false; }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
+        int k = input.key();
+        if ((k == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || k == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) && onEnter()) return true;
+        return super.keyPressed(input);
+    }
+
+    /** Wird pro Bild aufgerufen, z. B. um Daten nachzuladen. */
+    @Override
+    public void tick() { super.tick(); }
+
     protected void say(String text, boolean error) {
         message = text;
         messageError = error;

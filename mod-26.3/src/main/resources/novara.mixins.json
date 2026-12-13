@@ -17,7 +17,8 @@
     "PlayerListHudMixin",
     "SimpleOptionAccessor",
     "WorldMixin",
-    "PlayerEntityModelMixin"
+    "PlayerEntityModelMixin",
+    "OwnNametagMixin"
   ],
   "injectors": {
     "defaultRequire": 1

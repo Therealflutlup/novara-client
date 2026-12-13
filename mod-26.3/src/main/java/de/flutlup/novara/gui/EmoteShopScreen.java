@@ -35,7 +35,7 @@ public class EmoteShopScreen extends GranitScreen {
         ctx.fill(cx + 6, py + 12, cx + 14, py + 20, 0xFFF5B041);
         ctx.fill(cx + 8, py + 14, cx + 12, py + 18, 0xFFE8833A);
         ctx.text(font, label, cx + 18, py + 12, 0xFFF5C542, true);
-        if (EmoteManager.admin) button(ctx, cx - 56, py + 8, 50, 16, "Admin", mouseX, mouseY, 0xFF3A2A1F, () -> minecraft.gui.setScreen(new AdminScreen(this)));
+        if (EmoteManager.admin) button(ctx, cx - 56, py + 8, 50, 16, "Admin", mouseX, mouseY, 0xFF3A2A1F, () -> minecraft.gui.setScreen(new TeamScreen(this)));
 
         if (CosmeticsManager.getStatus() != CosmeticsManager.Status.CONNECTED) {
             ctx.text(font, "Nicht mit dem Granit-Dienst verbunden.", px + 12, py + 40, Theme.MUTED, false);

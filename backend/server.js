@@ -187,7 +187,7 @@ const CAPE_NAMES = {
   novara: 'Novara', sunset: 'Sonnenuntergang', ocean: 'Ozean', forest: 'Wald', midnight: 'Mitternacht', gold: 'Gold',
   regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
   tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
-  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls',
+  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP',
 };
 
 function listCapes() {
@@ -235,17 +235,8 @@ const liveEmotes = new Map(); // uuid -> { id, at }
 let broadcast = null;          // { text, at }
 const today = () => new Date().toISOString().slice(0, 10);
 
-function econ(u) {
-  if (typeof u.coins !== 'number') u.coins = START_COINS;
-  if (!Array.isArray(u.emotes)) u.emotes = ['wave'];
-  return u;
-}
-function isAdminReq(req) {
-  const h = req.headers.authorization || '';
-  if (ADMIN_KEY && h === `Bearer ${ADMIN_KEY}`) return true;
-  const uuid = auth(req);
-  return !!uuid && ADMIN_UUIDS.has(uuid);
-}
+function econ(u) { return G.econ(u); }
+function isAdminReq(req) { return G.can(req, 'news'); }
 function findUser(target) {
   const t = String(target || '').trim();
   const id = normUuid(t);
@@ -254,12 +245,19 @@ function findUser(target) {
   return Object.keys(data.users).find((k) => String(data.users[k].name || '').toLowerCase() === low) || null;
 }
 
+// ---------- Granit 2.0 (Rollen, VIP, Belohnungen, Shop, Freunde) ----------
+const G = require('./granit').create({
+  data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, ONLINE_WINDOW_MS, allowed,
+  setBroadcast: (b) => { broadcast = b; },
+});
+
 // ---------- Routen ----------
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (limited(req.socket.remoteAddress)) return send(res, 429, { error: 'Zu viele Anfragen' });
+  if (await G.route(req, res, p)) return;
 
   if (req.method === 'GET' && p === '/') {
     return send(res, 200, { name: 'Novara Backend', online: onlineCount(), capes: listCapes().length });
@@ -307,23 +305,18 @@ async function handle(req, res) {
     save();
     console.log(`[login] ${profile.name} (${uuid})`);
     econ(user);
-    let bonus = 0;
-    if (user.lastDaily !== today()) { user.lastDaily = today(); user.coins += DAILY_BONUS; bonus = DAILY_BONUS; save(); }
-    return send(res, 200, { coins: user.coins, dailyBonus: bonus, admin: ADMIN_UUIDS.has(uuid), token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
+    G.startSession(uuid);
+    const meNow = G.me(uuid);
+    return send(res, 200, { ...meNow, dailyBonus: 0, token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
 
   if (req.method === 'POST' && p === '/api/heartbeat') {
     const uuid = auth(req);
     if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
-    const now = Date.now();
-    lastSeen.set(uuid, now);
-    const u = data.users[uuid] && econ(data.users[uuid]);
-    if (u) {
-      const mins = Math.min(5, Math.floor((now - (u.lastCoinAt || now)) / 60000));
-      if (!u.lastCoinAt) u.lastCoinAt = now;
-      else if (mins >= 1) { u.coins += mins * COINS_PER_MIN; u.lastCoinAt += mins * 60000; if (now - u.lastCoinAt > 300000) u.lastCoinAt = now; save(); }
-    }
-    return send(res, 200, { ok: true, online: onlineCount(), coins: u ? u.coins : 0 });
+    const body = await readBody(req).catch(() => ({}));
+    lastSeen.set(uuid, Date.now());
+    const t = data.users[uuid] ? G.onlineTick(uuid, body && 'server' in body ? body.server : undefined) : null;
+    return send(res, 200, { ok: true, online: onlineCount(), coins: t ? t.coins : 0, earned: t ? t.earned : 0, progressMs: t ? t.progressMs : 0, stepMs: t ? t.stepMs : 0 });
   }
 
   if (req.method === 'POST' && p === '/api/users') {
@@ -340,7 +333,7 @@ async function handle(req, res) {
       const online = now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
       const u = data.users[id];
       users[raw] = online
-        ? { online, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null }
+        ? { online, name: u.name || null, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null, ...G.publicInfo(id) }
         : { online: false };
     }
     return send(res, 200, { users, online: onlineCount() });
@@ -356,7 +349,7 @@ async function handle(req, res) {
     const id = normUuid(cm[1]);
     const u = id && data.users[id];
     if (!u) return send(res, 200, {});
-    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null });
+    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null, ...G.publicInfo(id) });
   }
 
   if (req.method === 'GET' && p === '/api/catalog') {

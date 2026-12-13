@@ -1,0 +1,488 @@
+'use strict';
+// Granit 2.0: Rollen, VIP, Tagesbelohnungen, Online-Coins, Shop mit Kategorien, Freunde, Anpassungen.
+// Wird von server.js eingebunden: route() gibt true zurueck, wenn die Anfrage hier beantwortet wurde.
+
+const DAY = 24 * 60 * 60 * 1000;
+const START_COINS = 200;
+const ONLINE_STEP_MS = 30 * 60 * 1000;   // alle 30 Minuten online ...
+const ONLINE_REWARD = 100;               // ... gibt es 100 Coins (VIP: 150)
+const VIP_ONLINE_BONUS = 1.5;
+const DAILY = [100, 150, 200, 250, 300, 400, 750]; // 7-Tage-Kalender, VIP bekommt das Doppelte
+const VIP_PRICES = { '30d': 5000, lifetime: 50000 };
+const ROLES = ['admin', 'mod', 'supporter'];
+const ROLE_NAMES = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter' };
+const MAX_FRIENDS = 100;
+
+// Was welche Rolle darf
+const PERMS = {
+  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip'],
+  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip'],
+  mod: ['users', 'broadcast', 'coins_small', 'news'],
+  supporter: ['users'],
+};
+
+// Nametag-Logos (Zeichen muessen in der Minecraft-Schrift vorhanden sein)
+const ICONS = [
+  { id: 'pickaxe', name: 'Spitzhacke', glyph: '⛏', price: 0 },
+  { id: 'star', name: 'Stern', glyph: '★', price: 300 },
+  { id: 'heart', name: 'Herz', glyph: '❤', price: 300 },
+  { id: 'note', name: 'Note', glyph: '♫', price: 300 },
+  { id: 'sun', name: 'Sonne', glyph: '☀', price: 300 },
+  { id: 'flower', name: 'Blume', glyph: '✿', price: 300 },
+  { id: 'snowman', name: 'Schneemann', glyph: '☃', price: 400 },
+  { id: 'clover', name: 'Kleeblatt', glyph: '☘', price: 400 },
+  { id: 'anchor', name: 'Anker', glyph: '⚓', price: 400 },
+  { id: 'plane', name: 'Flieger', glyph: '✈', price: 400 },
+  { id: 'yinyang', name: 'Yin & Yang', glyph: '☯', price: 500 },
+  { id: 'lightning', name: 'Blitz', glyph: '⚡', price: 500 },
+  { id: 'swords', name: 'Schwerter', glyph: '⚔', price: 500 },
+  { id: 'skull', name: 'Totenkopf', glyph: '☠', price: 600 },
+  { id: 'diamond', name: 'Diamant', glyph: '◆', price: 800 },
+  { id: 'spade', name: 'Pik', glyph: '♠', price: 800 },
+  { id: 'sparkle', name: 'Funkeln', glyph: '✦', price: 1000 },
+  { id: 'crown', name: 'Krone', glyph: '♛', price: 1500 },
+  { id: 'vip', name: 'VIP-Stern', glyph: '✪', price: 0, vipOnly: true },
+];
+
+// Preise fuer Cosmetics. Nicht aufgefuehrte IDs kosten DEFAULT_PRICE; 0 = kostenlos fuer alle.
+const DEFAULT_PRICE = { hats: 400, wings: 1200, pets: 800, auras: 600, trails: 500, capes: 600 };
+const PRICES = {
+  hats: { cap: 0, partyhat: 0, catears: 0, santa: 200, bunnyears: 200, headphones: 300, flowercrown: 300, antenna: 300, chefhat: 300, tophat: 500, horns: 600, viking: 600, wizard: 700, halo: 800, crown: 1500 },
+  wings: { butterfly: 0, bat: 800, fairy: 900, angel: 1200, ice: 1200, demon: 1500, dragon: 2000, phoenix: 2500, mech: 3000 },
+  pets: { chicken: 0, rabbit: 0, pig: 300, sheep: 300, cat: 500, dog: 500, frog: 500, turtle: 600, bee: 600, parrot: 700, fox: 800, axolotl: 900, panda: 900, ocelot: 900, goat: 900, armadillo: 1000, bat: 1000, mooshroom: 1200, camel: 1200, snowgolem: 1200, allay: 1500, strider: 1500, sniffer: 2000, vex: 2000 },
+  auras: { hearts: 0, notes: 0, snow: 300, happy: 300, stars: 500, cherry: 600, glow: 600, sparks: 700, magic: 800, flames: 900, totem: 1000, portal: 1000, souls: 1200, sculk: 1500 },
+  trails: { cloud: 0, bubbles: 0, snow: 300, hearts: 400, notes: 400, cherry: 500, stars: 600, flame: 700, enchant: 800, soul: 900 },
+  capes: { novara: 0, schachbrett: 0, forest: 300, ocean: 300, sunset: 400, midnight: 400, eis: 500, tarnmuster: 500, gold: 800, kirschbluete: 800, weihnachten: 800, regenbogen: 1000, sternennacht: 1000, feuer: 1200, lava: 1500, blitz: 1500, matrix: 1500, galaxie: 1800, aurora: 2000, puls: 2000, schneefall: 2000 },
+};
+const VIP_ITEMS = { capes: ['vip'] }; // nur mit VIP
+
+const COLORS = ['', '#E8833A', '#F5B041', '#E5484D', '#FF6BB5', '#B57BFF', '#5B8CFF', '#3DD6F5', '#3DDC84', '#A6E22E', '#FFFFFF', '#8F9098', '#2B2B2B'];
+
+const SLOT_CAT = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
+const CAT_NAMES = { emotes: 'Emotes', hats: 'Hüte', wings: 'Flügel', pets: 'Haustiere', auras: 'Auren', trails: 'Spuren', capes: 'Capes', icons: 'Nametag-Logos', vip: 'VIP' };
+
+const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+
+function create(ctx) {
+  const { data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, ONLINE_WINDOW_MS, allowed } = ctx;
+  const servers = new Map(); // uuid -> { address, at }
+
+  // ---------- Grundlagen ----------
+  function econ(u) {
+    if (typeof u.coins !== 'number') u.coins = START_COINS;
+    if (!Array.isArray(u.emotes)) u.emotes = ['wave'];
+    if (!u.owned || typeof u.owned !== 'object') {
+      // Umstellung: was jemand vorher trug, behaelt er
+      u.owned = {};
+      for (const [slot, cat] of Object.entries(SLOT_CAT)) if (u[slot]) u.owned[cat] = [u[slot]];
+    }
+    for (const cat of Object.values(SLOT_CAT).concat('icons')) if (!Array.isArray(u.owned[cat])) u.owned[cat] = [];
+    if (!u.icon) u.icon = 'pickaxe';
+    if (!u.custom || typeof u.custom !== 'object') u.custom = {};
+    if (!u.daily || typeof u.daily !== 'object') u.daily = { streak: 0, last: null };
+    if (!Array.isArray(u.friends)) u.friends = [];
+    if (!Array.isArray(u.friendIn)) u.friendIn = [];
+    if (!Array.isArray(u.friendOut)) u.friendOut = [];
+    if (typeof u.onlineMs !== 'number') u.onlineMs = 0;
+    return u;
+  }
+  const user = (id) => (id && data.users[id] ? econ(data.users[id]) : null);
+  const isOnline = (id) => Date.now() - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
+
+  function vipActive(u) {
+    if (!u || !u.vip) return false;
+    return !!u.vip.lifetime || (u.vip.until || 0) > Date.now();
+  }
+  function roleOf(id) {
+    if (ADMIN_UUIDS.has(id)) return 'owner';
+    const u = data.users[id];
+    return u && ROLES.includes(u.role) ? u.role : null;
+  }
+  function can(req, perm) {
+    const h = req.headers.authorization || '';
+    if (ADMIN_KEY && h === `Bearer ${ADMIN_KEY}`) return true;
+    const id = auth(req);
+    const r = id && roleOf(id);
+    return !!r && PERMS[r].includes(perm);
+  }
+  function findUser(target) {
+    const t = String(target || '').trim();
+    const id = normUuid(t);
+    if (id && data.users[id]) return id;
+    const low = t.toLowerCase();
+    return Object.keys(data.users).find((k) => String(data.users[k].name || '').toLowerCase() === low) || null;
+  }
+
+  // ---------- Preise / Besitz ----------
+  function priceOf(cat, id) {
+    if (cat === 'icons') { const i = ICONS.find((x) => x.id === id); return i ? i.price : null; }
+    if (cat === 'emotes') { const e = EMOTES.find((x) => x.id === id); return e ? e.price : null; }
+    const p = PRICES[cat] && PRICES[cat][id];
+    return typeof p === 'number' ? p : DEFAULT_PRICE[cat];
+  }
+  function vipOnly(cat, id) {
+    if (cat === 'icons') { const i = ICONS.find((x) => x.id === id); return !!(i && i.vipOnly); }
+    return !!(VIP_ITEMS[cat] && VIP_ITEMS[cat].includes(id));
+  }
+  function owns(u, cat, id, uuid) {
+    if (cat === 'emotes') return u.emotes.includes(id);
+    if (vipOnly(cat, id)) return vipActive(u);
+    if (cat === 'icons' && vipActive(u)) return true; // VIP: alle Logos
+    if (priceOf(cat, id) === 0) return true;
+    if (cat !== 'icons' && cat !== 'capes') {
+      const item = (CATALOG[cat] || []).find((c) => c.id === id);
+      if (item && item.owners) return allowed(item, uuid); // exklusive Sachen
+    }
+    return u.owned[cat].includes(id);
+  }
+  function itemsOf(cat, uuid) {
+    if (cat === 'emotes') return EMOTES.map((e) => ({ id: e.id, name: e.name }));
+    if (cat === 'icons') return ICONS.map((i) => ({ id: i.id, name: i.name, glyph: i.glyph }));
+    if (cat === 'capes') {
+      const list = listCapes().map((c) => ({ id: c.id, name: c.name, animated: c.animated }));
+      return list;
+    }
+    return (CATALOG[cat] || []).filter((i) => allowed(i, uuid)).map((i) => ({ id: i.id, name: i.name, exclusive: !!i.owners }));
+  }
+  function equippedIn(u, cat) {
+    if (cat === 'icons') return u.icon;
+    const slot = Object.keys(SLOT_CAT).find((s) => SLOT_CAT[s] === cat);
+    return slot ? u[slot] || null : null;
+  }
+
+  // ---------- Oeffentliche Darstellung (Nametag, Tabliste) ----------
+  function iconGlyph(u) {
+    const i = ICONS.find((x) => x.id === u.icon);
+    if (!i || (!owns(u, 'icons', i.id))) return '⛏';
+    return i.glyph;
+  }
+  function publicInfo(id) {
+    const u = user(id);
+    if (!u) return null;
+    const r = roleOf(id);
+    return {
+      icon: iconGlyph(u), role: r, roleName: r ? ROLE_NAMES[r] : null, vip: vipActive(u),
+      hatColor: u.custom.hatColor || null, wingsColor: u.custom.wingsColor || null, petName: u.custom.petName || null,
+    };
+  }
+
+  // ---------- Konto-Uebersicht ----------
+  function dailyState(u) {
+    const t = today();
+    const y = today(Date.now() - DAY);
+    const claimedToday = u.daily.last === t;
+    const continues = u.daily.last === y || claimedToday;
+    const streak = continues ? u.daily.streak : 0;
+    const nextDay = claimedToday ? streak : (streak % DAILY.length) + 1; // 1..7
+    return { claimedToday, streak, nextDay, rewards: DAILY.map((c) => (vipActive(u) ? c * 2 : c)) };
+  }
+  function me(id) {
+    const u = user(id);
+    const r = roleOf(id);
+    return {
+      uuid: id, name: u.name, coins: u.coins,
+      vip: { active: vipActive(u), lifetime: !!(u.vip && u.vip.lifetime), until: u.vip && !u.vip.lifetime ? u.vip.until || null : null, prices: VIP_PRICES },
+      role: r, roleName: r ? ROLE_NAMES[r] : null, perms: r ? PERMS[r] : [], admin: !!r && PERMS[r].includes('roles'),
+      daily: dailyState(u),
+      online: { stepMs: ONLINE_STEP_MS, progressMs: u.onlineMs, reward: Math.round(ONLINE_REWARD * (vipActive(u) ? VIP_ONLINE_BONUS : 1)) },
+      icon: u.icon, iconGlyph: iconGlyph(u), custom: u.custom, colors: COLORS,
+      showServer: u.showServer !== false,
+      friendRequests: u.friendIn.length,
+    };
+  }
+
+  // ---------- Online-Zeit (wird vom Heartbeat aufgerufen) ----------
+  function onlineTick(id, server) {
+    const u = user(id);
+    if (!u) return null;
+    const now = Date.now();
+    const gap = now - (u.lastBeat || now);
+    u.lastBeat = now;
+    if (gap > 0) u.onlineMs += Math.min(gap, 2 * 60 * 1000); // Luecken (Spiel zu) zaehlen nicht
+    let earned = 0;
+    while (u.onlineMs >= ONLINE_STEP_MS) {
+      u.onlineMs -= ONLINE_STEP_MS;
+      const c = Math.round(ONLINE_REWARD * (vipActive(u) ? VIP_ONLINE_BONUS : 1));
+      u.coins += c; earned += c;
+    }
+    if (server !== undefined) {
+      const s = String(server || '').slice(0, 80);
+      if (s) servers.set(id, { address: s, at: now }); else servers.delete(id);
+    }
+    save();
+    return { coins: u.coins, earned, progressMs: u.onlineMs, stepMs: ONLINE_STEP_MS };
+  }
+  function startSession(id) {
+    const u = user(id);
+    if (u) { u.lastBeat = Date.now(); save(); }
+  }
+
+  // ---------- Freunde ----------
+  function friendEntry(fid, viewer) {
+    const f = user(fid);
+    if (!f) return null;
+    const online = isOnline(fid);
+    const srv = servers.get(fid);
+    const showServer = f.showServer !== false && online && srv && Date.now() - srv.at < 5 * 60 * 1000;
+    return { uuid: fid, name: f.name || '?', online, lastSeen: lastSeen.get(fid) || null, server: showServer ? srv.address : null, ...publicInfo(fid) };
+  }
+  function unlink(a, b) {
+    const ua = user(a), ub = user(b);
+    if (ua) for (const k of ['friends', 'friendIn', 'friendOut']) ua[k] = ua[k].filter((x) => x !== b);
+    if (ub) for (const k of ['friends', 'friendIn', 'friendOut']) ub[k] = ub[k].filter((x) => x !== a);
+  }
+
+  // ---------- Routen ----------
+  async function route(req, res, p) {
+    const M = req.method;
+    const needUser = () => { const id = auth(req); return id && data.users[id] ? id : null; };
+
+    if (M === 'GET' && p === '/api/me') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      return send(res, 200, me(id)), true;
+    }
+
+    // Shop mit Kategorien (alte Clients lesen weiter "emotes")
+    if (M === 'GET' && p === '/api/shop') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const cats = ['emotes', 'capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons'].map((cat) => ({
+        id: cat, name: CAT_NAMES[cat],
+        items: itemsOf(cat, id).map((it) => ({ ...it, price: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
+      }));
+      const r = roleOf(id);
+      return send(res, 200, {
+        coins: u.coins, admin: !!r && PERMS[r].includes('roles'), role: r,
+        emotes: EMOTES.map((e) => ({ ...e, owned: u.emotes.includes(e.id) })),
+        categories: cats, vip: me(id).vip,
+      }), true;
+    }
+    if (M === 'POST' && p === '/api/shop/buy') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const cat = String(b.category || 'emotes');
+      const item = String(b.id || '');
+      if (cat === 'vip') {
+        const price = VIP_PRICES[item];
+        if (!price) return send(res, 404, { error: 'Unbekannter VIP-Pass' }), true;
+        if (u.vip && u.vip.lifetime) return send(res, 400, { error: 'Du hast schon VIP auf Lebenszeit' }), true;
+        if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
+        u.coins -= price;
+        if (item === 'lifetime') u.vip = { lifetime: true };
+        else u.vip = { until: Math.max(Date.now(), (u.vip && u.vip.until) || 0) + 30 * DAY };
+        save();
+        console.log(`[shop] ${u.name} kauft VIP ${item}`);
+        return send(res, 200, { ok: true, coins: u.coins, vip: me(id).vip }), true;
+      }
+      if (!CAT_NAMES[cat]) return send(res, 400, { error: 'Unbekannte Kategorie' }), true;
+      if (!itemsOf(cat, id).some((x) => x.id === item)) return send(res, 404, { error: 'Unbekannter Artikel' }), true;
+      if (vipOnly(cat, item)) return send(res, 400, { error: 'Nur mit VIP' }), true;
+      if (owns(u, cat, item, id)) return send(res, 400, { error: 'Schon gekauft' }), true;
+      const price = priceOf(cat, item);
+      if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
+      u.coins -= price;
+      if (cat === 'emotes') u.emotes.push(item); else u.owned[cat].push(item);
+      save();
+      console.log(`[shop] ${u.name} kauft ${cat}/${item} (${price})`);
+      return send(res, 200, { ok: true, coins: u.coins }), true;
+    }
+
+    // Cosmetics anlegen: nur Gekauftes
+    if (M === 'POST' && p === '/api/cosmetics') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      for (const [slot, cat] of Object.entries(SLOT_CAT)) {
+        if (!(slot in b)) continue;
+        const value = String(b[slot] || '');
+        if (value) {
+          if (!itemsOf(cat, id).some((x) => x.id === value)) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` }), true;
+          if (!owns(u, cat, value, id)) return send(res, 403, { error: `Noch nicht gekauft – im Shop für ${priceOf(cat, value)} Coins` }), true;
+        }
+        u[slot] = value || null;
+      }
+      save();
+      return send(res, 200, { ok: true, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null }), true;
+    }
+
+    if (M === 'POST' && p === '/api/daily/claim') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const st = dailyState(u);
+      if (st.claimedToday) return send(res, 400, { error: 'Heute schon abgeholt – morgen gibt es mehr!' }), true;
+      const day = st.nextDay;
+      const amount = st.rewards[day - 1];
+      u.coins += amount;
+      u.daily = { streak: day, last: today() };
+      save();
+      return send(res, 200, { ok: true, day, amount, coins: u.coins, daily: dailyState(u) }), true;
+    }
+
+    if (M === 'POST' && p === '/api/me/icon') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const icon = String(b.icon || 'pickaxe');
+      if (!ICONS.some((i) => i.id === icon)) return send(res, 404, { error: 'Unbekanntes Logo' }), true;
+      if (!owns(u, 'icons', icon)) return send(res, 403, { error: vipOnly('icons', icon) ? 'Nur mit VIP' : 'Noch nicht gekauft' }), true;
+      u.icon = icon; save();
+      return send(res, 200, { ok: true, icon, iconGlyph: iconGlyph(u) }), true;
+    }
+    if (M === 'POST' && p === '/api/me/custom') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      for (const k of ['hatColor', 'wingsColor']) {
+        if (!(k in b)) continue;
+        const c = String(b[k] || '');
+        if (c && !/^#[0-9A-Fa-f]{6}$/.test(c)) return send(res, 400, { error: 'Ungültige Farbe' }), true;
+        u.custom[k] = c || null;
+      }
+      if ('petName' in b) u.custom.petName = String(b.petName || '').replace(/[§\n\r]/g, '').trim().slice(0, 20) || null;
+      if ('showServer' in b) u.showServer = !!b.showServer;
+      save();
+      return send(res, 200, { ok: true, custom: u.custom, showServer: u.showServer !== false }), true;
+    }
+
+    // ---- Freunde ----
+    if (M === 'GET' && p === '/api/friends') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const friends = u.friends.map((f) => friendEntry(f, id)).filter(Boolean)
+        .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+      const small = (f) => { const x = user(f); return x ? { uuid: f, name: x.name || '?' } : null; };
+      return send(res, 200, { friends, incoming: u.friendIn.map(small).filter(Boolean), outgoing: u.friendOut.map(small).filter(Boolean) }), true;
+    }
+    if (M === 'POST' && p.startsWith('/api/friends/')) {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const action = p.slice('/api/friends/'.length);
+      const other = findUser(b.name || b.uuid);
+      if (!other) return send(res, 404, { error: 'Spieler nicht gefunden – er muss Granit schon einmal genutzt haben' }), true;
+      if (other === id) return send(res, 400, { error: 'Das bist du selbst' }), true;
+      const o = user(other);
+      if (action === 'add') {
+        if (u.friends.includes(other)) return send(res, 400, { error: `${o.name} ist schon dein Freund` }), true;
+        if (u.friends.length >= MAX_FRIENDS) return send(res, 400, { error: 'Freundesliste ist voll' }), true;
+        if (u.friendIn.includes(other)) { // Gegenseitig -> sofort Freunde
+          unlink(id, other); u.friends.push(other); o.friends.push(id); save();
+          return send(res, 200, { ok: true, status: 'friends', name: o.name }), true;
+        }
+        if (!u.friendOut.includes(other)) u.friendOut.push(other);
+        if (!o.friendIn.includes(id)) o.friendIn.push(id);
+        save();
+        return send(res, 200, { ok: true, status: 'sent', name: o.name }), true;
+      }
+      if (action === 'accept') {
+        if (!u.friendIn.includes(other)) return send(res, 400, { error: 'Keine Anfrage von diesem Spieler' }), true;
+        unlink(id, other); u.friends.push(other); o.friends.push(id); save();
+        return send(res, 200, { ok: true, status: 'friends', name: o.name }), true;
+      }
+      if (action === 'decline' || action === 'remove' || action === 'cancel') {
+        unlink(id, other); save();
+        return send(res, 200, { ok: true, status: 'removed', name: o.name }), true;
+      }
+      return send(res, 404, { error: 'Unbekannte Aktion' }), true;
+    }
+
+    // ---- Team / Admin ----
+    if (p.startsWith('/api/admin/') && p !== '/api/admin/check') {
+      const now = Date.now();
+      const actor = auth(req);
+      const actorRole = actor ? roleOf(actor) : (ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}` ? 'owner' : null);
+      if (!actorRole) return send(res, 403, { error: 'Kein Zugriff' }), true;
+      if (M === 'GET' && p === '/api/admin/users') {
+        if (!can(req, 'users')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const list = Object.keys(data.users).map((uid) => {
+          const u = user(uid);
+          const r = roleOf(uid);
+          return {
+            uuid: uid, name: u.name || '?', coins: u.coins, emotes: u.emotes.length, online: isOnline(uid),
+            lastSeen: lastSeen.get(uid) || null, discord: u.discord ? u.discord.name : null,
+            role: r, roleName: r ? ROLE_NAMES[r] : null, admin: r === 'owner' || r === 'admin', vip: vipActive(u), vipLifetime: !!(u.vip && u.vip.lifetime),
+          };
+        }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+        return send(res, 200, { users: list, online: list.filter((x) => x.online).length, total: list.length, myRole: actorRole, perms: PERMS[actorRole] }), true;
+      }
+      const body = M === 'POST' ? await readBody(req) : {};
+      if (M === 'POST' && p === '/api/admin/coins') {
+        const full = can(req, 'coins');
+        if (!full && !can(req, 'coins_small')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const tid = findUser(body.target);
+        if (!tid) return send(res, 404, { error: 'Spieler nicht gefunden' }), true;
+        const u = user(tid);
+        const amt = Math.round(Number(body.amount) || 0);
+        if (!full && (body.mode === 'set' || amt < 0 || amt > 1000)) return send(res, 403, { error: 'Moderatoren dürfen nur bis zu 1000 Coins geben' }), true;
+        u.coins = Math.max(0, body.mode === 'set' ? amt : u.coins + amt);
+        save();
+        console.log(`[team] Coins ${u.name}: ${u.coins}`);
+        return send(res, 200, { ok: true, name: u.name, coins: u.coins }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/grant') {
+        if (!can(req, 'grant')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const tid = findUser(body.target);
+        if (!tid) return send(res, 404, { error: 'Spieler nicht gefunden' }), true;
+        const u = user(tid);
+        const cat = String(body.category || 'emotes');
+        const what = body.emote !== undefined ? body.emote : body.id;
+        if (cat === 'all') {
+          for (const e of EMOTES) if (!u.emotes.includes(e.id)) u.emotes.push(e.id);
+          for (const c of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons']) for (const it of itemsOf(c, tid)) if (!u.owned[c].includes(it.id) && !vipOnly(c, it.id)) u.owned[c].push(it.id);
+        } else if (cat === 'emotes') {
+          const ids = what === '*' ? EMOTES.map((e) => e.id) : [String(what)];
+          for (const e of ids) if (EMOTES.some((x) => x.id === e) && !u.emotes.includes(e)) u.emotes.push(e);
+        } else if (CAT_NAMES[cat] && cat !== 'vip') {
+          const ids = what === '*' ? itemsOf(cat, tid).map((x) => x.id) : [String(what)];
+          for (const e of ids) if (itemsOf(cat, tid).some((x) => x.id === e) && !u.owned[cat].includes(e)) u.owned[cat].push(e);
+        } else return send(res, 400, { error: 'Unbekannte Kategorie' }), true;
+        save();
+        return send(res, 200, { ok: true, name: u.name, emotes: u.emotes.length }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/broadcast') {
+        if (!can(req, 'broadcast')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const text = String(body.text || '').trim().slice(0, 200);
+        if (!text) return send(res, 400, { error: 'Text fehlt' }), true;
+        ctx.setBroadcast({ text, at: now });
+        console.log(`[team] Durchsage: ${text}`);
+        return send(res, 200, { ok: true }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/role') {
+        if (!can(req, 'roles')) return send(res, 403, { error: 'Nur Admins dürfen Rollen vergeben' }), true;
+        const tid = findUser(body.target);
+        if (!tid) return send(res, 404, { error: 'Spieler nicht gefunden' }), true;
+        if (ADMIN_UUIDS.has(tid)) return send(res, 400, { error: 'Inhaber kann man nicht ändern' }), true;
+        const role = String(body.role || '');
+        if (role === 'admin' && actorRole !== 'owner') return send(res, 403, { error: 'Nur der Inhaber kann Admins ernennen' }), true;
+        if (roleOf(tid) === 'admin' && actorRole !== 'owner') return send(res, 403, { error: 'Nur der Inhaber kann Admins ändern' }), true;
+        const u = user(tid);
+        if (!role || role === 'none') delete u.role;
+        else if (ROLES.includes(role)) u.role = role;
+        else return send(res, 400, { error: 'Rolle muss admin, mod oder supporter sein' }), true;
+        save();
+        console.log(`[team] ${u.name} -> ${u.role || 'keine Rolle'}`);
+        return send(res, 200, { ok: true, name: u.name, role: u.role || null, roleName: u.role ? ROLE_NAMES[u.role] : null }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/vip') {
+        if (!can(req, 'vip')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const tid = findUser(body.target);
+        if (!tid) return send(res, 404, { error: 'Spieler nicht gefunden' }), true;
+        const u = user(tid);
+        const mode = String(body.mode || '');
+        if (mode === 'lifetime') u.vip = { lifetime: true };
+        else if (mode === '30d') u.vip = { until: Math.max(Date.now(), (u.vip && !u.vip.lifetime && u.vip.until) || 0) + 30 * DAY };
+        else if (mode === 'remove') delete u.vip;
+        else return send(res, 400, { error: 'mode muss 30d, lifetime oder remove sein' }), true;
+        save();
+        return send(res, 200, { ok: true, name: u.name, vip: vipActive(u) }), true;
+      }
+      return send(res, 404, { error: 'Unbekannte Team-Aktion' }), true;
+    }
+    return false;
+  }
+
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS };
+}
+
+module.exports = { create, ICONS, PRICES, DAILY, VIP_PRICES };

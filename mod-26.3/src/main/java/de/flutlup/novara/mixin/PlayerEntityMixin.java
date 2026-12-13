@@ -20,7 +20,7 @@ public abstract class PlayerEntityMixin {
         if (!self.level().isClientSide()) return;
         if (!ModuleManager.on(BadgeModule.class) || !ModuleManager.get(BadgeModule.class).nametag.isOn()) return;
         if (CosmeticsManager.isNovaraUser(self.getUUID())) {
-            cir.setReturnValue(Component.literal("⛏ ").withStyle(ChatFormatting.GOLD).append(cir.getReturnValue()));
+            cir.setReturnValue(de.flutlup.novara.social.NameTags.decorate(self.getUUID(), cir.getReturnValue(), ModuleManager.get(BadgeModule.class).roles.isOn()));
         }
     }
 }

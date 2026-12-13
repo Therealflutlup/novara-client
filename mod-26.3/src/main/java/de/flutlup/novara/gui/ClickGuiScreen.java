@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 /** Hauptmenue des Clients (Rechte Shift-Taste). */
 public class ClickGuiScreen extends Screen {
     private static Category selected = Category.HUD;
+    private static boolean granitTab;
     private static final Set<Module> EXPANDED = new HashSet<>();
 
     private final List<Region> regions = new ArrayList<>();
@@ -65,9 +66,9 @@ public class ClickGuiScreen extends Screen {
     private void renderPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         regions.clear();
 
-        int w = Math.min(470, width - 20), h = Math.min(320, height - 20);
+        int w = Math.min(500, width - 20), h = Math.min(330, height - 20);
         int x = (width - w) / 2, y = (height - h) / 2;
-        int side = 118;
+        int side = 124;
 
         // Fenster
         ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x60000000);
@@ -80,42 +81,71 @@ public class ClickGuiScreen extends Screen {
         ctx.text(font, "CLIENT", x + 12 + font.width("GRANIT "), y + 12, Theme.TEXT, true);
 
         // Kategorien
-        int cy = y + 34;
+        int cy = y + 30;
+        sideLabel(ctx, "MODULE", x + 12, cy);
+        cy += 11;
         for (Category c : Category.values()) {
-            boolean sel = c == selected;
-            boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 18);
-            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF3A2A1F);
-            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 18, 0xFF1A1B1F);
-            if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 15, Theme.ACCENT);
-            ctx.text(font, c.title, x + 14, cy + 5, sel ? Theme.TEXT : Theme.MUTED, false);
+            boolean sel = c == selected && !granitTab;
+            boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 16);
+            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF3A2A1F);
+            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF1A1B1F);
+            if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 13, Theme.ACCENT);
+            sideText(ctx, c.title, x + 14, cy + 4, sel ? Theme.TEXT : Theme.MUTED);
             final Category cat = c;
-            regions.add(new Region(x + 6, cy, side - 12, 18, b -> { selected = cat; scroll = 0; }));
-            cy += 21;
+            regions.add(new Region(x + 6, cy, side - 12, 16, b -> { selected = cat; scroll = 0; granitTab = false; }));
+            cy += 18;
         }
 
-        // Aktionen unten in der Seitenleiste
-        int by = y + h - 4;
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Screenshots", mouseX, mouseY,
-                () -> {
-                    java.io.File dir = new java.io.File(minecraft.gameDirectory, "screenshots");
-                    dir.mkdirs();
-                    de.flutlup.novara.util.Files2.open(dir);
-                });
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "⚡ FPS-Boost", mouseX, mouseY, () -> {
+        // Granit-Bereich
+        cy += 6;
+        sideLabel(ctx, "GRANIT", x + 12, cy);
+        cy += 11;
+        cy = sideEntry(ctx, x, cy, side, "Shop", null, mouseX, mouseY, () -> open(new ShopScreen(this)));
+        cy = sideEntry(ctx, x, cy, side, "Belohnungen", de.flutlup.novara.social.Granit.dailyClaimed || !de.flutlup.novara.social.Granit.loaded ? null : "!", mouseX, mouseY, () -> open(new RewardsScreen(this)));
+        cy = sideEntry(ctx, x, cy, side, "★ VIP", null, mouseX, mouseY, () -> open(new VipScreen(this)));
+        int req = de.flutlup.novara.social.Granit.incoming().size();
+        cy = sideEntry(ctx, x, cy, side, "Freunde", req > 0 ? String.valueOf(req) : null, mouseX, mouseY, () -> open(new FriendsScreen(this)));
+        cy = sideEntry(ctx, x, cy, side, "Mein Profil", null, mouseX, mouseY, () -> open(new AccountScreen(this)));
+        cy = sideEntry(ctx, x, cy, side, "Cosmetics", null, mouseX, mouseY, () -> open(new CosmeticsScreen(this)));
+        if (de.flutlup.novara.social.Granit.isTeam()) {
+            cy = sideEntry(ctx, x, cy, side, "Team-Panel", null, mouseX, mouseY, () -> open(new TeamScreen(this)));
+        }
+
+        // Werkzeuge unten (kompakt in einer Reihe)
+        int by = y + h - 22, bw = (side - 12 - 4) / 3;
+        sideButton(ctx, x + 6, by, bw, "HUD", mouseX, mouseY, () -> open(new HudEditorScreen(this)));
+        sideButton(ctx, x + 8 + bw, by, bw, "⚡ FPS", mouseX, mouseY, () -> {
             FpsBoost.apply();
             showToast("FPS-Boost angewendet");
         });
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Cosmetics", mouseX, mouseY, () -> minecraft.gui.setScreen(new CosmeticsScreen(this)));
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "Emote-Shop", mouseX, mouseY, () -> minecraft.gui.setScreen(new EmoteShopScreen(this)));
-        if (de.flutlup.novara.emote.EmoteManager.admin) {
-            by -= 20; sideButton(ctx, x + 6, by, side - 12, "Admin-Panel", mouseX, mouseY, () -> minecraft.gui.setScreen(new AdminScreen(this)));
+        sideButton(ctx, x + 10 + bw * 2, by, bw, "Bilder", mouseX, mouseY, () -> {
+            java.io.File dir = new java.io.File(GAMEDIR, "screenshots");
+            dir.mkdirs();
+            de.flutlup.novara.util.Files2.open(dir);
+        });
+
+        // Kopfzeile rechts: Coins, VIP, Rolle
+        String coinsLabel = "● " + de.flutlup.novara.social.Granit.coinsText();
+        int chipX = x + w - 10 - sideWidth(coinsLabel) - 10;
+        Theme.roundRect(ctx, chipX, y + 8, sideWidth(coinsLabel) + 10, 14, 0xFF2A2116);
+        sideText(ctx, coinsLabel, chipX + 5, y + 11, Theme.ACCENT_2);
+        regions.add(new Region(chipX, y + 8, sideWidth(coinsLabel) + 10, 14, b -> open(new ShopScreen(this))));
+        if (de.flutlup.novara.social.Granit.vip) {
+            chipX -= 30;
+            Theme.roundRect(ctx, chipX, y + 8, 26, 14, 0xFF5A4410);
+            sideText(ctx, "VIP", chipX + 4, y + 11, 0xFFFFD45A);
         }
-        by -= 20; sideButton(ctx, x + 6, by, side - 12, "HUD bearbeiten", mouseX, mouseY, () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
+        if (de.flutlup.novara.social.Granit.roleName != null) {
+            String rn = de.flutlup.novara.social.Granit.roleName;
+            chipX -= sideWidth(rn) + 14;
+            Theme.roundRect(ctx, chipX, y + 8, sideWidth(rn) + 10, 14, 0xFF1F2230);
+            sideText(ctx, rn, chipX + 5, y + 11, de.flutlup.novara.social.Tags.roleColor(de.flutlup.novara.social.Granit.role));
+        }
 
         // Inhalt
         int cx = x + side + 8, cw = w - side - 16;
-        int top = y + 10;
-        viewHeight = h - 20;
+        int top = y + 28;
+        viewHeight = h - 38;
         ctx.enableScissor(cx, top, cx + cw, top + viewHeight);
         int ry = top - (int) scroll;
         for (Module m : ModuleManager.byCategory(selected)) {
@@ -144,6 +174,27 @@ public class ClickGuiScreen extends Screen {
         Theme.roundRect(ctx, x, y, w, 17, hover ? 0xFF3A2A1F : 0xFF1A1B1F);
         ctx.text(font, label, x + (w - font.width(label)) / 2, y + 5, Theme.TEXT, false);
         regions.add(new Region(x, y, w, 17, b -> action.run()));
+    }
+
+    // ---- kleine Hilfen fuer die Seitenleiste ----
+    private static final java.io.File GAMEDIR = net.minecraft.client.Minecraft.getInstance().gameDirectory;
+    private void open(Screen s) { minecraft.gui.setScreen(s); }
+    private void sideText(GuiGraphicsExtractor ctx, String s, int x, int y, int color) { ctx.text(font, s, x, y, color, false); }
+    private int sideWidth(String s) { return font.width(s); }
+    private void sideLabel(GuiGraphicsExtractor ctx, String s, int x, int y) { sideText(ctx, s, x, y, 0xFF5C5E66); }
+
+    private int sideEntry(GuiGraphicsExtractor ctx, int x, int cy, int side, String label, String badge, int mx, int my, Runnable r) {
+        boolean hover = Theme.inside(mx, my, x + 6, cy, side - 12, 16);
+        if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF1A1B1F);
+        sideText(ctx, label, x + 14, cy + 4, hover ? Theme.TEXT : 0xFFC9CBD1);
+        sideText(ctx, "›", x + side - 16, cy + 4, hover ? Theme.ACCENT : 0xFF45474E);
+        if (badge != null) {
+            int bw = Math.max(10, sideWidth(badge) + 6);
+            Theme.roundRect(ctx, x + side - 22 - bw, cy + 3, bw, 10, 0xFFE5484D);
+            sideText(ctx, badge, x + side - 22 - bw + (bw - sideWidth(badge)) / 2, cy + 4, 0xFFFFFFFF);
+        }
+        regions.add(new Region(x + 6, cy, side - 12, 16, b -> r.run()));
+        return cy + 18;
     }
 
     private void showToast(String text) { toast = text; toastUntil = System.currentTimeMillis() + 2000; }

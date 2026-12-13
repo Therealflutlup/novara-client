@@ -53,6 +53,8 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         UUID id = player.getUUID();
         CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(id);
         if (info == null) return;
+        final int hatTint = de.flutlup.novara.social.Tint.parse(info.hatColor());
+        final int wingTint = de.flutlup.novara.social.Tint.parse(info.wingsColor());
 
         RenderType layer = RenderTypes.entityTranslucent(WHITE);
 
@@ -64,7 +66,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
             float lift = state.headEquipment.isEmpty() ? 0f : -1.2f;
             matrices.translate(0, lift / 16f, 0);
             final List<CosmeticRegistry.Box> boxes = hat;
-            queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : boxes) box(vc, entry, b, light); });
+            queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : boxes) box(vc, entry, b, light, hatTint); });
             matrices.popPose();
         }
 
@@ -85,7 +87,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
                     for (CosmeticRegistry.Box b : wb) {
                         CosmeticRegistry.Box m = sd > 0 ? b
                                 : new CosmeticRegistry.Box(-b.x2(), b.y1(), b.z1(), -b.x1(), b.y2(), b.z2(), b.color(), b.glow());
-                        box(vc, entry, m, light);
+                        box(vc, entry, m, light, wingTint);
                     }
                 });
                 matrices.popPose();
@@ -94,11 +96,11 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
     }
 
     /** Quader in Pixel-Einheiten zeichnen, mit einfacher Schattierung je Seite. */
-    static void box(VertexConsumer vc, PoseStack.Pose e, CosmeticRegistry.Box b, int light) {
+    static void box(VertexConsumer vc, PoseStack.Pose e, CosmeticRegistry.Box b, int light, int tint) {
         float x1 = b.x1() / 16f, y1 = b.y1() / 16f, z1 = b.z1() / 16f;
         float x2 = b.x2() / 16f, y2 = b.y2() / 16f, z2 = b.z2() / 16f;
         int l = b.glow() ? 0xF000F0 : light;
-        int c = b.color();
+        int c = de.flutlup.novara.social.Tint.apply(b.color(), tint);
         // oben (y1 ist oben, da y nach unten zeigt)
         quad(vc, e, shade(c, 1.0f), l, 0, -1, 0, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2);
         quad(vc, e, shade(c, 0.55f), l, 0, 1, 0, x1, y2, z2, x2, y2, z2, x2, y2, z1, x1, y2, z1);

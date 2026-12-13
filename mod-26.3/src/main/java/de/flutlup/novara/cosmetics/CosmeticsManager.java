@@ -22,7 +22,15 @@ import net.minecraft.resources.Identifier;
  * Anmeldung ueber den offiziellen Mojang-Sessionserver, Online-Status, Capes.
  */
 public final class CosmeticsManager {
-    public record UserInfo(boolean online, String cape, String hat, String wings, String pet, String aura, String trail, long fetchedAt) {}
+    public record UserInfo(boolean online, String cape, String hat, String wings, String pet, String aura, String trail, long fetchedAt,
+                           String name, String icon, String role, String roleName, boolean vip, String hatColor, String wingsColor, String petName) {
+        UserInfo with(String slot, String v) {
+            return new UserInfo(online, slot.equals("cape") ? v : cape, slot.equals("hat") ? v : hat, slot.equals("wings") ? v : wings,
+                    slot.equals("pet") ? v : pet, slot.equals("aura") ? v : aura, slot.equals("trail") ? v : trail, System.currentTimeMillis(),
+                    name, icon, role, roleName, vip, hatColor, wingsColor, petName);
+        }
+        static UserInfo empty(boolean online, long t) { return new UserInfo(online, null, null, null, null, null, null, t, null, null, null, null, false, null, null, null); }
+    }
     public record CapeEntry(String id, String name) {}
     /** Ein Eintrag im Katalog: Typ (cape, hat, wings, pet, aura), ID und Anzeigename. */
     public record CatalogEntry(String slot, String id, String name) {}
@@ -83,6 +91,7 @@ public final class CosmeticsManager {
         }).thenAccept(res -> {
             token = res.get("token").getAsString();
             de.flutlup.novara.emote.EmoteManager.onLogin(res);
+            de.flutlup.novara.social.Granit.onLogin(res);
             status = Status.CONNECTED;
             statusText = "Verbunden";
             USERS.clear();
@@ -139,13 +148,13 @@ public final class CosmeticsManager {
         BackendClient.post("/api/cosmetics", body, token).thenAccept(res -> {
             if (mc.player == null) return;
             UUID me = mc.player.getUUID();
-            UserInfo o = USERS.getOrDefault(me, new UserInfo(true, null, null, null, null, null, null, 0));
-            String v = value.isEmpty() ? null : value;
-            USERS.put(me, new UserInfo(true,
-                    slot.equals("cape") ? v : o.cape(), slot.equals("hat") ? v : o.hat(),
-                    slot.equals("wings") ? v : o.wings(), slot.equals("pet") ? v : o.pet(),
-                    slot.equals("aura") ? v : o.aura(), slot.equals("trail") ? v : o.trail(), System.currentTimeMillis()));
-        }).exceptionally(e -> null);
+            UserInfo o = USERS.getOrDefault(me, UserInfo.empty(true, 0));
+            USERS.put(me, o.with(slot, value.isEmpty() ? null : value));
+        }).exceptionally(e -> {
+            Throwable c = e.getCause() != null ? e.getCause() : e;
+            de.flutlup.novara.social.Granit.notify("Cosmetics", String.valueOf(c.getMessage()).replaceAll(" \\(HTTP \\d+\\)$", ""));
+            return null;
+        });
     }
 
     public static String getOwn(String slot) {
@@ -173,12 +182,17 @@ public final class CosmeticsManager {
             return;
         }
         if (status != Status.CONNECTED) return;
+        de.flutlup.novara.social.Granit.tick();
         if (tickCounter % 1200 == 0) heartbeat();      // jede Minute
         if (tickCounter % 100 == 0) queryNow();          // alle 5 Sekunden neue Spieler pruefen
     }
 
     private static void heartbeat() {
-        BackendClient.post("/api/heartbeat", new JsonObject(), token).thenAccept(res -> {
+        JsonObject hb = new JsonObject();
+        String srv = de.flutlup.novara.social.Granit.showServer ? de.flutlup.novara.social.Platform.currentServer() : null;
+        hb.addProperty("server", srv == null ? "" : srv);
+        BackendClient.post("/api/heartbeat", hb, token).thenAccept(res -> {
+            de.flutlup.novara.social.Granit.onHeartbeat(res);
             if (res.has("online")) onlineCount = res.get("online").getAsInt();
             if (res.has("coins")) de.flutlup.novara.emote.EmoteManager.coins = res.get("coins").getAsInt();
         }).exceptionally(e -> {
@@ -211,9 +225,11 @@ public final class CosmeticsManager {
                 if (users.has(key)) {
                     JsonObject u = users.getAsJsonObject(key);
                     USERS.put(id, new UserInfo(u.get("online").getAsBoolean(), str(u, "cape"), str(u, "hat"),
-                            str(u, "wings"), str(u, "pet"), str(u, "aura"), str(u, "trail"), t));
+                            str(u, "wings"), str(u, "pet"), str(u, "aura"), str(u, "trail"), t,
+                            str(u, "name"), str(u, "icon"), str(u, "role"), str(u, "roleName"), u.has("vip") && u.get("vip").getAsBoolean(),
+                            str(u, "hatColor"), str(u, "wingsColor"), str(u, "petName")));
                 } else {
-                    USERS.put(id, new UserInfo(false, null, null, null, null, null, null, t));
+                    USERS.put(id, UserInfo.empty(false, t));
                 }
             }
             if (res.has("online")) onlineCount = res.get("online").getAsInt();
@@ -225,6 +241,15 @@ public final class CosmeticsManager {
         if (!o.has(k) || o.get(k).isJsonNull()) return null;
         String v = o.get(k).getAsString();
         return v.isEmpty() ? null : v;
+    }
+
+    /** Eigene Anzeige (Logo, Farben) sofort neu laden. */
+    public static void refreshSelf() {
+        if (mc.player == null) return;
+        UserInfo u = USERS.get(mc.player.getUUID());
+        if (u != null) USERS.put(mc.player.getUUID(), new UserInfo(u.online(), u.cape(), u.hat(), u.wings(), u.pet(), u.aura(), u.trail(), 0,
+                u.name(), u.icon(), u.role(), u.roleName(), u.vip(), u.hatColor(), u.wingsColor(), u.petName()));
+        mc.execute(CosmeticsManager::queryNow);
     }
 
     public static void onDisconnect() { USERS.clear(); }

@@ -25,7 +25,7 @@ echo "-> Node.js: $(node -v)"
 
 # 2) Dateien an festen Ort kopieren (data.json bleibt bei Updates erhalten)
 mkdir -p "$TARGET/capes"
-cp "$DIR/server.js" "$DIR/package.json" "$TARGET/"
+cp "$DIR"/*.js "$DIR/package.json" "$TARGET/"
 cp -n "$DIR"/capes/*.png "$TARGET/capes/" 2>/dev/null || true
 
 # 3) Admin-Passwort für News (einmalig erzeugen)
