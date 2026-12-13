@@ -11,6 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Quellcode entpacken
         run: |
+          # Nichts zu tun, wenn das Paket schon entpackt und geloescht wurde
+          if [ ! -f novara-src.tgz ]; then echo "Kein Paket – nichts zu tun"; exit 0; fi
           tar xzf novara-src.tgz
           git rm -q novara-src.tgz
           git config user.name "github-actions[bot]"
