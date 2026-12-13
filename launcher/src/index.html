@@ -224,7 +224,25 @@
           <button class="tab" data-slot="aura"><svg><use href="#i-aura"/></svg>Auren</button>
           <button class="tab" data-slot="trail"><svg><use href="#i-trail"/></svg>Spuren</button>
         </div>
-        <div id="cosm-grid" class="cosm-grid"></div>
+        <div class="cosm-wrap">
+          <div class="cosm-stage">
+            <canvas id="cosm-canvas" width="260" height="320"></canvas>
+            <div class="seg" id="cosm-anim">
+              <button class="active" data-canim="idle">Stehen</button>
+              <button data-canim="walk">Laufen</button>
+              <button data-canim="fly">Fliegen</button>
+            </div>
+            <div class="cosm-info">
+              <b id="cp-name">Dein Avatar</b>
+              <span class="muted small" id="cp-sub">So sehen dich alle Granit-Spieler.</span>
+            </div>
+            <div class="row cosm-actions">
+              <button class="btn" id="cp-reset">Zurücksetzen</button>
+              <button class="btn primary" id="cp-action" disabled>Anlegen</button>
+            </div>
+          </div>
+          <div id="cosm-grid" class="cosm-grid"></div>
+        </div>
       </section>
 
       <!-- GRANIT -->
@@ -408,8 +426,24 @@
   </div>
 </div>
 
+<div class="modal hidden" id="ask-modal">
+  <div class="modal-box small">
+    <h2 id="ask-title">Sicher?</h2>
+    <p class="muted" id="ask-text"></p>
+    <div class="row space">
+      <span></span>
+      <div class="row">
+        <button class="btn" id="ask-no">Abbrechen</button>
+        <button class="btn primary" id="ask-yes">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 <script src="vendor/skinview3d.bundle.js"></script>
+<script src="cosm-models.js"></script>
+<script src="cosm3d.js"></script>
 <script src="landscape.js"></script>
 <script src="renderer.js"></script>
 </body>

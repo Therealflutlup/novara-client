@@ -36,6 +36,22 @@ function esc(s) {
 }
 function errText(e) { return String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
 async function guard(fn) { try { return await fn(); } catch (e) { toast(errText(e), true, 9000); return undefined; } }
+/** Eigene Rueckfrage statt confirm() – der native Dialog sperrt in Electron danach Eingabefelder. */
+function ask(text, yes = 'OK', title = 'Bist du sicher?') {
+  return new Promise((resolve) => {
+    const m = $('#ask-modal');
+    $('#ask-title').textContent = title;
+    $('#ask-text').textContent = text;
+    $('#ask-yes').textContent = yes;
+    m.classList.remove('hidden');
+    const done = (v) => { m.classList.add('hidden'); $('#ask-yes').onclick = $('#ask-no').onclick = null; document.removeEventListener('keydown', key); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    $('#ask-yes').onclick = () => done(true);
+    $('#ask-no').onclick = () => done(false);
+    document.addEventListener('keydown', key);
+    setTimeout(() => $('#ask-yes').focus(), 0);
+  });
+}
 function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' Mio.' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd.' : String(n); }
 function selectedProfile() { return state.profiles.profiles.find((p) => p.id === state.profiles.selected) || state.profiles.profiles[0]; }
 function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : 'Vanilla'; }
@@ -312,7 +328,7 @@ $('#pm-save').onclick = () => guard(async () => {
     novara: $('#pm-novara').checked, performance: $('#pm-performance').checked, ram: Number($('#pm-ram').value), jvmArgs: $('#pm-jvm').value.trim(),
   };
   if (old && (old.version !== next.version || old.loader !== next.loader) && (old.mods || []).length) {
-    if (!confirm('Durch den Versionswechsel werden die eigenen Mods dieses Profils entfernt. Fortfahren?')) return;
+    if (!await ask('Durch den Versionswechsel werden die eigenen Mods dieses Profils entfernt. Fortfahren?')) return;
   }
   const saved = await api.profiles.save(next);
   state.profiles = await api.profiles.list();
@@ -322,7 +338,7 @@ $('#pm-save').onclick = () => guard(async () => {
   toast('Profil gespeichert');
 });
 $('#pm-delete').onclick = () => guard(async () => {
-  if (!confirm(`Profil „${editing.name}“ samt Spielordner wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
+  if (!await ask(`Profil „${editing.name}“ samt Spielordner wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
   state.profiles = await api.profiles.remove(editing.id);
   $('#profile-modal').classList.add('hidden');
   renderAll();
@@ -458,6 +474,9 @@ setInterval(() => {
 
 let cosmSlot = 'cape';
 let ownCosmetics = null;
+let cosmPreview = null; // { slot, id } – gerade anprobiert
+let viewerCosm = null;
+const SLOT_KEY = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
 
 $$('#cosm-tabs .tab').forEach((t) => t.addEventListener('click', () => {
   cosmSlot = t.dataset.slot;
@@ -465,24 +484,160 @@ $$('#cosm-tabs .tab').forEach((t) => t.addEventListener('click', () => {
   renderCosmetics();
 }));
 
+/** Was der Avatar gerade traegt: angelegte Cosmetics + das anprobierte Teil. */
+function wornCosmetics(withPreview) {
+  const c = { ...((ownCosmetics && typeof ownCosmetics === 'object') ? ownCosmetics : (currentSkin && currentSkin.cosmetics) || {}) };
+  if (withPreview && cosmPreview) c[cosmPreview.slot] = cosmPreview.id || null;
+  return c;
+}
+
+/** Cosmetics (Cape, Hut, Fluegel, Haustier, Aura, Spur) an einen 3D-Viewer haengen. */
+async function dressViewer(v, c) {
+  if (!v || !currentSkin) return;
+  c = c || {};
+  try {
+    if (c.cape) {
+      const data = await api.cosmetics.cape(c.cape).catch(() => null);
+      const frame = data ? await firstCapeFrame(data) : null;
+      if (frame) await v.loadCape(frame); else v.resetCape();
+    } else if (currentSkin.cape && !c.hasOwnProperty('cape')) {
+      await v.loadCape(await firstCapeFrame(currentSkin.cape));
+    } else v.resetCape();
+  } catch { /* Cape nicht ladbar */ }
+  if (window.Cosm3D) await Cosm3D.apply(v, c);
+}
+
+function refreshAvatars() {
+  const worn = wornCosmetics(false);
+  dressViewer(viewerHome, worn);
+  if (!previewBytes) dressViewer(viewerSkins, worn);
+  dressViewer(viewerCosm, wornCosmetics(true));
+}
+
+function initCosmViewer() {
+  if (viewerCosm || !window.skinview3d) return;
+  viewerCosm = makeViewer($('#cosm-canvas'), 260, 320);
+  if (!viewerCosm) return;
+  viewerCosm.autoRotate = false;
+  viewerCosm.zoom = 0.78;
+  viewerCosm.playerObject.rotation.y = Math.PI + 0.5; // leicht von hinten – Cape & Fluegel sichtbar
+  viewerCosm.controls.enableRotate = true;
+  $$('[data-canim]').forEach((b) => (b.onclick = () => {
+    $$('[data-canim]').forEach((x) => x.classList.toggle('active', x === b));
+    const map = { idle: 'IdleAnimation', walk: 'WalkingAnimation', fly: 'FlyingAnimation' };
+    viewerCosm.animation = new skinview3d[map[b.dataset.canim]]();
+  }));
+}
+
+async function updateCosmStage() {
+  if (!viewerCosm || !currentSkin) return;
+  if (viewerCosm._skinFor !== currentSkin) { await applySkin(viewerCosm, { ...currentSkin, cape: null }); viewerCosm._skinFor = currentSkin; }
+  await dressViewer(viewerCosm, wornCosmetics(true));
+  // Dreh die Figur passend zum Teil: Cape/Fluegel von hinten, sonst von vorne
+  const back = cosmPreview ? ['cape', 'wings'].includes(cosmPreview.slot) : true;
+  viewerCosm.playerObject.rotation.y = back ? Math.PI + 0.5 : 0.5;
+  updateCosmAction();
+}
+
+function cosmItemInfo(slot, id) {
+  const key = SLOT_KEY[slot];
+  const cat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
+  const info = cat ? cat.items.find((x) => x.id === id) : null;
+  const item = (overview && overview.catalog && (overview.catalog[key] || []).find((x) => x.id === id)) || null;
+  return { info, item };
+}
+
+function updateCosmAction() {
+  const btn = $('#cp-action');
+  const canSelect = !!state.account || !!granitData;
+  const own = wornCosmetics(false);
+  if (!cosmPreview) {
+    $('#cp-name').textContent = currentSkin ? currentSkin.name : 'Dein Avatar';
+    $('#cp-sub').textContent = 'Klick ein Cosmetic an, um es anzuprobieren.';
+    btn.textContent = 'Anlegen'; btn.disabled = true; btn.onclick = null;
+    $('#cp-reset').disabled = true;
+    return;
+  }
+  const { slot, id } = cosmPreview;
+  const { info, item } = cosmItemInfo(slot, id);
+  $('#cp-name').textContent = id ? (item ? item.name : id) : 'Nichts';
+  $('#cp-reset').disabled = false;
+  const worn = (own[slot] || '') === (id || '');
+  const locked = !!(id && info && !info.owned);
+  btn.onclick = null;
+  if (!canSelect) {
+    $('#cp-sub').textContent = 'Melde dich an, um zu kaufen oder anzulegen.';
+    btn.textContent = locked ? `Kaufen · ● ${fmtNum(info.price)}` : 'Anlegen';
+    btn.disabled = true;
+    return;
+  }
+  if (worn) {
+    $('#cp-sub').textContent = id ? 'Trägst du gerade.' : 'Nichts angelegt.';
+    btn.textContent = 'Angelegt ✓'; btn.disabled = true;
+    return;
+  }
+  if (locked && info.vipOnly) {
+    $('#cp-sub').textContent = 'Gibt es nur mit VIP.';
+    btn.textContent = 'VIP holen'; btn.disabled = false;
+    btn.onclick = () => showPage('granit');
+    return;
+  }
+  if (locked) {
+    const coins = granitData ? granitData.me.coins : 0;
+    $('#cp-sub').textContent = coins >= info.price ? `Du hast ● ${fmtNum(coins)} Coins.` : `Dir fehlen ● ${fmtNum(info.price - coins)} Coins.`;
+    btn.textContent = `Kaufen · ● ${fmtNum(info.price)}`;
+    btn.disabled = coins < info.price;
+    btn.onclick = () => buyAndWear(slot, id, info.price);
+    return;
+  }
+  $('#cp-sub').textContent = id ? 'Gehört dir schon.' : 'Legt das aktuelle Teil ab.';
+  btn.textContent = id ? 'Anlegen' : 'Ablegen';
+  btn.disabled = false;
+  btn.onclick = () => wearCosmetic(slot, id);
+}
+
+const wearCosmetic = (slot, id) => guard(async () => {
+  await api.cosmetics.select(slot, id);
+  ownCosmetics = { ...wornCosmetics(false), [slot]: id || null };
+  if (currentSkin) currentSkin.cosmetics = ownCosmetics;
+  quietCosmetics();
+  refreshAvatars();
+  updateCosmAction();
+  toast('Gespeichert – im Spiel sichtbar, sobald du verbunden bist');
+});
+
+const buyAndWear = (slot, id, price) => guard(async () => {
+  const { item } = cosmItemInfo(slot, id);
+  if (!(await ask(`„${item ? item.name : id}“ für ${fmtNum(price)} Coins kaufen und gleich anlegen?`, 'Kaufen', 'Kaufen?'))) return;
+  await api.granit('POST', '/api/shop/buy', { category: SLOT_KEY[slot], id });
+  await loadGranit(false);
+  toast('Gekauft!');
+  await wearCosmetic(slot, id);
+});
+
+$('#cp-reset').onclick = () => { cosmPreview = null; quietCosmetics(); updateCosmStage(); };
+
 async function renderCosmetics() {
+  initCosmViewer();
   if (!overview || !overview.catalog) {
     $('#cosm-grid').innerHTML = '<p class="muted">Der Granit-Dienst ist gerade nicht erreichbar.</p>';
+    updateCosmStage();
     return;
   }
   const canSelect = !!state.account || !!granitData;
   $('#cosm-hint').textContent = canSelect
-    ? 'Klick zum Anlegen. Gesperrtes kannst du mit Coins kaufen – alle Granit-Spieler sehen deine Auswahl.'
-    : 'Starte einmal das Spiel mit Granit oder melde dich an – dann kannst du hier auswählen und kaufen.';
+    ? 'Klick zum Anprobieren, dann anlegen oder mit Coins kaufen – alle Granit-Spieler sehen deine Auswahl.'
+    : 'Klick zum Anprobieren. Zum Kaufen und Anlegen melde dich an oder starte einmal das Spiel mit Granit.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
-  const own = (ownCosmetics || {})[cosmSlot] || '';
-  const key = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' }[cosmSlot];
+  const own = wornCosmetics(false)[cosmSlot] || '';
+  const key = SLOT_KEY[cosmSlot];
   $('#cosm-count').textContent = `${(overview.catalog[key] || []).length} verfügbar`;
   const shopCat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
   const shopInfo = {};
   if (shopCat) for (const it of shopCat.items) shopInfo[it.id] = it;
   const items = [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
-  $('#cosm-grid').innerHTML = items.map((it, idx) => {
+  const prev = cosmPreview && cosmPreview.slot === cosmSlot ? cosmPreview.id || '' : null;
+  $('#cosm-grid').innerHTML = items.map((it) => {
     let visual;
     if (!it.id) visual = '<div class="glyph" style="color:var(--dim)"><svg><use href="#i-none"/></svg></div>';
     else if (cosmSlot === 'cape') {
@@ -491,29 +646,26 @@ async function renderCosmetics() {
     const info = it.id ? shopInfo[it.id] : null;
     const locked = info && !info.owned;
     const price = locked ? (info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
-    return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''} ${locked ? 'locked' : ''}" data-id="${esc(it.id)}" data-price="${info ? info.price : 0}" data-locked="${locked ? 1 : 0}" data-vip="${info && info.vipOnly ? 1 : 0}" ${canSelect ? '' : 'disabled'}>
+    const cls = [it.id === own && canSelect ? 'selected' : '', locked ? 'locked' : '', prev !== null && prev === it.id ? 'previewing' : ''].join(' ');
+    return `<button class="citem ${cls}" data-id="${esc(it.id)}" title="Anprobieren">
       ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid canvas[data-cape]').forEach(drawCapePreview);
   if (!renderCosmetics._quiet) stagger('#cosm-grid .citem');
-  $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
-    if (b.dataset.locked === '1') {
-      if (b.dataset.vip === '1') { showPage('granit'); toast('Das gibt es nur mit VIP', true); return; }
-      const price = Number(b.dataset.price);
-      const coins = granitData ? granitData.me.coins : 0;
-      if (coins < price) { toast(`Dir fehlen ${fmtNum(price - coins)} Coins`, true); return; }
-      if (!confirm(`„${b.querySelector('b').textContent}“ für ${fmtNum(price)} Coins kaufen?`)) return;
-      await api.granit('POST', '/api/shop/buy', { category: key, id: b.dataset.id });
-      await loadGranit(false);
-      toast('Gekauft!');
-    }
-    await api.cosmetics.select(cosmSlot, b.dataset.id);
-    ownCosmetics = { ...(ownCosmetics || {}), [cosmSlot]: b.dataset.id || null };
-    quietCosmetics();
-    toast('Gespeichert – im Spiel sichtbar, sobald du verbunden bist');
-  })));
+  $$('#cosm-grid .citem').forEach((b) => {
+    b.onclick = () => {
+      cosmPreview = { slot: cosmSlot, id: b.dataset.id || '' };
+      $$('#cosm-grid .citem').forEach((x) => x.classList.toggle('previewing', x === b));
+      updateCosmStage();
+    };
+    // Doppelklick: direkt anlegen, wenn es einem schon gehoert
+    b.ondblclick = () => {
+      const info = shopInfo[b.dataset.id];
+      if (canSelect && !(info && !info.owned)) wearCosmetic(cosmSlot, b.dataset.id || '');
+    };
+  });
+  if (!renderCosmetics._quiet) updateCosmStage(); else updateCosmAction();
 }
-
 
 // ---------------- Granit-Konto (Coins, Belohnungen, VIP, Freunde) ----------------
 let granitData = null;
@@ -590,7 +742,7 @@ function renderGranit() {
     </div>`;
   const buyVip = (id, label, price) => guard(async () => {
     if (me.coins < price) { toast(`Dir fehlen ${fmtNum(price - me.coins)} Coins`, true); return; }
-    if (!confirm(`VIP ${label} für ${fmtNum(price)} Coins kaufen?`)) return;
+    if (!await ask(`VIP ${label} für ${fmtNum(price)} Coins kaufen?`)) return;
     await api.granit('POST', '/api/shop/buy', { category: 'vip', id });
     toast('Willkommen im VIP-Club ★');
     await loadGranit(true);
@@ -619,7 +771,7 @@ function renderGranit() {
   $('#f-add').onclick = add;
   $('#f-name').onkeydown = (e) => { if (e.key === 'Enter') add(); };
   $$('#g-friends [data-f]').forEach((b) => (b.onclick = () => guard(async () => {
-    if (b.dataset.f === 'remove' && !confirm(`${b.dataset.n} aus der Freundesliste entfernen?`)) return;
+    if (b.dataset.f === 'remove' && !await ask(`${b.dataset.n} aus der Freundesliste entfernen?`)) return;
     await api.granit('POST', '/api/friends/' + b.dataset.f, { uuid: b.dataset.u });
     await loadGranit(true);
   })));
@@ -847,7 +999,7 @@ function makeViewer(canvas, w, h) {
 function initSkinViewers() {
   viewerHome = makeViewer($('#skin-canvas'), 300, 380);
   viewerSkins = makeViewer($('#skin-canvas-2'), 360, 440);
-  if (viewerHome) { viewerHome.autoRotate = false; viewerHome.playerObject.rotation.y = 0.45; viewerHome.animation = new skinview3d.WalkingAnimation(); viewerHome.animation.speed = 0.55; }
+  if (viewerHome) { viewerHome.zoom = 0.72; viewerHome.autoRotate = false; viewerHome.playerObject.rotation.y = 0.45; viewerHome.animation = new skinview3d.WalkingAnimation(); viewerHome.animation.speed = 0.55; }
   if (viewerSkins) viewerSkins.autoRotate = false;
   $$('[data-anim]').forEach((b) => (b.onclick = () => {
     $$('[data-anim]').forEach((x) => x.classList.toggle('active', x === b));
@@ -889,6 +1041,9 @@ async function loadSkin() {
   $('#nametag-name').textContent = data.name;
   await applySkin(viewerHome, data);
   if (!previewBytes) await applySkin(viewerSkins, data);
+  if (ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => null)) || null;
+  refreshAvatars();
+  if ($('#page-cosmetics').classList.contains('active')) updateCosmStage();
   const logged = !!state.account;
   $('#skin-hint').textContent = logged
     ? 'Der neue Skin wird direkt bei Mojang gespeichert und ist dann überall sichtbar.'
@@ -1015,7 +1170,7 @@ async function renderAdmin() {
       <button class="btn danger small" data-del="${esc(n.id || i)}">Löschen</button>
     </div>`).join('') || '<p class="muted">Keine News.</p>';
   $$('#nw-list [data-del]').forEach((b) => (b.onclick = () => guard(async () => {
-    if (!confirm('Diese News wirklich löschen?')) return;
+    if (!await ask('Diese News wirklich löschen?')) return;
     await api.news.remove(b.dataset.del);
     toast('News gelöscht');
     renderAdmin();

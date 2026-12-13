@@ -355,6 +355,14 @@ handle('cosmetics:select', async (slot, id) => {
   return postJson(`${BACKEND}/api/cosmetics`, { [slot]: id || '' }, { Authorization: `Bearer ${token}` });
 });
 
+// Cape-Bild fuer die 3D-Vorschau (als data-URL, damit keine CORS-/CSP-Probleme entstehen)
+const capeCache = new Map();
+handle('cosmetics:cape', async (id) => {
+  if (!/^[a-z0-9_-]{1,40}$/i.test(String(id || ''))) return null;
+  if (!capeCache.has(id)) capeCache.set(id, await fetchDataUrl(`${BACKEND}/capes/${id}.png`).catch(() => null));
+  return capeCache.get(id);
+});
+
 // ---- Quick Join ----
 handle('servers:ping', async (list) => Promise.all((list || []).map((sv) => serverping.ping(sv.address).catch(() => ({ online: false })))));
 
