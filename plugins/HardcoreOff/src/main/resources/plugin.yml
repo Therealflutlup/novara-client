@@ -1,0 +1,15 @@
+name: HardcoreOff
+version: '${version}'
+main: de.flutlup.hardcoreoff.HardcoreOff
+api-version: '26.3'
+author: flutlup
+description: Schaltet den Hardcore-Modus aus – Spieler respawnen normal statt Zuschauer zu werden.
+commands:
+  hardcore:
+    description: Hardcore an/aus schalten, Status anzeigen oder Spieler wiederbeleben
+    usage: /hardcore <status|off|on|revive <Spieler|all>|reload>
+    permission: hardcoreoff.admin
+permissions:
+  hardcoreoff.admin:
+    description: Darf /hardcore benutzen
+    default: op

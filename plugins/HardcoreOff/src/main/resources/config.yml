@@ -1,0 +1,16 @@
+# HardcoreOff – schaltet Hardcore in allen Welten aus.
+
+# true = Hardcore wird beim Start und für jede neu geladene Welt ausgeschaltet
+disable-hardcore: true
+
+# Welten, die Hardcore behalten sollen (Namen wie im Server-Ordner, z. B. "world_nether")
+keep-hardcore-in: []
+
+# Spieler, die durch einen Hardcore-Tod im Zuschauermodus festhängen,
+# beim Betreten automatisch zurück in den Überlebensmodus setzen
+revive-on-join: true
+
+messages:
+  prefix: "<gold>[Hardcore]</gold> "
+  rejoin: "<gray>Hardcore ist jetzt <green>aus</green>. Neu verbinden, damit die normalen Herzen erscheinen.</gray>"
+  revived: "<green>Du wurdest wiederbelebt – Hardcore ist auf diesem Server aus.</green>"
