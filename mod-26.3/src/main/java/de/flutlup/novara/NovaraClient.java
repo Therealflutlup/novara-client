@@ -104,7 +104,7 @@ public class NovaraClient implements ClientModInitializer {
             if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen) return;
             if (ModuleManager.on(de.flutlup.novara.module.impl.LowHealthModule.class))
                 ModuleManager.get(de.flutlup.novara.module.impl.LowHealthModule.class).render(ctx);
-            if (mc.getDebugOverlay().showDebugScreen()) return;
+            if (mc.debugEntries.isOverlayVisible()) return;
             for (HudElement h : ModuleManager.huds()) {
                 if (h.isEnabled()) h.renderAt(ctx, false);
             }

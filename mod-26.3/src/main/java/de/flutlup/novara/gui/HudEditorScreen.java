@@ -40,7 +40,7 @@ public class HudEditorScreen extends Screen {
             }
         }
 
-        String help = "Ziehen = verschieben  •  Mausrad = Größe  •  Rechtsklick = ausblenden  •  ESC = fertig";
+        String help = "Ziehen = verschieben  •  Mausrad = Größe  •  Rechtsklick = drehen  •  Shift+Rechtsklick = ausblenden  •  ESC = fertig";
         int tw = font.width(help) + 12;
         ctx.fill((width - tw) / 2, height - 22, (width + tw) / 2, height - 8, 0xC0000000);
         ctx.text(font, help, (width - tw) / 2 + 6, height - 19, 0xFFFFFFFF, false);
@@ -64,7 +64,7 @@ public class HudEditorScreen extends Screen {
         double mx = click.x(), my = click.y(); int button = click.button();
         HudElement h = at(mx, my);
         if (h != null) {
-            if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { h.setEnabled(false); return true; }
+            if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { if (shiftDown()) h.setEnabled(false); else if (h.rotate()) de.flutlup.novara.config.ConfigManager.save(); return true; }
             dragging = h;
             int x = Math.max(0, Math.min((int) Math.round(h.xPct * width), width - h.getScaledWidth()));
             int y = Math.max(0, Math.min((int) Math.round(h.yPct * height), height - h.getScaledHeight()));
@@ -111,5 +111,10 @@ public class HudEditorScreen extends Screen {
     public void onClose() {
         ConfigManager.save();
         if (minecraft != null) minecraft.gui.setScreen(parent);
+    }
+
+    private static boolean shiftDown() {
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(340)
+                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(344);
     }
 }

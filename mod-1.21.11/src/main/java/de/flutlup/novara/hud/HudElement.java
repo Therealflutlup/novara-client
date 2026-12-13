@@ -29,6 +29,9 @@ public abstract class HudElement extends Module {
     /** Zeichnet das Element bei (0,0). Muss width/height setzen. */
     protected abstract void draw(DrawContext ctx, boolean editor);
 
+    /** Rechtsklick im HUD-Editor. true = Element hat sich gedreht. */
+    public boolean rotate() { return false; }
+
     public int getScaledWidth() { return (int) Math.ceil(width * scale.get()); }
     public int getScaledHeight() { return (int) Math.ceil(height * scale.get()); }
 

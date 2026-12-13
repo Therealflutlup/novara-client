@@ -19,7 +19,7 @@ public abstract class InGameHudMixin {
         if (!ModuleManager.on(CrosshairModule.class)) return;
         ci.cancel();
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.options.getCameraType().isFirstPerson() || mc.getDebugOverlay().showDebugScreen()) return;
+        if (!mc.options.getCameraType().isFirstPerson() || mc.debugEntries.isOverlayVisible()) return;
         ModuleManager.get(CrosshairModule.class).render(context);
     }
 }
