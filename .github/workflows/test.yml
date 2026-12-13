@@ -1,0 +1,70 @@
+name: Spieltest alle Versionen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: mod
+            name: "1.21.4"
+            gradle: '8.14.3'
+            java: '21'
+          - dir: mod-1.21.11
+            name: "1.21.11"
+            gradle: '9.2.1'
+            java: '21'
+          - dir: mod-26.3
+            name: "26.3"
+            gradle: '9.8.2'
+            java: '25'
+    name: Minecraft ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - name: Bauen
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
+      - name: Fehler zusammenfassen
+        if: failure()
+        working-directory: ${{ matrix.dir }}
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -A2 "error:" build.log | head -c 200000 >> $GITHUB_STEP_SUMMARY || true
+          grep -E "What went wrong" -A8 build.log | head -c 8000 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - name: Spiel starten (Mixin-Test)
+        working-directory: ${{ matrix.dir }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 mesa-vulkan-drivers > /dev/null
+          set +e
+          export LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_DRIVER=x11 MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" gradle runClient --no-daemon > run.log 2>&1
+          echo '## Spieltest ${{ matrix.name }}' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -E "GRANIT-AUDIT|Mixin apply|InvalidInjection|Critical injection|Caused by|crash" run.log | grep -v "flite\|crash-report-info" | head -c 30000 >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -q "GRANIT-AUDIT-OK" run.log
+      - name: Logs sichern
+        if: always()
+        working-directory: ${{ matrix.dir }}
+        run: |
+          mkdir -p /tmp/ci && cp build.log run.log /tmp/ci/ 2>/dev/null || true
+          cd /tmp/ci && git init -q -b "ci-test-${{ matrix.name }}" && git add -A
+          git -c user.name=granit-bot -c user.email=granit-bot@users.noreply.github.com commit -qm "logs" || exit 0
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ci-test-${{ matrix.name }}"
