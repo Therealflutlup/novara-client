@@ -1,0 +1,50 @@
+name: Referenz alte Versionen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Gradle 8.14.3 (1.21.4)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Klassenpfad 1.21.4
+        run: |
+          cd mod
+          printf '\ntasks.register("dumpCp") { def f = sourceSets.main.compileClasspath; doLast { file("cp.txt").text = f.files.join("\\n") } }\n' >> build.gradle
+          gradle dumpCp --no-daemon -q || true
+          mkdir -p /tmp/ci/old1214
+          while read f; do [ -f "$f" ] && cp "$f" /tmp/ci/old1214/; done < cp.txt
+          ls /tmp/ci/old1214 | head -200
+      - name: Gradle 9.2.1 (1.21.11)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Klassenpfad 1.21.11
+        run: |
+          cd mod-1.21.11
+          printf '\ntasks.register("dumpCp") { def f = sourceSets.main.compileClasspath; doLast { file("cp.txt").text = f.files.join("\\n") } }\n' >> build.gradle
+          gradle dumpCp --no-daemon -q || true
+          mkdir -p /tmp/ci/old12111
+          while read f; do [ -f "$f" ] && cp "$f" /tmp/ci/old12111/; done < cp.txt
+          ls /tmp/ci/old12111 | head -200
+      - name: Hochladen
+        run: |
+          cd /tmp/ci
+          du -sh .
+          # zu grosse Einzeldateien (ueber 95 MB) aufteilen
+          find . -size +95M -exec split -b 90M {} {}.part- \; -exec rm {} \;
+          git init -q -b ci-old && git add -A
+          git -c user.name=granit-bot -c user.email=granit-bot@users.noreply.github.com commit -qm "Referenz"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-old
