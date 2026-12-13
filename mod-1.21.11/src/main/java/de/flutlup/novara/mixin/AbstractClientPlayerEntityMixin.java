@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractClientPlayerEntity.class)
 public abstract class AbstractClientPlayerEntityMixin {
 
-    @Inject(method = "getSkinTextures", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void novara$cape(CallbackInfoReturnable<SkinTextures> cir) {
         if (!ModuleManager.on(CapeModule.class)) return;
         AbstractClientPlayerEntity self = (AbstractClientPlayerEntity) (Object) this;
