@@ -84,6 +84,18 @@ public class NovaraClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(NovaraClient::tick);
+        // Selbsttest: alle Mixins anwenden und Spiel wieder schliessen (nur mit -Dgranit.audit=true)
+        if (Boolean.getBoolean("granit.audit")) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
+                try {
+                    org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+                    LOGGER.info("GRANIT-AUDIT-OK");
+                } catch (Throwable t) {
+                    LOGGER.error("GRANIT-AUDIT-FAILED", t);
+                }
+                c.scheduleStop();
+            });
+        }
         de.flutlup.novara.util.CombatTracker.init();
 
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
@@ -124,7 +136,7 @@ public class NovaraClient implements ClientModInitializer {
             if (mc.currentScreen == null && mc.player != null) mc.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());
         }
         while (shopKey.wasPressed()) {
-            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.EmoteShopScreen(null));
+            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.ShopScreen(null));
         }
         de.flutlup.novara.emote.EmoteManager.tick();
 

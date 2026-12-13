@@ -138,7 +138,7 @@ public class NovaraClient implements ClientModInitializer {
             if (mc.currentScreen == null && mc.player != null) mc.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());
         }
         while (shopKey.wasPressed()) {
-            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.EmoteShopScreen(null));
+            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.ShopScreen(null));
         }
         de.flutlup.novara.emote.EmoteManager.tick();
 

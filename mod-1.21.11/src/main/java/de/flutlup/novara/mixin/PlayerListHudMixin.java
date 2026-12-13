@@ -19,7 +19,7 @@ public abstract class PlayerListHudMixin {
     private void novara$badge(PlayerListEntry entry, CallbackInfoReturnable<Text> cir) {
         if (!ModuleManager.on(BadgeModule.class) || !ModuleManager.get(BadgeModule.class).tablist.isOn()) return;
         if (CosmeticsManager.isNovaraUser(entry.getProfile().id())) {
-            cir.setReturnValue(Text.literal("⛏ ").formatted(Formatting.GOLD).append(cir.getReturnValue()));
+            cir.setReturnValue(de.flutlup.novara.social.NameTags.decorate(entry.getProfile().id(), cir.getReturnValue(), ModuleManager.get(BadgeModule.class).roles.isOn()));
         }
     }
 }

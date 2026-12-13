@@ -362,3 +362,47 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .bg-btn svg { width: 15px; height: 15px; }
 .bg-btn:hover { opacity: 1; background: rgba(10,10,11,.85); }
 .nametag .tagicon { width: 16px; height: 16px; image-rendering: pixelated; }
+
+/* ---------- Granit 2.0 ---------- */
+.vpick { display: grid; grid-template-columns: 1fr 120px; gap: 6px; margin-bottom: 6px; }
+.nav-badge { margin-left: auto; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.coins-pill { background: #2a2116 !important; color: var(--accent2) !important; font-weight: 700; }
+.granit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.granit-grid .card { min-height: 160px; }
+.g-head { display: flex; align-items: center; gap: 12px; }
+.g-head img { width: 48px; height: 48px; image-rendering: pixelated; border-radius: 3px; }
+.g-head b { font-size: 16px; }
+.chip { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; margin-right: 4px; background: var(--panel2); }
+.chip.vip { background: #4a3a12; color: #ffd45a; }
+.chip.role { background: #1f2230; }
+.g-stat { display: flex; gap: 18px; margin-top: 14px; }
+.g-stat div { display: flex; flex-direction: column; }
+.g-stat b { font-size: 20px; color: var(--accent2); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0; }
+.day { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 8px 2px; text-align: center; font-size: 11px; color: var(--muted); }
+.day b { display: block; font-size: 14px; color: var(--accent2); margin-top: 3px; }
+.day.done { opacity: .45; }
+.day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; color: var(--text); }
+.day.big b { color: #ffd45a; }
+.gbar { height: 8px; background: var(--line2); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+.gbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.perks { margin: 8px 0 10px; padding: 0; list-style: none; font-size: 13px; }
+.perks li::before { content: "✔ "; color: #ffd45a; }
+.vip-offers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vip-offers .btn { width: 100%; }
+.friend { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.friend:last-child { border-bottom: none; }
+.friend img { width: 24px; height: 24px; image-rendering: pixelated; }
+.friend .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+.friend .dot.on { background: var(--ok); }
+.friend .grow { flex: 1; min-width: 0; }
+.friend small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend .btn { padding: 4px 8px; font-size: 12px; }
+.friend-add { display: flex; gap: 6px; margin: 8px 0; }
+.friend-list { max-height: 230px; overflow-y: auto; }
+.citem .price { font-size: 11px; color: var(--accent2); font-weight: 700; }
+.citem .price.vip { color: #ffd45a; }
+.citem.locked .glyph, .citem.locked canvas { opacity: .55; }
+.acc-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.acc-list .btn img { width: 18px; height: 18px; image-rendering: pixelated; margin-right: 6px; vertical-align: middle; }
+@media (max-width: 1100px) { .granit-grid { grid-template-columns: 1fr; } }

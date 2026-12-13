@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('novara', {
   modrinth: { search: call('modrinth:search'), install: call('modrinth:install') },
   mods: { toggle: call('mods:toggle'), remove: call('mods:remove') },
   auth: { login: call('auth:login'), cancel: call('auth:cancel'), logout: call('auth:logout') },
+  accounts: { list: call('accounts:list'), select: call('accounts:select') },
+  granit: (method, path, body) => ipcRenderer.invoke('granit:call', method, path, body),
   play: call('game:play'),
   stop: call('game:stop'),
   overview: call('backend:overview'),

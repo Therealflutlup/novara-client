@@ -64,19 +64,51 @@ function saveSettings(s) {
   fs.writeFileSync(settingsFile(), JSON.stringify(clean, null, 2));
 }
 
-// ---------------- Konto (verschluesselt gespeichert) ----------------
-function loadAccount() {
+// ---------------- Konten (verschluesselt gespeichert, mehrere moeglich) ----------------
+function loadStore() {
   try {
     const raw = fs.readFileSync(P.accountFile());
     const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
-    return JSON.parse(json);
-  } catch { return null; }
+    const d = JSON.parse(json);
+    if (d && Array.isArray(d.accounts)) return d;
+    if (d && d.mc) return { accounts: [d], active: d.mc.uuid }; // altes Format: ein Konto
+  } catch { /* noch keins */ }
+  return { accounts: [], active: null };
 }
-function saveAccount(a) {
+function saveStore(d) {
   fs.mkdirSync(path.dirname(P.accountFile()), { recursive: true });
-  if (!a) { fs.rmSync(P.accountFile(), { force: true }); return; }
-  const json = JSON.stringify(a);
+  if (!d.accounts.length) { fs.rmSync(P.accountFile(), { force: true }); return; }
+  const json = JSON.stringify(d);
   fs.writeFileSync(P.accountFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : Buffer.from(json));
+}
+/** Aktives Konto (oder null). */
+function loadAccount() {
+  const d = loadStore();
+  return d.accounts.find((a) => a.mc && a.mc.uuid === d.active) || d.accounts[0] || null;
+}
+/** Konto speichern und aktiv setzen; null = aktives Konto entfernen. */
+function saveAccount(a) {
+  const d = loadStore();
+  if (!a) {
+    d.accounts = d.accounts.filter((x) => !(x.mc && x.mc.uuid === d.active));
+    d.active = d.accounts[0] ? d.accounts[0].mc.uuid : null;
+  } else {
+    d.accounts = d.accounts.filter((x) => !(x.mc && x.mc.uuid === a.mc.uuid));
+    d.accounts.push(a);
+    d.active = a.mc.uuid;
+  }
+  saveStore(d);
+}
+function listAccounts() {
+  const d = loadStore();
+  return d.accounts.filter((a) => a.mc).map((a) => ({ uuid: a.mc.uuid, name: a.mc.name, active: a.mc.uuid === d.active }));
+}
+function selectAccount(uuid) {
+  const d = loadStore();
+  if (!d.accounts.some((a) => a.mc && a.mc.uuid === uuid)) throw new Error('Konto nicht gefunden');
+  d.active = uuid;
+  saveStore(d);
+  backendToken = null;
 }
 
 /** Gueltiges Minecraft-Token holen (erneuert es bei Bedarf). */
@@ -198,11 +230,16 @@ handle('auth:login', async () => {
   return { window: true };
 });
 handle('auth:cancel', () => { loginCancelled = true; });
-handle('auth:logout', () => { saveAccount(null); backendToken = null; return true; });
+handle('auth:logout', () => { saveAccount(null); backendToken = null; const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid } : null; });
+handle('accounts:list', () => listAccounts());
+handle('accounts:select', (uuid) => { selectAccount(uuid); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid }; });
 
 // ---- Spielen ----
-handle('game:play', async (profileId, server) => {
+let lastPlay = null; // { profileId, server } fuer den Neustart beim Konto-Wechsel
+handle('game:play', (profileId, server) => playProfile(profileId, server));
+async function playProfile(profileId, server) {
   if (running) throw new Error('Minecraft läuft bereits');
+  lastPlay = { profileId, server };
   const s = loadSettings();
   const profile = await profiles.get(profileId);
   if (!profile) throw new Error('Profil nicht gefunden');
@@ -249,7 +286,7 @@ handle('game:play', async (profileId, server) => {
     if (win && s.afterLaunch === 'minimize') win.restore();
   });
   return { mode: 'own', problems };
-});
+}
 handle('game:stop', () => { if (running) running.kill(); });
 
 // ---- Granit-Dienst (Neuigkeiten, Cosmetics) ----
@@ -264,6 +301,36 @@ async function backendLogin() {
   return backendToken;
 }
 
+// Granit-Sitzung: eigenes Microsoft-Konto oder die Sitzung, die das Spiel hinterlegt hat
+function gameSession() {
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(P.root(), 'granit-session.json'), 'utf8'));
+    if (!d.token || (d.backend && d.backend.replace(/\/+$/, '') !== BACKEND.replace(/\/+$/, ''))) return null;
+    return d;
+  } catch { return null; }
+}
+async function granitToken() {
+  const own = await backendLogin().catch(() => null);
+  if (own) return own;
+  const g = gameSession();
+  if (g) return g.token;
+  throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
+}
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics)$/;
+handle('granit:call', async (method, p, body) => {
+  if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
+  const token = await granitToken();
+  const opts = { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } };
+  if (method !== 'GET') opts.body = JSON.stringify(body || {});
+  const r = await fetch(BACKEND + p, opts);
+  const txt = await r.text();
+  let json = {};
+  try { json = JSON.parse(txt); } catch { /* leer */ }
+  if (r.status === 401) { backendToken = null; throw new Error('Granit-Sitzung abgelaufen – starte das Spiel einmal neu.'); }
+  if (!r.ok) throw new Error(json.error || `Fehler ${r.status}`);
+  return json;
+});
+
 handle('backend:overview', async () => {
   const acc = loadAccount();
   const who = acc && acc.mc ? `?uuid=${acc.mc.uuid}` : '';
@@ -275,16 +342,16 @@ handle('backend:overview', async () => {
 });
 
 handle('cosmetics:own', async () => {
-  const token = await backendLogin().catch(() => null);
+  const token = await granitToken().catch(() => null);
   if (!token) return null;
-  const mc = await getAccount();
-  const res = await postJson(`${BACKEND}/api/users`, { uuids: [mc.uuid] }, { Authorization: `Bearer ${token}` }).catch(() => null);
-  const key = Object.keys((res && res.users) || {})[0];
-  return key ? res.users[key] : {};
+  const me = await fetch(`${BACKEND}/api/me`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!me) return null;
+  const c = await getJson(`${BACKEND}/api/cosmetics/${me.uuid}`).catch(() => ({}));
+  return c;
 });
 
 handle('cosmetics:select', async (slot, id) => {
-  const token = await backendLogin();
+  const token = await granitToken();
   return postJson(`${BACKEND}/api/cosmetics`, { [slot]: id || '' }, { Authorization: `Bearer ${token}` });
 });
 
@@ -554,6 +621,56 @@ handle('shots:open', (f) => { if (insideInstances(f)) shell.openPath(f); });
 handle('shots:copy', (f) => { if (insideInstances(f)) clipboard.writeImage(nativeImage.createFromPath(f)); return true; });
 handle('shots:delete', async (f) => { if (insideInstances(f)) await shell.trashItem(f); return true; });
 handle('shots:folder', () => { fs.mkdirSync(P.instances(), { recursive: true }); shell.openPath(P.instances()); });
+
+// ---------------- Bruecke zum Spiel (Konto-Wechsel, Fenster zeigen) ----------------
+const http = require('http');
+let bridgeServer = null;
+const bridgeFile = () => path.join(P.root(), 'granit-bridge.json');
+function startBridge() {
+  const secret = crypto.randomBytes(18).toString('hex');
+  bridgeServer = http.createServer((req, res) => {
+    const reply = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.headers['x-granit'] !== secret) return reply(403, { error: 'Kein Zugriff' });
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 10000) req.destroy(); });
+    req.on('end', async () => {
+      let data = {};
+      try { data = body ? JSON.parse(body) : {}; } catch { /* leer */ }
+      try {
+        if (req.method === 'GET' && req.url === '/accounts') return reply(200, { accounts: listAccounts() });
+        if (req.method === 'POST' && req.url === '/show') {
+          if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+          send('navigate', String(data.page || 'home'));
+          return reply(200, { ok: true });
+        }
+        if (req.method === 'POST' && req.url === '/switch') {
+          const acc = listAccounts().find((a) => a.uuid === data.uuid);
+          if (!acc) return reply(404, { error: 'Konto nicht im Launcher' });
+          if (loadSettings().startMode === 'official') return reply(400, { error: 'Konto-Wechsel geht nur, wenn der Launcher Minecraft selbst startet' });
+          selectAccount(acc.uuid);
+          send('accounts:changed', { name: acc.name, uuid: acc.uuid });
+          const again = lastPlay;
+          reply(200, { ok: true, message: `Wechsle zu ${acc.name} – Minecraft startet neu …` });
+          if (running && again) {
+            const child = running;
+            child.once('close', () => setTimeout(() => playProfile(again.profileId, again.server).catch((e) => send('auth:error', { message: e.message })), 800));
+            child.kill();
+          }
+          return;
+        }
+        reply(404, { error: 'Unbekannt' });
+      } catch (e) { reply(500, { error: e.message }); }
+    });
+  });
+  bridgeServer.listen(0, '127.0.0.1', () => {
+    try {
+      fs.mkdirSync(P.root(), { recursive: true });
+      fs.writeFileSync(bridgeFile(), JSON.stringify({ port: bridgeServer.address().port, secret, pid: process.pid }));
+    } catch { /* egal */ }
+  });
+}
+app.whenReady().then(startBridge);
+app.on('will-quit', () => { try { fs.rmSync(bridgeFile(), { force: true }); } catch { /* egal */ } });
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

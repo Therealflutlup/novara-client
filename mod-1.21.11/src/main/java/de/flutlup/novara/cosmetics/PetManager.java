@@ -75,6 +75,14 @@ public final class PetManager {
                     PETS.put(player.getUuid(), active);
                 }
                 follow(active.entity(), def, player);
+                // Name ueber dem Haustier
+                String petName = info.petName();
+                Entity pe = active.entity();
+                String curName = pe.hasCustomName() && pe.getCustomName() != null ? pe.getCustomName().getString() : null;
+                if (!java.util.Objects.equals(petName, curName)) {
+                    pe.setCustomName(petName == null ? null : net.minecraft.text.Text.literal(petName));
+                    pe.setCustomNameVisible(petName != null);
+                }
                 // Mini-Golem: haelt dir eine Mohnblume hin, solange du schleichst
                 if (active.entity() instanceof IronGolemEntity golem) {
                     boolean offer = player.isSneaking();

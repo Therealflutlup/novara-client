@@ -194,6 +194,18 @@ async function prepare(profile, progress = () => {}) {
   if (assetTasks.length) {
     await downloadAll(assetTasks, (d, t) => progress(`Spieldateien (${d}/${t}) …`, 0.3 + 0.5 * d / t), 24);
   }
+  // Sehr alte Versionen (vor 1.7) erwarten die Dateien unter ihrem echten Namen
+  let gameAssets = assetsDir;
+  const legacyCopy = index.virtual || index.map_to_resources;
+  if (legacyCopy) {
+    gameAssets = path.join(assetsDir, 'virtual', idx.id);
+    for (const [name, obj] of Object.entries(index.objects)) {
+      const dest = path.join(gameAssets, name);
+      if (fs.existsSync(dest)) continue;
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.copyFile(path.join(assetsDir, 'objects', obj.hash.slice(0, 2), obj.hash), dest).catch(() => {});
+    }
+  }
 
   // Logging-Konfiguration
   let loggingArg = null;
@@ -208,7 +220,7 @@ async function prepare(profile, progress = () => {}) {
   const javaPath = await ensureJava(component, (text, f) => progress(text, 0.8 + 0.15 * f));
 
   progress('Bereit zum Starten', 0.97);
-  return { merged, classpath, nativesDir, assetIndex: idx.id, javaPath, loggingArg };
+  return { merged, classpath, nativesDir, assetIndex: idx.id, javaPath, loggingArg, gameAssets, mapToResources: !!index.map_to_resources };
 }
 
 function substitute(str, vars) {
@@ -236,7 +248,7 @@ function buildArgs(prep, profile, account, opts = {}) {
     auth_player_name: account.name,
     game_directory: instanceDir,
     assets_root: P.assets(),
-    game_assets: P.assets(),
+    game_assets: prep.gameAssets || P.assets(),
     assets_index_name: prep.assetIndex,
     auth_uuid: account.uuid,
     auth_access_token: account.accessToken,
@@ -281,6 +293,7 @@ function buildArgs(prep, profile, account, opts = {}) {
     '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=200', '-XX:+UnlockExperimentalVMOptions',
     '-XX:G1NewSizePercent=30', '-XX:G1MaxNewSizePercent=40', '-XX:G1HeapRegionSize=8M',
     ...extra,
+    `-Dgranit.home=${P.root()}`,
     ...jvm.map((a) => substitute(a, vars)),
   ];
   if (prep.loggingArg) args.push(prep.loggingArg);
@@ -292,6 +305,10 @@ function buildArgs(prep, profile, account, opts = {}) {
 async function launch(prep, profile, account, opts, onLog) {
   const instanceDir = P.instance(profile.id);
   await fsp.mkdir(path.join(instanceDir, 'logs'), { recursive: true });
+  // Ganz alte Versionen lesen Sounds aus dem Ordner "resources"
+  if (prep.mapToResources && prep.gameAssets) {
+    await fsp.cp(prep.gameAssets, path.join(instanceDir, 'resources'), { recursive: true, force: false }).catch(() => {});
+  }
   const args = buildArgs(prep, profile, account, opts);
   const logFile = fs.createWriteStream(path.join(instanceDir, 'logs', 'novara-launcher.log'));
   const child = spawn(prep.javaPath, args, { cwd: instanceDir, windowsHide: false });

@@ -14,11 +14,10 @@ async function manifest() {
 }
 
 /** Liste der Minecraft-Versionen. */
-async function listVersions(includeSnapshots = false) {
+/** Alle Minecraft-Versionen (Releases, Snapshots, Beta, Alpha) – gefiltert wird in der Oberflaeche. */
+async function listVersions() {
   const m = await manifest();
-  return m.versions
-    .filter((v) => v.type === 'release' || (includeSnapshots && v.type === 'snapshot'))
-    .map((v) => ({ id: v.id, type: v.type, date: v.releaseTime }));
+  return m.versions.map((v) => ({ id: v.id, type: v.type, date: v.releaseTime }));
 }
 
 async function versionEntry(id) {

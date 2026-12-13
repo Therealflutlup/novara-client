@@ -90,7 +90,8 @@ function showPage(name) {
   if (name === 'settings') stagger('#page-settings .card');
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
-  if (name === 'cosmetics') renderCosmetics();
+  if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
+  if (name === 'granit') loadGranit(true);
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
 }
@@ -230,10 +231,7 @@ function renderProfiles() {
 
 let editing = null;
 async function ensureVersions() {
-  if (!versionList.length || versionList._snap !== state.settings.showSnapshots) {
-    versionList = await guard(() => api.versions(state.settings.showSnapshots)) || [];
-    versionList._snap = state.settings.showSnapshots;
-  }
+  if (!versionList.length) versionList = await guard(() => api.versions(true)) || [];
 }
 
 async function openProfileEditor(p) {
@@ -254,12 +252,41 @@ async function openProfileEditor(p) {
   renderSwatches();
   $('#profile-modal').classList.remove('hidden');
   await ensureVersions();
-  const opts = versionList.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (Snapshot)' : ''}${(state.novaraVersions || []).includes(v.id) ? ' (Granit)' : ''}</option>`);
-  if (!versionList.some((v) => v.id === editing.version)) opts.unshift(`<option value="${esc(editing.version)}">${esc(editing.version)}</option>`);
-  $('#pm-version').innerHTML = opts.join('');
-  $('#pm-version').value = editing.version;
+  const isGranit = (state.novaraVersions || []).includes(editing.version);
+  const cur = versionList.find((v) => v.id === editing.version);
+  $('#pm-vtype').value = isGranit ? 'granit' : cur ? (cur.type === 'release' ? 'release' : cur.type === 'snapshot' ? 'snapshot' : 'old') : 'release';
+  $('#pm-vsearch').value = '';
+  fillVersions();
   updateNovaraRow();
 }
+
+const VTYPE = { release: 'Release', snapshot: 'Snapshot', old_beta: 'Beta', old_alpha: 'Alpha' };
+function fillVersions() {
+  const type = $('#pm-vtype').value;
+  const q = $('#pm-vsearch').value.trim().toLowerCase();
+  const granit = state.novaraVersions || [];
+  let list = versionList.filter((v) => {
+    if (type === 'granit') return granit.includes(v.id);
+    if (type === 'release') return v.type === 'release';
+    if (type === 'snapshot') return v.type === 'snapshot';
+    if (type === 'old') return v.type === 'old_beta' || v.type === 'old_alpha';
+    return true;
+  });
+  if (q) list = list.filter((v) => v.id.toLowerCase().includes(q));
+  const keep = $('#pm-version').value || editing.version;
+  const opts = list.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${granit.includes(v.id) ? '  ★ Granit' : v.type !== 'release' ? '  (' + (VTYPE[v.type] || v.type) + ')' : ''}</option>`);
+  if (!list.some((v) => v.id === keep) && editing && keep === editing.version && !q) opts.unshift(`<option value="${esc(keep)}">${esc(keep)}</option>`);
+  $('#pm-version').innerHTML = opts.join('') || '<option value="">Keine Version gefunden</option>';
+  if (list.some((v) => v.id === keep) || (!q && keep === editing.version)) $('#pm-version').value = keep;
+  const v = versionList.find((x) => x.id === $('#pm-version').value);
+  const fabricOk = v && (v.type === 'release' || v.type === 'snapshot') && v.date >= '2018-10';
+  $('#pm-vinfo').textContent = `${list.length} Versionen` + (v ? ` · ${VTYPE[v.type] || v.type} vom ${new Date(v.date).toLocaleDateString('de-DE')}` : '') + (v && !fabricOk ? ' · nur Vanilla (Fabric gibt es erst ab 1.14)' : '');
+  if (v && !fabricOk && $('#pm-loader').value === 'fabric') $('#pm-loader').value = 'vanilla';
+  updateNovaraRow();
+}
+$('#pm-vtype').addEventListener('change', fillVersions);
+$('#pm-vsearch').addEventListener('input', () => { if ($('#pm-vsearch').value && $('#pm-vtype').value === 'granit') $('#pm-vtype').value = 'all'; fillVersions(); });
+$('#pm-version').addEventListener('change', fillVersions);
 
 function renderSwatches() {
   $('#pm-colors').innerHTML = COLORS.map((c) => `<button class="swatch ${c === editing.color ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
@@ -443,14 +470,17 @@ async function renderCosmetics() {
     $('#cosm-grid').innerHTML = '<p class="muted">Der Granit-Dienst ist gerade nicht erreichbar.</p>';
     return;
   }
-  const canSelect = !!state.account;
+  const canSelect = !!state.account || !!granitData;
   $('#cosm-hint').textContent = canSelect
-    ? 'Klick auf ein Cosmetic, um es anzulegen. Alle Granit-Spieler sehen deine Auswahl.'
-    : 'Auswählen kannst du im Spiel (Rechte Shift → Cosmetics) – oder hier, sobald du im Launcher angemeldet bist.';
+    ? 'Klick zum Anlegen. Gesperrtes kannst du mit Coins kaufen – alle Granit-Spieler sehen deine Auswahl.'
+    : 'Starte einmal das Spiel mit Granit oder melde dich an – dann kannst du hier auswählen und kaufen.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
   const own = (ownCosmetics || {})[cosmSlot] || '';
   const key = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' }[cosmSlot];
   $('#cosm-count').textContent = `${(overview.catalog[key] || []).length} verfügbar`;
+  const shopCat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
+  const shopInfo = {};
+  if (shopCat) for (const it of shopCat.items) shopInfo[it.id] = it;
   const items = [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
   $('#cosm-grid').innerHTML = items.map((it, idx) => {
     let visual;
@@ -458,12 +488,25 @@ async function renderCosmetics() {
     else if (cosmSlot === 'cape') {
       visual = `<canvas class="cape" width="10" height="16" data-cape="${esc(overview.capeBase + it.id)}.png"></canvas>`;
     } else visual = `<div class="glyph"><img class="cicon" src="cosm/${cosmSlot}/${esc(it.id)}.png" alt="" data-fallback="${SLOT_ICON[cosmSlot]}"></div>`;
-    return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''}" data-id="${esc(it.id)}" ${canSelect ? '' : 'disabled'}>
-      ${visual}<b>${esc(it.name)}</b>${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
+    const info = it.id ? shopInfo[it.id] : null;
+    const locked = info && !info.owned;
+    const price = locked ? (info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
+    return `<button class="citem ${it.id === own && canSelect ? 'selected' : ''} ${locked ? 'locked' : ''}" data-id="${esc(it.id)}" data-price="${info ? info.price : 0}" data-locked="${locked ? 1 : 0}" data-vip="${info && info.vipOnly ? 1 : 0}" ${canSelect ? '' : 'disabled'}>
+      ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid canvas[data-cape]').forEach(drawCapePreview);
   if (!renderCosmetics._quiet) stagger('#cosm-grid .citem');
   $$('#cosm-grid .citem').forEach((b) => (b.onclick = () => guard(async () => {
+    if (b.dataset.locked === '1') {
+      if (b.dataset.vip === '1') { showPage('granit'); toast('Das gibt es nur mit VIP', true); return; }
+      const price = Number(b.dataset.price);
+      const coins = granitData ? granitData.me.coins : 0;
+      if (coins < price) { toast(`Dir fehlen ${fmtNum(price - coins)} Coins`, true); return; }
+      if (!confirm(`„${b.querySelector('b').textContent}“ für ${fmtNum(price)} Coins kaufen?`)) return;
+      await api.granit('POST', '/api/shop/buy', { category: key, id: b.dataset.id });
+      await loadGranit(false);
+      toast('Gekauft!');
+    }
     await api.cosmetics.select(cosmSlot, b.dataset.id);
     ownCosmetics = { ...(ownCosmetics || {}), [cosmSlot]: b.dataset.id || null };
     quietCosmetics();
@@ -471,14 +514,136 @@ async function renderCosmetics() {
   })));
 }
 
+
+// ---------------- Granit-Konto (Coins, Belohnungen, VIP, Freunde) ----------------
+let granitData = null;
+let granitError = null;
+const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
+async function loadGranit(render) {
+  try {
+    const [me, shop, friends] = await Promise.all([
+      api.granit('GET', '/api/me'), api.granit('GET', '/api/shop'), api.granit('GET', '/api/friends'),
+    ]);
+    granitData = { me, shop, friends };
+    granitError = null;
+  } catch (e) {
+    granitError = e.message;
+  }
+  updateGranitBadge();
+  if (render || $('#page-granit').classList.contains('active')) renderGranit();
+  return granitData;
+}
+function updateGranitBadge() {
+  const b = $('#granit-badge');
+  if (!granitData) { b.classList.add('hidden'); return; }
+  const n = (granitData.me.daily && !granitData.me.daily.claimedToday ? 1 : 0) + ((granitData.friends.incoming || []).length);
+  b.textContent = n ? String(n) : '';
+  b.classList.toggle('hidden', !n);
+}
+function renderGranit() {
+  if (!granitData) {
+    $('#granit-coins').textContent = '–';
+    const msg = `<p class="muted">${esc(granitError || 'Lade …')}</p>`;
+    $('#g-me').innerHTML = '<h2>Mein Granit</h2>' + msg;
+    ['#g-daily', '#g-vip', '#g-friends'].forEach((id) => ($(id).innerHTML = ''));
+    return;
+  }
+  const { me, friends } = granitData;
+  $('#granit-coins').textContent = '● ' + fmtNum(me.coins) + ' Coins';
+  // Konto
+  const vipText = me.vip.active ? (me.vip.lifetime ? 'VIP auf Lebenszeit' : `VIP bis ${new Date(me.vip.until).toLocaleDateString('de-DE')}`) : 'Kein VIP';
+  $('#g-me').innerHTML = `<h2>Mein Granit</h2>
+    <div class="g-head"><img src="https://mc-heads.net/avatar/${esc(me.uuid)}/48" alt=""><div>
+      <b style="${me.vip.active ? 'color:#ffc94a' : ''}">${esc(me.iconGlyph || '⛏')} ${esc(me.name)}</b><div>
+      ${me.roleName ? `<span class="chip role">${esc(me.roleName)}</span>` : ''}<span class="chip ${me.vip.active ? 'vip' : ''}">${esc(vipText)}</span></div></div></div>
+    <div class="g-stat"><div><b>${fmtNum(me.coins)}</b><span class="muted">Coins</span></div>
+      <div><b>${me.daily.streak}</b><span class="muted">Tage in Folge</span></div>
+      <div><b>${(friends.friends || []).filter((f) => f.online).length}/${(friends.friends || []).length}</b><span class="muted">Freunde online</span></div></div>
+    <p class="muted" style="margin-top:12px">Shop, Logo und Farben: im Spiel <b>Rechte Shift → Granit</b> oder hier unter Cosmetics.</p>`;
+  // Tagesbelohnung + Online-Coins
+  const d = me.daily;
+  const days = d.rewards.map((c, i) => {
+    const day = i + 1;
+    const done = day < d.nextDay || (day === d.nextDay && d.claimedToday);
+    const today = day === d.nextDay && !d.claimedToday;
+    return `<div class="day ${done ? 'done' : ''} ${today ? 'today' : ''} ${day === d.rewards.length ? 'big' : ''}">Tag ${day}<b>+${c}</b></div>`;
+  }).join('');
+  const left = Math.max(0, me.online.stepMs - me.online.progressMs);
+  const pct = Math.round(100 * me.online.progressMs / me.online.stepMs);
+  $('#g-daily').innerHTML = `<h2>Belohnungen</h2><div class="days">${days}</div>
+    <button class="btn ${d.claimedToday ? '' : 'primary'}" id="g-claim" ${d.claimedToday ? 'disabled' : ''}>${d.claimedToday ? '✔ Heute abgeholt' : `Tag ${d.nextDay} abholen: +${d.rewards[d.nextDay - 1]} Coins`}</button>
+    <p class="muted" style="margin-top:12px">Online-Belohnung: alle 30 Minuten im Spiel +${me.online.reward} Coins</p>
+    <div class="gbar"><i style="width:${pct}%"></i></div><small class="muted">noch ${Math.ceil(left / 60000)} Minuten Spielzeit bis zu den nächsten Coins</small>`;
+  const claim = $('#g-claim');
+  if (claim && !d.claimedToday) claim.onclick = () => guard(async () => {
+    const r = await api.granit('POST', '/api/daily/claim');
+    toast(`+${r.amount} Coins – Tag ${r.day}`);
+    await loadGranit(true);
+  });
+  // VIP
+  const life = me.vip.lifetime;
+  $('#g-vip').innerHTML = `<h2>★ VIP-Pass</h2><p class="muted">${esc(vipText)}</p>
+    <ul class="perks"><li>Goldener Name und VIP-Abzeichen</li><li>Alle Nametag-Logos frei + VIP-Logo ✪</li><li>Animiertes VIP-Cape</li><li>+50 % Online-Coins, doppelte Tagesbelohnung</li></ul>
+    <div class="vip-offers">
+      <button class="btn" id="vip-30" ${life ? 'disabled' : ''}>30 Tage · ${fmtNum(me.vip.prices['30d'])} Coins</button>
+      <button class="btn primary" id="vip-life" ${life ? 'disabled' : ''}>Lebenslang · ${fmtNum(me.vip.prices.lifetime)} Coins</button>
+    </div>`;
+  const buyVip = (id, label, price) => guard(async () => {
+    if (me.coins < price) { toast(`Dir fehlen ${fmtNum(price - me.coins)} Coins`, true); return; }
+    if (!confirm(`VIP ${label} für ${fmtNum(price)} Coins kaufen?`)) return;
+    await api.granit('POST', '/api/shop/buy', { category: 'vip', id });
+    toast('Willkommen im VIP-Club ★');
+    await loadGranit(true);
+  });
+  if (!life) {
+    $('#vip-30').onclick = () => buyVip('30d', '30 Tage', me.vip.prices['30d']);
+    $('#vip-life').onclick = () => buyVip('lifetime', 'lebenslang', me.vip.prices.lifetime);
+  }
+  // Freunde
+  const inc = (friends.incoming || []).map((p) => `<div class="friend"><span class="dot on"></span><div class="grow"><b>${esc(p.name)}</b><small>möchte dein Freund sein</small></div>
+    <button class="btn primary" data-f="accept" data-u="${esc(p.uuid)}">Annehmen</button><button class="btn" data-f="decline" data-u="${esc(p.uuid)}">Nein</button></div>`).join('');
+  const list = (friends.friends || []).map((f) => `<div class="friend"><span class="dot ${f.online ? 'on' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/24" alt="">
+    <div class="grow"><b style="${f.vip ? 'color:#ffc94a' : ''}">${esc(f.icon || '⛏')} ${esc(f.name)}</b>${f.roleName ? ` <span class="chip role">${esc(f.roleName)}</span>` : ''}
+    <small>${f.online ? (f.server ? 'spielt auf ' + esc(f.server) : 'online') : 'offline'}</small></div>
+    <button class="btn" data-f="remove" data-u="${esc(f.uuid)}" data-n="${esc(f.name)}">Entfernen</button></div>`).join('');
+  const out = (friends.outgoing || []).map((p) => `<div class="friend"><span class="dot"></span><div class="grow"><b>${esc(p.name)}</b><small>Anfrage gesendet</small></div><button class="btn" data-f="cancel" data-u="${esc(p.uuid)}">Zurückziehen</button></div>`).join('');
+  $('#g-friends').innerHTML = `<h2>Freunde</h2><div class="friend-add"><input class="field" id="f-name" placeholder="Minecraft-Name" maxlength="16"><button class="btn primary" id="f-add">Hinzufügen</button></div>
+    <div class="friend-list">${inc}${list || '<p class="muted">Noch keine Freunde – füge jemanden hinzu, der auch Granit nutzt.</p>'}${out}</div>`;
+  const add = () => guard(async () => {
+    const n = $('#f-name').value.trim();
+    if (!n) return;
+    const r = await api.granit('POST', '/api/friends/add', { name: n });
+    toast(r.status === 'friends' ? `${r.name} ist jetzt dein Freund` : `Anfrage an ${r.name} gesendet`);
+    await loadGranit(true);
+  });
+  $('#f-add').onclick = add;
+  $('#f-name').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+  $$('#g-friends [data-f]').forEach((b) => (b.onclick = () => guard(async () => {
+    if (b.dataset.f === 'remove' && !confirm(`${b.dataset.n} aus der Freundesliste entfernen?`)) return;
+    await api.granit('POST', '/api/friends/' + b.dataset.f, { uuid: b.dataset.u });
+    await loadGranit(true);
+  })));
+}
+setInterval(() => { if (granitData || !granitError) loadGranit(false); }, 60_000);
+setTimeout(() => loadGranit(false), 2500);
+
 // ---------------- Konto ----------------
+let accountList = [];
+async function refreshAccounts() {
+  accountList = (await api.accounts.list().catch(() => [])) || [];
+  renderAccount();
+}
 function renderAccount() {
   const a = state.account;
   $('#account-name').textContent = a ? a.name : 'Anmelden';
   $('#account-avatar').src = a ? `https://mc-heads.net/avatar/${a.uuid}/64` : 'icon.png';
-  $('#account-sub').textContent = a ? 'Angemeldet' : 'Nicht angemeldet';
+  $('#account-sub').textContent = a ? (accountList.length > 1 ? `${accountList.length} Konten` : 'Angemeldet') : 'Nicht angemeldet';
+  const others = accountList.filter((x) => !a || x.uuid !== a.uuid);
   $('#account-menu').innerHTML = (a
-    ? `<button disabled><span class="mi"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(a.name)}<small>Microsoft-Konto</small></span></button><hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>Abmelden</span></button>`
+    ? `<button disabled><span class="mi"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(a.name)}<small>aktives Konto</small></span></button>`
+      + others.map((o) => `<button class="acc-switch" data-uuid="${esc(o.uuid)}"><span class="mi"><img src="https://mc-heads.net/avatar/${esc(o.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(o.name)}<small>wechseln</small></span></button>`).join('')
+      + `<button id="menu-add"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Konto hinzufügen<small>weiteres Microsoft-Konto</small></span></button>`
+      + `<hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>${esc(a.name)} abmelden</span></button>`
     : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
     + (state.settings.discord
       ? `<hr><button disabled><span class="mi" style="background:#5865f2"><svg><use href="#i-discord"/></svg></span><span>${esc(state.settings.discord.name)}<small>Discord verbunden</small></span></button>`
@@ -489,15 +654,40 @@ function renderAccount() {
   if (md) md.onclick = () => { showPage('settings'); setTimeout(() => $('#dc-login') && $('#dc-login').click(), 50); };
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
+  const ma = $('#menu-add');
+  if (ma) ma.onclick = startLogin;
+  const logout = () => guard(async () => {
+    state.account = await api.auth.logout();
+    ownCosmetics = null; granitData = null;
+    await refreshAccounts();
+    loadSkin();
+  });
   const mo = $('#menu-logout');
-  if (mo) mo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
+  if (mo) mo.onclick = logout;
+  $$('.acc-switch').forEach((b) => (b.onclick = () => guard(async () => {
+    state.account = await api.accounts.select(b.dataset.uuid);
+    ownCosmetics = null; granitData = null;
+    await refreshAccounts();
+    loadSkin();
+    toast(`Aktives Konto: ${state.account.name}` + (state.running ? ' – gilt ab dem nächsten Start' : ''));
+  })));
   $('#acc-box').innerHTML = a
-    ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Angemeldet</div></div></div><button class="btn" id="acc-logout">Abmelden</button>`
+    ? `<div class="acc-row"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/64" alt=""><div><b>${esc(a.name)}</b><div class="muted">Aktiv${accountList.length > 1 ? ` · ${accountList.length} Konten gespeichert` : ''}</div></div></div>
+       <div class="acc-list">${others.map((o) => `<button class="btn acc-switch" data-uuid="${esc(o.uuid)}"><img src="https://mc-heads.net/avatar/${esc(o.uuid)}/24" alt="">${esc(o.name)}</button>`).join('')}</div>
+       <div class="row"><button class="btn" id="acc-add">+ Konto hinzufügen</button><button class="btn" id="acc-logout">Abmelden</button></div>`
     : `<p class="muted">Melde dich an, um Minecraft direkt aus dem Granit Launcher zu starten.</p><div class="row"><button class="btn primary" id="acc-login">Mit Microsoft anmelden</button></div>`;
   const lo = $('#acc-logout');
-  if (lo) lo.onclick = () => guard(async () => { await api.auth.logout(); state.account = null; ownCosmetics = null; renderAccount(); loadSkin(); });
+  if (lo) lo.onclick = logout;
   const li = $('#acc-login');
   if (li) li.onclick = startLogin;
+  const aa = $('#acc-add');
+  if (aa) aa.onclick = startLogin;
+  $$('#acc-box .acc-switch').forEach((b) => (b.onclick = () => guard(async () => {
+    state.account = await api.accounts.select(b.dataset.uuid);
+    ownCosmetics = null; granitData = null;
+    await refreshAccounts();
+    loadSkin();
+  })));
 }
 
 async function startLogin() {
@@ -508,9 +698,15 @@ async function startLogin() {
 api.on('auth:done', (acc) => {
   state.account = acc;
   ownCosmetics = null;
-  renderAccount();
+  granitData = null;
+  refreshAccounts();
   loadSkin();
   toast(`Angemeldet als ${acc.name}`);
+});
+api.on('accounts:changed', (acc) => { state.account = acc; ownCosmetics = null; granitData = null; refreshAccounts(); loadSkin(); toast(`Konto gewechselt: ${acc.name}`); });
+api.on('navigate', (page) => {
+  if (page === 'accounts') { showPage('settings'); toast('Hier ein weiteres Konto hinzufügen – danach im Spiel wechseln.'); }
+  else showPage(page);
 });
 api.on('auth:error', (e) => {
   if (e.cancelled) return;
@@ -900,6 +1096,7 @@ function renderAll() {
   applyTheme();
   fillSettings();
   renderAccount();
+  refreshAccounts();
   renderAll();
   $('#about').textContent = `Granit Launcher ${data.version} • Granit Client für Minecraft ${(data.novaraVersions || [data.novaraVersion]).join(' & ')}`;
   $('#top-version').textContent = 'v' + data.version;
