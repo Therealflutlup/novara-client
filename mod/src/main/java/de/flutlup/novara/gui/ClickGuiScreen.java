@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 public class ClickGuiScreen extends Screen {
     private static Category selected = Category.HUD;
     private static boolean granitTab;
+    private int rowStep = 18;
     private static final Set<Module> EXPANDED = new HashSet<>();
 
     private final List<Region> regions = new ArrayList<>();
@@ -81,20 +82,23 @@ public class ClickGuiScreen extends Screen {
         ctx.drawText(textRenderer, "GRANIT", x + 12, y + 12, Theme.ACCENT, true);
         ctx.drawText(textRenderer, "CLIENT", x + 12 + textRenderer.getWidth("GRANIT "), y + 12, Theme.TEXT, true);
 
-        // Kategorien
+        // Kategorien (Zeilenhoehe passt sich an die Fensterhoehe an)
+        int entries = Category.values().length + 5 + (de.flutlup.novara.social.Granit.isTeam() ? 1 : 0);
+        rowStep = Math.max(11, Math.min(18, (h - 30 - 11 - 6 - 11 - 28) / entries));
+        int rh = rowStep - 2, ty = (rh - 8) / 2;
         int cy = y + 30;
         sideLabel(ctx, "MODULE", x + 12, cy);
         cy += 11;
         for (Category c : Category.values()) {
             boolean sel = c == selected && !granitTab;
-            boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, 16);
-            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF3A2A1F);
-            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF1A1B1F);
-            if (sel) ctx.fill(x + 6, cy + 3, x + 8, cy + 13, Theme.ACCENT);
-            sideText(ctx, c.title, x + 14, cy + 4, sel ? Theme.TEXT : Theme.MUTED);
+            boolean hover = Theme.inside(mouseX, mouseY, x + 6, cy, side - 12, rh);
+            if (sel) Theme.roundRect(ctx, x + 6, cy, side - 12, rh, 0xFF3A2A1F);
+            else if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, rh, 0xFF1A1B1F);
+            if (sel) ctx.fill(x + 6, cy + 2, x + 8, cy + rh - 2, Theme.ACCENT);
+            sideText(ctx, c.title, x + 14, cy + ty, sel ? Theme.TEXT : Theme.MUTED);
             final Category cat = c;
-            regions.add(new Region(x + 6, cy, side - 12, 16, b -> { selected = cat; scroll = 0; granitTab = false; }));
-            cy += 18;
+            regions.add(new Region(x + 6, cy, side - 12, rh, b -> { selected = cat; scroll = 0; granitTab = false; }));
+            cy += rowStep;
         }
 
         // Granit-Bereich
@@ -108,7 +112,6 @@ public class ClickGuiScreen extends Screen {
         int req = de.flutlup.novara.social.Granit.incoming().size();
         cy = sideEntry(ctx, x, cy, side, "Freunde", req > 0 ? String.valueOf(req) : null, mouseX, mouseY, () -> open(new FriendsScreen(this)));
         cy = sideEntry(ctx, x, cy, side, "Mein Profil", null, mouseX, mouseY, () -> open(new AccountScreen(this)));
-        cy = sideEntry(ctx, x, cy, side, "Cosmetics", null, mouseX, mouseY, () -> open(new CosmeticsScreen(this)));
         if (de.flutlup.novara.social.Granit.isTeam()) {
             cy = sideEntry(ctx, x, cy, side, "Team-Panel", null, mouseX, mouseY, () -> open(new TeamScreen(this)));
         }
@@ -186,17 +189,18 @@ public class ClickGuiScreen extends Screen {
     private void sideLabel(DrawContext ctx, String s, int x, int y) { sideText(ctx, s, x, y, 0xFF5C5E66); }
 
     private int sideEntry(DrawContext ctx, int x, int cy, int side, String label, String badge, int mx, int my, Runnable r) {
-        boolean hover = Theme.inside(mx, my, x + 6, cy, side - 12, 16);
-        if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, 16, 0xFF1A1B1F);
-        sideText(ctx, label, x + 14, cy + 4, hover ? Theme.TEXT : 0xFFC9CBD1);
-        sideText(ctx, "›", x + side - 16, cy + 4, hover ? Theme.ACCENT : 0xFF45474E);
+        int rh = rowStep - 2, ty = (rh - 8) / 2;
+        boolean hover = Theme.inside(mx, my, x + 6, cy, side - 12, rh);
+        if (hover) Theme.roundRect(ctx, x + 6, cy, side - 12, rh, 0xFF1A1B1F);
+        sideText(ctx, label, x + 14, cy + ty, hover ? Theme.TEXT : 0xFFC9CBD1);
+        sideText(ctx, "›", x + side - 16, cy + ty, hover ? Theme.ACCENT : 0xFF45474E);
         if (badge != null) {
             int bw = Math.max(10, sideWidth(badge) + 6);
-            Theme.roundRect(ctx, x + side - 22 - bw, cy + 3, bw, 10, 0xFFE5484D);
-            sideText(ctx, badge, x + side - 22 - bw + (bw - sideWidth(badge)) / 2, cy + 4, 0xFFFFFFFF);
+            Theme.roundRect(ctx, x + side - 22 - bw, cy + ty - 1, bw, 10, 0xFFE5484D);
+            sideText(ctx, badge, x + side - 22 - bw + (bw - sideWidth(badge)) / 2, cy + ty, 0xFFFFFFFF);
         }
-        regions.add(new Region(x + 6, cy, side - 12, 16, b -> r.run()));
-        return cy + 18;
+        regions.add(new Region(x + 6, cy, side - 12, rh, b -> r.run()));
+        return cy + rowStep;
     }
 
     private void showToast(String text) { toast = text; toastUntil = System.currentTimeMillis() + 2000; }
