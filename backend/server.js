@@ -187,7 +187,7 @@ const CAPE_NAMES = {
   novara: 'Novara', sunset: 'Sonnenuntergang', ocean: 'Ozean', forest: 'Wald', midnight: 'Mitternacht', gold: 'Gold',
   regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
   tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
-  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP',
+  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten',
 };
 
 function listCapes() {

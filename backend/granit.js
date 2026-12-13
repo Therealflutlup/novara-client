@@ -52,7 +52,7 @@ const PRICES = {
   pets: { chicken: 0, rabbit: 0, pig: 300, sheep: 300, cat: 500, dog: 500, frog: 500, turtle: 600, bee: 600, parrot: 700, fox: 800, axolotl: 900, panda: 900, ocelot: 900, goat: 900, armadillo: 1000, bat: 1000, mooshroom: 1200, camel: 1200, snowgolem: 1200, allay: 1500, strider: 1500, sniffer: 2000, vex: 2000 },
   auras: { hearts: 0, notes: 0, snow: 300, happy: 300, stars: 500, cherry: 600, glow: 600, sparks: 700, magic: 800, flames: 900, totem: 1000, portal: 1000, souls: 1200, sculk: 1500 },
   trails: { cloud: 0, bubbles: 0, snow: 300, hearts: 400, notes: 400, cherry: 500, stars: 600, flame: 700, enchant: 800, soul: 900 },
-  capes: { novara: 0, schachbrett: 0, forest: 300, ocean: 300, sunset: 400, midnight: 400, eis: 500, tarnmuster: 500, gold: 800, kirschbluete: 800, weihnachten: 800, regenbogen: 1000, sternennacht: 1000, feuer: 1200, lava: 1500, blitz: 1500, matrix: 1500, galaxie: 1800, aurora: 2000, puls: 2000, schneefall: 2000 },
+  capes: { novara: 0, schachbrett: 0, forest: 300, ocean: 300, sunset: 400, midnight: 400, eis: 500, tarnmuster: 500, gold: 800, kirschbluete: 800, weihnachten: 800, regenbogen: 1000, sternennacht: 1000, feuer: 1200, lava: 1500, blitz: 1500, matrix: 1500, galaxie: 1800, aurora: 2000, puls: 2000, schneefall: 2000, neonschatten: 1500 },
 };
 const VIP_ITEMS = { capes: ['vip'] }; // nur mit VIP
 
