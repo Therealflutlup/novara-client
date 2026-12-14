@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz – Granit Client</title>
+<link rel="icon" href="img/favicon.png">
+<meta name="robots" content="noindex">
+<style>
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  --bg: #111214; --bg2: #16171a; --panel: #1c1d21; --line: #2a2c31; --line2: #3a3c42;
+  --text: #ecebe6; --muted: #9a9ba2; --dim: #6a6b72;
+  --accent: #e8833a; --accent-hover: #f39550; --ink: #1d1008;
+  --head: "Barlow Condensed", "Barlow", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: "Barlow", "Segoe UI", sans-serif; font-size: 16px; line-height: 1.55; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img { display: block; max-width: 100%; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+/* Kopfzeile */
+header { border-bottom: 1px solid var(--line); background: rgba(17,18,20,.92); position: sticky; top: 0; z-index: 10; backdrop-filter: blur(6px); }
+header .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--head); font-weight: 800; font-size: 22px; letter-spacing: .14em; }
+.brand img { width: 28px; height: 28px; image-rendering: pixelated; }
+nav { display: flex; gap: 26px; font-size: 15px; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--text); }
+
+/* Einstieg */
+.hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); background: var(--bg) url(img/tile.png) repeat; background-size: 96px; position: relative; }
+.hero::before { content: ""; position: absolute; inset: 0; background: rgba(17,18,20,.93); }
+.hero .wrap { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
+.eyebrow { font-family: var(--head); font-weight: 700; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+h1 { font-family: var(--head); font-weight: 800; font-size: 64px; line-height: .98; letter-spacing: .01em; text-transform: uppercase; margin-bottom: 18px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 440px; margin-bottom: 30px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 22px; border-radius: 3px; border: 1px solid var(--line2); background: var(--panel); transition: background .12s, border-color .12s; }
+.btn:hover { border-color: #55575e; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); box-shadow: 0 3px 0 #a9561d; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn svg { width: 18px; height: 18px; }
+.meta { margin-top: 14px; font-size: 14px; color: var(--dim); }
+.meta b { color: var(--muted); font-weight: 600; }
+.shot { border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+
+/* Abschnitte */
+section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+h2 { font-family: var(--head); font-weight: 800; font-size: 38px; text-transform: uppercase; letter-spacing: .02em; margin-bottom: 8px; }
+.sub { color: var(--muted); margin-bottom: 36px; max-width: 620px; }
+
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.feature { background: var(--bg2); padding: 26px 24px; }
+.feature h3 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.feature p { color: var(--muted); font-size: 15px; }
+
+table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--bg2); }
+th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 15px; }
+th { font-family: var(--head); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; color: var(--dim); background: var(--panel); }
+tr:last-child td { border-bottom: none; }
+td a { color: var(--accent); font-weight: 600; text-decoration: none; }
+td a:hover { text-decoration: underline; }
+td.size { color: var(--dim); white-space: nowrap; }
+.note { margin-top: 14px; font-size: 14px; color: var(--dim); }
+
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.step { border-top: 2px solid var(--line2); padding-top: 18px; }
+.step::before { counter-increment: s; content: counter(s, decimal-leading-zero); font-family: var(--head); font-weight: 800; font-size: 30px; color: var(--accent); display: block; margin-bottom: 4px; }
+.step h3 { font-size: 18px; margin-bottom: 6px; }
+.step p { color: var(--muted); font-size: 15px; }
+
+.changes { background: var(--bg2); border: 1px solid var(--line); padding: 24px 26px; }
+.changes h3 { font-family: var(--head); font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.changes .date { color: var(--dim); font-size: 14px; margin-bottom: 14px; }
+.changes p { color: var(--muted); white-space: pre-line; }
+.changes a { color: var(--accent); }
+
+footer { padding: 36px 0 48px; color: var(--dim); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+footer a { color: var(--muted); margin-left: 18px; text-decoration: none; }
+footer a:hover { color: var(--text); }
+
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: 1fr; gap: 36px; }
+  h1 { font-size: 48px; }
+  .features, .steps { grid-template-columns: 1fr; }
+  nav { display: none; }
+  th:nth-child(3), td:nth-child(3) { display: none; }
+}
+</style>
+<style>.legal{padding:56px 0 72px;max-width:760px} .legal h2{margin-bottom:24px} .legal h3{font-size:18px;margin:26px 0 6px} .legal p,.legal li{color:var(--muted);margin-bottom:8px} .legal ul{padding-left:20px} .todo{background:#3a2a12;color:#f5c27a;padding:1px 5px;border-radius:2px}</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="index.html"><img src="img/icon-128.png" alt="">GRANIT</a><nav><a href="index.html">Zurück zur Startseite</a></nav></div></header>
+<div class="wrap legal">
+<h2>Datenschutz</h2>
+<h3>Verantwortlicher</h3>
+<p>Siehe <a href="impressum.html">Impressum</a>.</p>
+<h3>Hosting</h3>
+<p>Diese Website liegt bei <span class="todo">[Name des Webspace-Anbieters]</span>. Beim Aufruf speichert der Server technisch notwendige Daten (z. B. IP-Adresse, Uhrzeit, aufgerufene Seite, Browser) in Server-Logs. Grundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<h3>Granit-Dienst</h3>
+<p>Die News, die Zahl der Spieler online und die Angaben zur aktuellen Version lädt die Seite vom Granit-Dienst unter dcl.tailafcfe1.ts.net, den wir selbst betreiben. Dabei wird deine IP-Adresse an diesen Server übertragen. Es werden keine Daten über dich gespeichert.</p>
+<h3>Downloads über GitHub</h3>
+<p>Die Download-Dateien und die Angaben zur aktuellen Version werden von GitHub (GitHub Inc., USA) geladen. Dabei wird deine IP-Adresse an GitHub übertragen. Mehr dazu in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
+<h3>Keine Cookies, kein Tracking</h3>
+<p>Diese Seite setzt keine Cookies und nutzt keine Analyse- oder Werbedienste. Schriftarten werden von diesem Server geladen.</p>
+<h3>Deine Rechte</h3>
+<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Widerspruch und Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Schreib uns dazu an die E-Mail-Adresse im Impressum.</p>
+</div>
+<footer><div class="wrap"><span>© 2026 Granit Client</span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></div></footer>
+</body>
+</html>

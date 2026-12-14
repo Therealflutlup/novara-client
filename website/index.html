@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granit Client – Minecraft-Client & Launcher</title>
+<meta name="description" content="Granit ist ein Minecraft-Client mit eigenem Launcher, Cosmetics, PvP-HUD und Freundesliste. Kostenlos für Windows.">
+<link rel="icon" href="img/favicon.png">
+<meta property="og:title" content="Granit Client">
+<meta property="og:description" content="Minecraft-Client mit Launcher, Cosmetics und PvP-HUD.">
+<meta property="og:image" content="img/launcher.webp">
+<style>
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(fonts/barlow-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  --bg: #111214; --bg2: #16171a; --panel: #1c1d21; --line: #2a2c31; --line2: #3a3c42;
+  --text: #ecebe6; --muted: #9a9ba2; --dim: #6a6b72;
+  --accent: #e8833a; --accent-hover: #f39550; --ink: #1d1008;
+  --head: "Barlow Condensed", "Barlow", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: "Barlow", "Segoe UI", sans-serif; font-size: 16px; line-height: 1.55; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img { display: block; max-width: 100%; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+/* Kopfzeile */
+header { border-bottom: 1px solid var(--line); background: rgba(17,18,20,.92); position: sticky; top: 0; z-index: 10; backdrop-filter: blur(6px); }
+header .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--head); font-weight: 800; font-size: 22px; letter-spacing: .14em; }
+.brand img { width: 28px; height: 28px; image-rendering: pixelated; }
+nav { display: flex; gap: 26px; font-size: 15px; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--text); }
+
+/* Einstieg */
+.hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); background: var(--bg) url(img/tile.png) repeat; background-size: 96px; position: relative; }
+.hero::before { content: ""; position: absolute; inset: 0; background: rgba(17,18,20,.93); }
+.hero .wrap { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
+.eyebrow { font-family: var(--head); font-weight: 700; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+h1 { font-family: var(--head); font-weight: 800; font-size: 64px; line-height: .98; letter-spacing: .01em; text-transform: uppercase; margin-bottom: 18px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 440px; margin-bottom: 30px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 22px; border-radius: 3px; border: 1px solid var(--line2); background: var(--panel); transition: background .12s, border-color .12s; }
+.btn:hover { border-color: #55575e; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); box-shadow: 0 3px 0 #a9561d; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn svg { width: 18px; height: 18px; }
+.meta { margin-top: 14px; font-size: 14px; color: var(--dim); }
+.meta b { color: var(--muted); font-weight: 600; }
+.shot { border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+
+/* Abschnitte */
+section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+h2 { font-family: var(--head); font-weight: 800; font-size: 38px; text-transform: uppercase; letter-spacing: .02em; margin-bottom: 8px; }
+.sub { color: var(--muted); margin-bottom: 36px; max-width: 620px; }
+
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.feature { background: var(--bg2); padding: 26px 24px; }
+.feature h3 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.feature p { color: var(--muted); font-size: 15px; }
+
+table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--bg2); }
+th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 15px; }
+th { font-family: var(--head); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; color: var(--dim); background: var(--panel); }
+tr:last-child td { border-bottom: none; }
+td a { color: var(--accent); font-weight: 600; text-decoration: none; }
+td a:hover { text-decoration: underline; }
+td.size { color: var(--dim); white-space: nowrap; }
+.note { margin-top: 14px; font-size: 14px; color: var(--dim); }
+
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.step { border-top: 2px solid var(--line2); padding-top: 18px; }
+.step::before { counter-increment: s; content: counter(s, decimal-leading-zero); font-family: var(--head); font-weight: 800; font-size: 30px; color: var(--accent); display: block; margin-bottom: 4px; }
+.step h3 { font-size: 18px; margin-bottom: 6px; }
+.step p { color: var(--muted); font-size: 15px; }
+
+.news { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.news article { background: var(--bg2); border: 1px solid var(--line); overflow: hidden; }
+.news article .nimg { aspect-ratio: 16 / 7; background: var(--panel) center / cover no-repeat; border-bottom: 1px solid var(--line); }
+.news article .nbody { padding: 20px 22px; }
+.news article h3 { font-family: var(--head); font-size: 22px; font-weight: 700; margin-bottom: 2px; }
+.news article time { display: block; color: var(--dim); font-size: 13px; margin-bottom: 10px; }
+.news article p { color: var(--muted); white-space: pre-line; font-size: 15px; }
+.news article.release { border-color: #5a3a1f; }
+.news article.release h3 { color: var(--accent); }
+.online { display: inline-flex; align-items: center; gap: 7px; }
+.online::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
+.changes { background: var(--bg2); border: 1px solid var(--line); padding: 24px 26px; }
+.changes h3 { font-family: var(--head); font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.changes .date { color: var(--dim); font-size: 14px; margin-bottom: 14px; }
+.changes p { color: var(--muted); white-space: pre-line; }
+.changes a { color: var(--accent); }
+
+footer { padding: 36px 0 48px; color: var(--dim); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+footer a { color: var(--muted); margin-left: 18px; text-decoration: none; }
+footer a:hover { color: var(--text); }
+
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: 1fr; gap: 36px; }
+  h1 { font-size: 48px; }
+  .features, .steps, .news { grid-template-columns: 1fr; }
+  nav { display: none; }
+  th:nth-child(3), td:nth-child(3) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/icon-128.png" alt="">GRANIT</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#mods">Nur die Mod</a>
+      <a href="#installieren">Installieren</a>
+      <a href="#neu">Neuigkeiten</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Minecraft-Client für Windows</div>
+      <h1>Granit<br>Client</h1>
+      <p class="lead">Eigener Launcher mit Microsoft-Login, Cosmetics, die jeder Granit-Spieler sieht, und ein HUD für PvP – alles in einem Download.</p>
+      <div class="cta">
+        <a class="btn primary" id="dl-setup" href="https://github.com/Therealflutlup/novara-client/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg>
+          Für Windows herunterladen
+        </a>
+        <a class="btn" id="dl-portable" href="https://github.com/Therealflutlup/novara-client/releases/latest">Portable-Version</a>
+      </div>
+      <div class="meta" id="meta">Windows 10 und 11 · kostenlos</div>
+    </div>
+    <div class="shot"><img src="img/launcher.webp" width="1180" height="686" alt="Der Granit-Launcher mit der Cosmetics-Anprobe"></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Was Granit kann</h2>
+    <p class="sub">Granit besteht aus einem Launcher und einer Fabric-Mod. Der Launcher installiert und aktualisiert alles selbst.</p>
+    <div class="features">
+      <div class="feature"><h3>Launcher</h3><p>Anmelden mit deinem Microsoft-Konto, mehrere Accounts, Profile und jede Minecraft-Version zum Starten.</p></div>
+      <div class="feature"><h3>Cosmetics</h3><p>Capes, Hüte, Flügel, Haustiere, Auren und Spuren. Vor dem Kauf am eigenen 3D-Avatar anprobieren.</p></div>
+      <div class="feature"><h3>PvP-HUD</h3><p>FPS, CPS, Keystrokes, Rüstung, Ping und ein eigenes Fadenkreuz – frei verschiebbar im HUD-Editor.</p></div>
+      <div class="feature"><h3>Coins & VIP</h3><p>Coins fürs Online-Sein und tägliche Belohnungen. Damit kaufst du Cosmetics oder den VIP-Pass.</p></div>
+      <div class="feature"><h3>Freunde</h3><p>Freundesliste mit Online-Status und Server-Anzeige, direkt im Spiel und im Launcher.</p></div>
+      <div class="feature"><h3>Mods & Leistung</h3><p>Mod-Suche mit Modrinth im Launcher. Sodium und weitere Performance-Mods sind schon dabei.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="mods">
+  <div class="wrap">
+    <h2>Nur die Mod</h2>
+    <p class="sub">Du hast schon einen eigenen Launcher? Dann kannst du die Granit-Mod auch einzeln in deinen <code>mods</code>-Ordner legen.</p>
+    <table>
+      <thead><tr><th>Minecraft</th><th>Datei</th><th>Größe</th></tr></thead>
+      <tbody id="jar-rows">
+        <tr><td>26.3</td><td><a data-jar="mc26.3" href="https://github.com/Therealflutlup/novara-client/releases/latest">Mod herunterladen</a></td><td class="size">–</td></tr>
+        <tr><td>1.21.11</td><td><a data-jar="mc1.21.11" href="https://github.com/Therealflutlup/novara-client/releases/latest">Mod herunterladen</a></td><td class="size">–</td></tr>
+        <tr><td>1.21.4</td><td><a data-jar="base" href="https://github.com/Therealflutlup/novara-client/releases/latest">Mod herunterladen</a></td><td class="size">–</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Braucht den Fabric Loader und die Fabric API für die passende Version.</p>
+  </div>
+</section>
+
+<section id="installieren">
+  <div class="wrap">
+    <h2>Installieren</h2>
+    <p class="sub">In zwei Minuten startklar.</p>
+    <div class="steps">
+      <div class="step"><h3>Herunterladen</h3><p>Lade den Installer oben herunter und starte ihn.</p></div>
+      <div class="step"><h3>Windows-Hinweis</h3><p>Zeigt Windows „Der Computer wurde geschützt“, klick auf „Weitere Informationen“ und dann „Trotzdem ausführen“.</p></div>
+      <div class="step"><h3>Anmelden & spielen</h3><p>Melde dich im Launcher mit deinem Microsoft-Konto an, wähl eine Version und drück auf Spielen.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="neu">
+  <div class="wrap">
+    <h2>Neuigkeiten</h2>
+    <p class="sub">Dieselben News wie im Launcher. Neue Versionen erscheinen hier automatisch.</p>
+    <div class="news" id="news">
+      <article><div class="nbody"><h3>Neuigkeiten werden geladen …</h3><p>Alle Versionen findest du auch auf <a href="https://github.com/Therealflutlup/novara-client/releases">GitHub</a>.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="year">2026</span> Granit Client · Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</span>
+    <span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  document.getElementById('year').textContent = new Date().getFullYear();
+  var BACKEND = 'https://dcl.tailafcfe1.ts.net:8443';   // derselbe Granit-Dienst wie im Launcher
+  var REPO = 'Therealflutlup/novara-client';
+  function $(id) { return document.getElementById(id); }
+  function mb(bytes) { return (bytes / 1048576).toFixed(bytes > 10485760 ? 0 : 1).replace('.', ',') + ' MB'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function day(d) { var t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function getJson(url, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    if (ctl) setTimeout(function () { ctl.abort(); }, ms || 6000);
+    return fetch(url, { signal: ctl ? ctl.signal : undefined }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+
+  var state = { online: null, release: null };
+
+  // ---- Downloads: gleiche Version wie das Update im Launcher ----
+  function showRelease(rel) {
+    state.release = rel;
+    var assets = rel.assets || [];
+    function find(re) { for (var i = 0; i < assets.length; i++) if (re.test(assets[i].name)) return assets[i]; return null; }
+    var setup = find(/^Granit-Launcher-Setup-.*\.exe$/i), portable = find(/^Granit-Launcher-Portable-.*\.exe$/i);
+    if (setup) $('dl-setup').href = setup.url;
+    if (portable) $('dl-portable').href = portable.url;
+    var jars = { 'mc26.3': find(/^novara-client-mc26\.3-.*\.jar$/i), 'mc1.21.11': find(/^novara-client-mc1\.21\.11-.*\.jar$/i), 'base': find(/^novara-client-\d[^m]*\.jar$/i) };
+    var links = document.querySelectorAll('[data-jar]');
+    for (var i = 0; i < links.length; i++) {
+      var a = jars[links[i].getAttribute('data-jar')];
+      if (!a) continue;
+      links[i].href = a.url;
+      links[i].textContent = a.name;
+      links[i].parentNode.nextElementSibling.textContent = mb(a.size);
+    }
+    state.setupSize = setup ? setup.size : 0;
+    showMeta();
+  }
+  function showMeta() {
+    var parts = [];
+    if (state.release) parts.push('Version <b>' + esc(state.release.version) + '</b>');
+    if (state.setupSize) parts.push(mb(state.setupSize));
+    parts.push('Windows 10 und 11 · kostenlos');
+    var html = parts.join(' · ');
+    if (state.online != null) html += '<br><span class="online">' + state.online + (state.online === 1 ? ' Granit-Spieler' : ' Granit-Spieler') + ' gerade online</span>';
+    $('meta').innerHTML = html;
+  }
+  function fromGithub(rel) {
+    return {
+      version: String(rel.tag_name || '').replace(/^v/, ''), name: rel.name, publishedAt: rel.published_at, notes: rel.body,
+      assets: (rel.assets || []).map(function (a) { return { name: a.name, size: a.size, url: a.browser_download_url }; })
+    };
+  }
+
+  // ---- News: dieselbe Liste wie im Launcher ----
+  function showNews(list) {
+    if (!list || !list.length) return false;
+    $('news').innerHTML = list.slice(0, 6).map(function (n) {
+      var img = n.image && /^https:\/\//.test(n.image) ? '<div class="nimg" style="background-image:url(\'' + esc(n.image) + '\')"></div>' : '';
+      return '<article' + (n.release ? ' class="release"' : '') + '>' + img + '<div class="nbody"><h3>' + esc(n.title) + '</h3>' +
+        (n.date ? '<time>' + esc(day(n.date)) + '</time>' : '') + '<p>' + esc(n.text) + '</p></div></article>';
+    }).join('');
+    return true;
+  }
+  function releaseAsNews(rel) {
+    return [{ title: (rel.name || ('Granit ' + rel.version)), date: rel.publishedAt, text: String(rel.notes || '').replace(/[#*`>]/g, '').trim() || 'Eine neue Version ist verfügbar.', release: rel.version }];
+  }
+
+  getJson(BACKEND + '/api/news')
+    .then(function (d) {
+      state.online = typeof d.online === 'number' ? d.online : null;
+      if (d.release) showRelease(d.release); else showMeta();
+      if (!showNews(d.news) && d.release) showNews(releaseAsNews(d.release));
+      if (!d.release) throw new Error('keine Release-Daten');
+    })
+    .catch(function () {
+      // Granit-Dienst nicht erreichbar: Version und Downloads direkt von GitHub
+      return getJson('https://api.github.com/repos/' + REPO + '/releases/latest', 8000).then(function (r) {
+        var rel = fromGithub(r);
+        showRelease(rel);
+        if ($('news').querySelector('h3').textContent.indexOf('geladen') >= 0) showNews(releaseAsNews(rel));
+      });
+    })
+    .catch(function () {
+      $('news').innerHTML = '<article><div class="nbody"><h3>News gerade nicht erreichbar</h3><p>Alle Versionen findest du auf <a href="https://github.com/' + REPO + '/releases">GitHub</a>.</p></div></article>';
+    });
+})();
+</script>
+</body>
+</html>

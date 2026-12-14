@@ -384,8 +384,13 @@ async function handle(req, res) {
     return send(res, 200, fs.readFileSync(file), { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' });
   }
 
+  if (req.method === 'GET' && p === '/api/release') {
+    if (!latestRelease) await checkRelease();
+    return send(res, latestRelease ? 200 : 503, latestRelease || { error: 'Noch keine Release-Daten' });
+  }
+
   if (req.method === 'GET' && p === '/api/news') {
-    return send(res, 200, { news: data.news.slice(0, 20), online: onlineCount() });
+    return send(res, 200, { news: data.news.slice(0, 20), online: onlineCount(), release: latestRelease });
   }
 
   // News posten (nur mit ADMIN_KEY):  curl -X POST -H "Authorization: Bearer KEY" -d '{"title":"..","text":".."}'
@@ -520,6 +525,47 @@ async function handle(req, res) {
   return send(res, 404, { error: 'Nicht gefunden' });
 }
 
+// ---- Releases: neue Granit-Version automatisch als News melden (Launcher + Website) ----
+const RELEASE_REPO = process.env.RELEASE_REPO || 'Therealflutlup/novara-client';
+const GITHUB_API = process.env.GITHUB_API || 'https://api.github.com';
+let latestRelease = null;
+function shortBody(text) {
+  const t = String(text || '').replace(/\r/g, '').replace(/[#*`>]/g, '').trim();
+  return t.length > 400 ? t.slice(0, 397).trimEnd() + '…' : t;
+}
+async function checkRelease() {
+  try {
+    const r = await httpsGet(`${GITHUB_API}/repos/${RELEASE_REPO}/releases/latest`, 0, { Accept: 'application/vnd.github+json' });
+    if (r.status !== 200) return;
+    const rel = JSON.parse(r.body);
+    const version = String(rel.tag_name || '').replace(/^v/, '');
+    if (!version) return;
+    latestRelease = {
+      version, name: rel.name || `Granit ${version}`, publishedAt: rel.published_at, url: rel.html_url, notes: shortBody(rel.body),
+      assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url })),
+    };
+    if (data.lastRelease !== version) {
+      const first = !data.lastRelease;
+      data.lastRelease = version;
+      // Beim allerersten Lauf nur merken, wenn die Version schon aelter als 3 Tage ist
+      const fresh = Date.now() - Date.parse(rel.published_at || 0) < 3 * 86400_000;
+      if (!first || fresh) {
+        data.news.unshift({
+          id: crypto.randomBytes(6).toString('hex'),
+          title: `Granit ${version} ist da`,
+          text: latestRelease.notes || 'Eine neue Version ist verfügbar.',
+          date: String(rel.published_at || new Date().toISOString()).slice(0, 10),
+          release: version,
+        });
+        console.log(`[release] News für ${version} angelegt`);
+      }
+      save();
+    }
+  } catch (e) {
+    console.warn('[release] Prüfung fehlgeschlagen:', e.message || e);
+  }
+}
+
 // Abgelaufene Challenges aufräumen
 setInterval(() => {
   const now = Date.now();
@@ -535,5 +581,7 @@ const server = http.createServer((req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Novara Backend läuft auf Port ${PORT}`));
+  checkRelease();
+  setInterval(checkRelease, 15 * 60_000).unref();
 }
 module.exports = { server };
