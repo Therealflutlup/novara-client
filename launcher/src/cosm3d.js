@@ -51,6 +51,7 @@
       Box: mesh.geometry.constructor,
       Mat: mesh.material.constructor,
       Quat: mesh.quaternion.constructor,
+      Attr: mesh.geometry.attributes.position.constructor,
       Tex: v.skinTexture ? v.skinTexture.constructor : null,
       colorSpace: v.skinTexture ? v.skinTexture.colorSpace : undefined,
     };
@@ -103,6 +104,82 @@
       if (x.geometry) x.geometry.dispose();
       if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); }
     });
+  }
+
+  // ---- Echte Minecraft-Tiermodelle (Daten aus cosm-pets.js, Textur aus der eigenen MC-Jar) ----
+  const petTexCache = new Map();
+  async function petTexture(id) {
+    if (!petTexCache.has(id)) {
+      const url = window.novara && window.novara.cosmetics && window.novara.cosmetics.petTexture
+        ? await window.novara.cosmetics.petTexture(id).catch(() => null) : null;
+      petTexCache.set(id, url ? await loadImage(url) : null);
+    }
+    return petTexCache.get(id);
+  }
+
+  function petGeometry(K, data) {
+    const n = data.length / 5;
+    const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
+    for (let i = 0; i < n; i++) {
+      const o = i * 5;
+      // Minecraft-Modellraum (Bloecke, y nach unten, vorne = -z) -> Viewer-Pixel (y nach oben, vorne = +z)
+      pos[i * 3] = data[o] * 16;
+      pos[i * 3 + 1] = (1.501 - data[o + 1]) * 16;
+      pos[i * 3 + 2] = -data[o + 2] * 16;
+      uv[i * 2] = data[o + 3];
+      uv[i * 2 + 1] = data[o + 4];
+    }
+    for (let q = 0; q < n; q += 4) idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
+    const G = Object.getPrototypeOf(K.Box.prototype).constructor; // BufferGeometry
+    const g = new G();
+    g.setAttribute('position', new K.Attr(pos, 3));
+    g.setAttribute('uv', new K.Attr(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function petPart(K, id, img) {
+    const P = window.GRANIT_PETS;
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    cv.getContext('2d').drawImage(img, 0, 0);
+    const tex = texture(K, cv);
+    tex.flipY = false;
+    const mat = new K.Mat({ map: tex, transparent: true, alphaTest: 0.1, roughness: 1, metalness: 0, side: 2 });
+    mat.emissive.setHex(0xffffff); mat.emissiveMap = tex; mat.emissiveIntensity = 0.25;
+    return new K.Mesh(petGeometry(K, P.models[id]), mat);
+  }
+
+  async function petMesh(K, id) {
+    const P = window.GRANIT_PETS;
+    if (P && P.models[id] && K.Attr) {
+      const img = await petTexture(id);
+      if (img) {
+        const g = new K.Group();
+        g.add(petPart(K, id, img));
+        if (P.models[id + '_wool']) {
+          const wool = await petTexture(id + '_wool');
+          if (wool) g.add(petPart(K, id + '_wool', wool));
+        }
+        g.scale.setScalar(P.scale[id] || 1);
+        g.rotation.y = 0.55; // leicht zur Kamera gedreht
+        g.userData.model = true;
+        return g;
+      }
+    }
+    // Rueckfall: flaches Bild, falls keine Minecraft-Jar gefunden wurde
+    const img = await loadImage(`cosm/pet/${id}.png`);
+    if (!img) return null;
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    cv.getContext('2d').drawImage(img, 0, 0);
+    const m = spriteMesh(K, cv, 8);
+    const holder = new K.Group();
+    m.position.y = 4;
+    holder.add(m);
+    holder.userData.sprite = m;
+    return holder;
   }
 
   const states = new WeakMap();
@@ -163,15 +240,11 @@
     }
 
     if (sel.pet && K.Tex) {
-      const img = await loadImage(`cosm/pet/${sel.pet}.png`);
-      if (token !== st.token) return;
-      if (img) {
-        const cv = document.createElement('canvas');
-        cv.width = img.width; cv.height = img.height;
-        cv.getContext('2d').drawImage(img, 0, 0);
-        const m = spriteMesh(K, cv, 8);
+      const m = await petMesh(K, sel.pet);
+      if (token !== st.token) { if (m) disposeTree(m); return; }
+      if (m) {
         const flying = FLYING.has(sel.pet);
-        m.userData.base = flying ? { x: -11, y: 1, z: 4 } : { x: -10.5, y: -14.5, z: 5 };
+        m.userData.base = flying ? { x: -15, y: -8, z: 4 } : { x: -14, y: -16, z: 4 };
         m.userData.flying = flying;
         v.playerObject.add(m);
         st.objects.push(m);
@@ -221,7 +294,8 @@
         const b = st.pet.userData.base;
         const bob = st.pet.userData.flying ? Math.sin(st.t * 0.05) * 1.6 : Math.abs(Math.sin(st.t * 0.08)) * 0.6;
         st.pet.position.set(b.x, b.y + bob, b.z);
-        billboard(v, st, st.pet);
+        if (st.pet.userData.sprite) billboard(v, st, st.pet.userData.sprite);
+        else st.pet.rotation.y = 0.55 + Math.sin(st.t * 0.012) * 0.25;
       }
       if (st.K && st.particles.length < 70) {
         if (st.aura && st.t % 4 === 0) spawn(v, st, st.aura, 'aura');
@@ -245,5 +319,50 @@
     requestAnimationFrame(step);
   }
 
-  window.Cosm3D = { apply, clear };
+  // ---- Emote-Vorschau: gleiche Animation wie im Spiel (emote-anim.js), auf das skinview3d-Modell uebertragen ----
+  const PARTS = ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
+  const MC_BASE = { head: [0, 0, 0], body: [0, 0, 0], rightArm: [-5, 2, 0], leftArm: [5, 2, 0], rightLeg: [-1.9, 12, 0], leftLeg: [1.9, 12, 0] };
+  const SV_BASE = { head: [0, 0, 0], body: [0, -6, 0], rightArm: [-5, -2, 0], leftArm: [5, -2, 0], rightLeg: [-1.9, -12, -0.1], leftLeg: [1.9, -12, -0.1] };
+
+  function resetPose(v) {
+    if (!v || !v.playerObject) return;
+    const skin = v.playerObject.skin;
+    for (const n of PARTS) { skin[n].position.set(...SV_BASE[n]); skin[n].rotation.set(0, 0, 0, 'XYZ'); }
+  }
+
+  function poseEmote(skin, id, t) {
+    const E = window.GRANIT_EMOTES;
+    const m = {};
+    for (const n of PARTS) m[n] = { x: MC_BASE[n][0], y: MC_BASE[n][1], z: MC_BASE[n][2], xRot: 0, yRot: 0, zRot: 0 };
+    E.apply(m, id, t);
+    for (const n of PARTS) {
+      const p = m[n], o = skin[n];
+      // Minecraft (y nach unten, vorne = -z) -> skinview3d (y nach oben, vorne = +z)
+      o.rotation.set(p.xRot, -p.yRot, -p.zRot, 'ZYX');
+      o.position.set(p.x, -p.y, -p.z + (n.endsWith('Leg') ? -0.1 : 0));
+      if (n === 'body') { // Drehpunkt in Minecraft = Hals, in skinview3d = Koerpermitte
+        const off = new o.position.constructor(0, -6, 0).applyQuaternion(o.quaternion);
+        o.position.add(off);
+      }
+    }
+  }
+
+  /** skinview3d-Animation, die ein Granit-Emote in Schleife abspielt. */
+  function emoteAnimation(id) {
+    const E = window.GRANIT_EMOTES;
+    const Base = window.skinview3d && Object.getPrototypeOf(window.skinview3d.IdleAnimation);
+    if (!E || !E.ALL[id] || !Base) return null;
+    const d = E.ALL[id];
+    const cycle = d.seconds + 0.7;
+    class EmoteAnimation extends Base {
+      animate(player) {
+        const t = d.loop ? this.progress : this.progress % cycle;
+        if (d.loop || t <= d.seconds) poseEmote(player.skin, id, t);
+        else resetPose({ playerObject: player });
+      }
+    }
+    return new EmoteAnimation();
+  }
+
+  window.Cosm3D = { apply, clear, emoteAnimation, resetPose };
 })();

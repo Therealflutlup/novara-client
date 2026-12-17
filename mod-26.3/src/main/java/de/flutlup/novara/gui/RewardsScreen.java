@@ -12,7 +12,7 @@ public class RewardsScreen extends GranitScreen {
 
     @Override
     protected void init() {
-        layout(440, 260);
+        layout(440, 280);
         Granit.refreshMe(null);
     }
 
@@ -26,7 +26,7 @@ public class RewardsScreen extends GranitScreen {
 
         int[] rewards = Granit.dailyRewards;
         int n = rewards.length;
-        int gap = 5, cw = (pw - 28 - gap * (n - 1)) / n, ch = 56;
+        int gap = 5, cw = (pw - 28 - gap * (n - 1)) / n, ch = 66;
         int today = Granit.dailyNext;
         for (int d = 1; d <= n; d++) {
             int cx = x + (d - 1) * (cw + gap);
@@ -38,14 +38,24 @@ public class RewardsScreen extends GranitScreen {
             txt(ctx, dl, cx + (cw - tw(dl)) / 2, y + 6, done ? Theme.MUTED : Theme.TEXT);
             String amount = "+" + rewards[d - 1];
             txtS(ctx, amount, cx + (cw - tw(amount)) / 2, y + 22, done ? Theme.MUTED : d == n ? 0xFFFFD45A : Theme.ACCENT_2);
+            String ex = Granit.extra(d);
+            if (ex != null) {
+                String el = "+ " + ex;
+                int ec = done ? Theme.MUTED : switch (ex) { case "VIP" -> 0xFFFFD45A; case "Box" -> 0xFF5EEAD4; case "Emote" -> 0xFF60A5FA; default -> 0xFFC084FC; };
+                txt(ctx, el, cx + (cw - tw(el)) / 2, y + 35, ec);
+            }
             String st = done ? "✔" : current ? "heute" : "";
-            txt(ctx, st, cx + (cw - tw(st)) / 2, y + 40, done ? 0xFF3DDC84 : Theme.ACCENT);
+            txt(ctx, st, cx + (cw - tw(st)) / 2, y + 50, done ? 0xFF3DDC84 : Theme.ACCENT);
             if (current) regions.add(new Region(cx, y, cw, ch, this::claim));
         }
         y += ch + 8;
         String btn = Granit.dailyClaimed ? "✔ Heute abgeholt – morgen geht's weiter" : "Tag " + today + " abholen: +" + Granit.reward(today) + " Coins";
         button(ctx, x, y, pw - 28, 18, btn, mx, my, Granit.dailyClaimed ? Theme.OFF : 0xFF3A2A1F, Granit.dailyClaimed ? null : this::claim);
-        if (Granit.vip) txt(ctx, "★ VIP: doppelte Tagesbelohnung", x, y + 22, 0xFFFFD45A);
+        if (Granit.dailyClaimed && Granit.dailyLastText != null) {
+            String got = "Heute: " + Granit.dailyLastText;
+            txt(ctx, got, x, y + 22, 0xFF3DDC84);
+        } else txt(ctx, "Extras: Emotes, Cosmetics, VIP auf Probe und Mystery-Boxen", x, y + 22, Theme.MUTED);
+        if (Granit.vip) { String v = "★ VIP: doppelte Coins"; txt(ctx, v, px + pw - 14 - tw(v), y + 22, 0xFFFFD45A); }
         y += 40;
 
         // Online-Belohnung
@@ -68,7 +78,7 @@ public class RewardsScreen extends GranitScreen {
         Granit.claimDaily(err -> {
             busy = false;
             if (err != null) say(err, true);
-            else say("Abgeholt! Neuer Kontostand: " + Granit.coinsText() + " Coins", false);
+            else say("Abgeholt: " + (Granit.dailyLastText != null ? Granit.dailyLastText : Granit.coinsText() + " Coins"), false);
         });
     }
 }

@@ -6,7 +6,10 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 
-/** Alle Emotes: Name, Dauer und die Animation der Arme/Beine/Kopf. */
+/**
+ * Alle Emotes: Name, Dauer und die Animation der Arme/Beine/Kopf.
+ * Jede Animation hat einen weichen Einstieg (Ease-In-Out), mehrere Phasen und einen weichen Ausstieg.
+ */
 public final class Emotes {
     public record Def(String id, String name, float seconds, boolean loop) {}
 
@@ -35,12 +38,33 @@ public final class Emotes {
 
     private static final float PI = (float) Math.PI;
 
-    private static void set(ModelPart p, float pitch, float yaw, float roll) { p.xRot = pitch; p.yRot = yaw; p.zRot = roll; }
+    /** Weiche Kurve 0..1 -> 0..1 (langsam an, langsam aus). */
+    private static float ease(float x) {
+        x = Mth.clamp(x, 0, 1);
+        return x * x * (3 - 2 * x);
+    }
 
-    /** Weiches Ein- und Ausblenden am Anfang und Ende (0..1). */
-    private static float blend(float t, float dur) {
-        float in = Mth.clamp(t / 0.25f, 0, 1), out = Mth.clamp((dur - t) / 0.25f, 0, 1);
-        return Math.min(in, out);
+    /** Snappige Kurve: schnell hin, sanft auslaufen. */
+    private static float out(float x) {
+        x = Mth.clamp(x, 0, 1);
+        float i = 1 - x;
+        return 1 - i * i * i;
+    }
+
+    /** Ein- und Ausblenden (0..1). */
+    private static float blend(float t, float dur, boolean loop) {
+        float fadeIn = ease(t / 0.35f);
+        if (loop) return fadeIn;
+        return Math.min(fadeIn, ease((dur - t) / 0.4f));
+    }
+
+    /** Wert, der zwischen Schluesselbildern weich wechselt: keys = {zeit, wert, zeit, wert, ...}. */
+    private static float keys(float t, float... k) {
+        if (t <= k[0]) return k[1];
+        for (int i = 0; i + 3 < k.length; i += 2) {
+            if (t <= k[i + 2]) return Mth.lerp(ease((t - k[i]) / (k[i + 2] - k[i])), k[i + 1], k[i + 3]);
+        }
+        return k[k.length - 1];
     }
 
     private static void mix(ModelPart p, float pitch, float yaw, float roll, float k) {
@@ -49,91 +73,199 @@ public final class Emotes {
         p.zRot += (roll - p.zRot) * k;
     }
 
+    private static void mixPos(ModelPart p, float x, float y, float z, float k) {
+        p.x += (x - p.x) * k;
+        p.y += (y - p.y) * k;
+        p.z += (z - p.z) * k;
+    }
+
+    /** Ganze Figur nach unten (positiv) oder oben (negativ) verschieben. */
+    private static void lift(HumanoidModel<?> m, float dy, float k) {
+        mixPos(m.head, m.head.x, dy, m.head.z, k);
+        mixPos(m.body, m.body.x, dy, m.body.z, k);
+        mixPos(m.rightArm, m.rightArm.x, 2 + dy, m.rightArm.z, k);
+        mixPos(m.leftArm, m.leftArm.x, 2 + dy, m.leftArm.z, k);
+        mixPos(m.rightLeg, m.rightLeg.x, 12 + dy, m.rightLeg.z, k);
+        mixPos(m.leftLeg, m.leftLeg.x, 12 + dy, m.leftLeg.z, k);
+    }
+
+    /** Ganze Figur um die Hochachse drehen (Teile duerfen dafuer keine Seitwaerts-Neigung haben). */
+    private static void turn(HumanoidModel<?> m, float a, float k) {
+        float c = Mth.cos(a), s = Mth.sin(a);
+        ModelPart[] parts = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+        float[] px = {0, 0, -5, 5, -1.9f, 1.9f};
+        for (int i = 0; i < parts.length; i++) {
+            ModelPart p = parts[i];
+            float x = px[i] * c, z = -px[i] * s;
+            mixPos(p, x, p.y, z, k);
+            p.yRot += a * k;
+        }
+    }
+
+    /** Oberkoerper in der Huefte nach vorne beugen (Kopf und Arme wandern mit). */
+    private static void bend(HumanoidModel<?> m, float a, float k) {
+        float c = Mth.cos(a), s = Mth.sin(a);
+        mixPos(m.body, 0, 12 - 12 * c, -12 * s, k);
+        mixPos(m.head, 0, 12 - 12 * c, -12 * s, k);
+        mixPos(m.rightArm, -5, 12 - 10 * c, -10 * s, k);
+        mixPos(m.leftArm, 5, 12 - 10 * c, -10 * s, k);
+        m.body.xRot += (a - m.body.xRot) * k;
+    }
+
     /** Setzt die Pose fuer Emote {@code id} nach {@code t} Sekunden. */
     public static void apply(HumanoidModel<?> m, String id, float t) {
         Def d = ALL.get(id);
         if (d == null) return;
-        float k = d.loop() ? Mth.clamp(t / 0.25f, 0, 1) : blend(t, d.seconds());
-        float s = Mth.sin(t * 6f);
+        float k = blend(t, d.seconds(), d.loop());
         switch (id) {
-            case "wave" -> mix(m.rightArm, -PI * 0.85f, 0, 0.35f + Mth.sin(t * 11f) * 0.45f, k);
+            case "wave" -> {
+                float up = out(t / 0.45f);
+                float w = Mth.sin(t * 10f) * 0.5f * ease((t - 0.3f) / 0.3f);
+                mix(m.rightArm, -PI * 0.82f * up, -0.1f, -0.3f * up + w, k);
+                mix(m.leftArm, 0.08f, 0, -0.08f, k);
+                mix(m.head, -0.1f, -0.25f, Mth.sin(t * 5f) * 0.08f, k);
+                mix(m.body, 0, -0.1f, Mth.sin(t * 5f) * 0.03f, k);
+            }
             case "clap" -> {
-                float a = 0.35f + Mth.sin(t * 16f) * 0.3f;
-                mix(m.rightArm, -1.25f, -a, 0, k);
-                mix(m.leftArm, -1.25f, a, 0, k);
+                float c = Math.abs(Mth.sin(t * 7.5f));
+                float a = 0.12f + (1 - c) * 0.55f;
+                mix(m.rightArm, -1.3f, -a, 0, k);
+                mix(m.leftArm, -1.3f, a, 0, k);
+                mix(m.head, 0.1f + c * 0.08f, 0, 0, k);
+                lift(m, c * 0.5f, k);
             }
             case "think" -> {
-                mix(m.rightArm, -1.95f, -0.75f, 0, k);
-                mix(m.leftArm, -0.6f, 0.6f, 0, k);
-                mix(m.head, 0.25f, -0.15f, Mth.sin(t * 2f) * 0.08f, k);
+                float tap = Math.max(0, Mth.sin(t * 4f)) * 0.08f;
+                mix(m.rightArm, -2.05f + tap, -0.7f, 0.05f, k);
+                mix(m.leftArm, -0.75f, 0.75f, 0, k);
+                mix(m.head, keys(t, 0f, 0.1f, 1.5f, 0.3f, 2.5f, 0.15f, 4f, 0.3f), keys(t, 0f, -0.1f, 1.8f, -0.4f, 3f, 0.25f), Mth.sin(t * 1.6f) * 0.1f, k);
+                mix(m.body, 0.05f, 0, 0, k);
             }
             case "cheer" -> {
-                float b = Mth.sin(t * 12f) * 0.2f;
-                mix(m.rightArm, -PI + b, 0, 0.35f, k);
-                mix(m.leftArm, -PI - b, 0, -0.35f, k);
-                mix(m.head, -0.3f, 0, 0, k);
+                float b = Mth.sin(t * 9f);
+                float jump = Math.max(0, b);
+                mix(m.rightArm, -PI + 0.15f - jump * 0.25f, 0, -0.3f - jump * 0.15f, k);
+                mix(m.leftArm, -PI + 0.15f - jump * 0.25f, 0, 0.3f + jump * 0.15f, k);
+                mix(m.head, -0.35f - jump * 0.1f, 0, 0, k);
+                mix(m.rightLeg, -jump * 0.2f, 0, 0.06f, k);
+                mix(m.leftLeg, -jump * 0.2f, 0, -0.06f, k);
+                lift(m, -jump * 2.5f, k);
             }
             case "bow" -> {
-                float e = Mth.sin(Mth.clamp(t / d.seconds(), 0, 1) * PI);
-                mix(m.body, 0.9f * e, 0, 0, k);
-                mix(m.head, 0.9f * e + 0.2f, 0, 0, k);
-                mix(m.rightArm, 0.5f * e, 0, 0.1f, k);
-                mix(m.leftArm, 0.5f * e, 0, -0.1f, k);
+                float e = keys(t, 0f, 0f, 0.8f, 1f, 1.6f, 1f, 2.3f, 0f);
+                bend(m, 0.8f * e, k);
+                mix(m.head, 0.8f * e + 0.25f * e, 0, 0, k);
+                mix(m.rightArm, 0.8f * e + 0.15f, 0, 0.05f, k);
+                mix(m.leftArm, 0.8f * e - 0.9f * e, 0.5f * e, -0.05f, k);
             }
             case "facepalm" -> {
-                mix(m.rightArm, -2.2f, -0.55f, 0, k);
-                mix(m.head, 0.45f, 0, Mth.sin(t * 3f) * 0.1f, k);
+                float hit = out(t / 0.35f);
+                float shake = Mth.sin(t * 7f) * 0.12f * ease((t - 0.4f) / 0.3f);
+                mix(m.rightArm, -2.25f * hit, -0.6f, 0, k);
+                mix(m.head, 0.45f * hit, shake, 0, k);
+                mix(m.body, 0.12f * hit, shake * 0.5f, 0, k);
+                mix(m.leftArm, 0.1f, 0, -0.1f, k);
             }
-            case "salute" -> mix(m.rightArm, -2.5f, -0.75f, 0.1f, k);
+            case "salute" -> {
+                float snap = out(t / 0.25f);
+                mix(m.rightArm, -2.45f * snap, -0.8f, 0.1f, k);
+                mix(m.head, -0.08f, 0, 0, k);
+                mix(m.leftArm, 0, 0, -0.03f, k);
+                mix(m.rightLeg, 0, 0, 0.02f, k);
+                mix(m.leftLeg, 0, 0, -0.02f, k);
+            }
             case "sit" -> {
-                mix(m.rightLeg, -PI / 2, 0.2f, 0, k);
-                mix(m.leftLeg, -PI / 2, -0.2f, 0, k);
-                mix(m.rightArm, -0.45f, 0, 0.1f, k);
-                mix(m.leftArm, -0.45f, 0, -0.1f, k);
+                float breathe = Mth.sin(t * 1.8f) * 0.03f;
+                lift(m, 10, k);
+                mix(m.rightLeg, -PI / 2, 0.22f, 0, k);
+                mix(m.leftLeg, -PI / 2, -0.22f, 0, k);
+                mix(m.rightArm, -0.65f + breathe, 0, 0.15f, k);
+                mix(m.leftArm, -0.65f + breathe, 0, -0.15f, k);
+                mix(m.head, breathe, Mth.sin(t * 0.5f) * 0.35f, 0, k);
+                mix(m.body, -0.05f, 0, 0, k);
             }
             case "zombie" -> {
-                mix(m.rightArm, -PI / 2 + s * 0.08f, -0.05f, 0, k);
-                mix(m.leftArm, -PI / 2 - s * 0.08f, 0.05f, 0, k);
-                mix(m.head, 0.1f, Mth.sin(t * 1.5f) * 0.3f, 0.15f, k);
+                float step = Mth.sin(t * 3f);
+                mix(m.rightArm, -PI / 2 + step * 0.12f, -0.05f, 0.05f, k);
+                mix(m.leftArm, -PI / 2 - step * 0.12f, 0.05f, -0.05f, k);
+                mix(m.rightLeg, step * 0.35f, 0, 0.03f, k);
+                mix(m.leftLeg, -step * 0.35f, 0, -0.03f, k);
+                mix(m.head, 0.15f + Mth.sin(t * 1.4f) * 0.1f, Mth.sin(t * 1.1f) * 0.35f, 0.25f, k);
+                mix(m.body, 0.08f, step * 0.06f, Mth.sin(t * 1.5f) * 0.05f, k);
+                lift(m, Math.abs(step) * 0.6f, k);
             }
             case "dance" -> {
-                float b = Mth.sin(t * 8f);
-                mix(m.rightArm, -1.2f - b * 0.9f, 0, 0.4f + b * 0.3f, k);
-                mix(m.leftArm, -1.2f + b * 0.9f, 0, -0.4f + b * 0.3f, k);
-                mix(m.rightLeg, b * 0.35f, 0, 0.05f, k);
-                mix(m.leftLeg, -b * 0.35f, 0, -0.05f, k);
-                mix(m.body, 0, b * 0.25f, 0, k);
-                mix(m.head, 0, b * 0.3f, Mth.sin(t * 4f) * 0.2f, k);
+                float beat = t * 7f;
+                float b = Mth.sin(beat), bounce = Math.abs(Mth.sin(beat));
+                int move = (int) (t / 2.5f) % 3; // drei Tanzschritte im Wechsel
+                if (move == 0) {
+                    mix(m.rightArm, -1.0f - b * 1.1f, 0, 0.35f, k);
+                    mix(m.leftArm, -1.0f + b * 1.1f, 0, -0.35f, k);
+                } else if (move == 1) {
+                    mix(m.rightArm, -PI + 0.2f, 0, -0.4f - b * 0.4f, k);
+                    mix(m.leftArm, -0.3f, 0, -0.9f - b * 0.4f, k);
+                } else {
+                    mix(m.rightArm, -0.4f, 0, 1.2f + b * 0.35f, k);
+                    mix(m.leftArm, -0.4f, 0, -1.2f + b * 0.35f, k);
+                }
+                mix(m.rightLeg, Math.max(0, b) * -0.55f, 0, 0.08f, k);
+                mix(m.leftLeg, Math.max(0, -b) * -0.55f, 0, -0.08f, k);
+                mix(m.body, 0, b * 0.22f, 0, k);
+                mix(m.head, -0.05f + bounce * 0.12f, b * 0.3f, Mth.sin(beat * 0.5f) * 0.18f, k);
+                lift(m, bounce * 1.2f, k);
             }
             case "dab" -> {
-                mix(m.head, 0.65f, 0.55f, 0, k);
-                mix(m.rightArm, -1.8f, 0.95f, 0, k);
-                mix(m.leftArm, -2.35f, -0.4f, -0.6f, k);
+                float e = out(t / 0.22f);
+                mix(m.head, 0.7f * e, 0.6f * e, 0.1f * e, k);
+                mix(m.rightArm, -1.6f * e, -0.95f * e, 0, k);
+                mix(m.leftArm, -2.4f * e, -0.35f, 0.65f * e, k);
+                mix(m.body, 0.12f * e, 0.15f * e, 0, k);
+                mix(m.rightLeg, 0, 0, 0.12f * e, k);
+                mix(m.leftLeg, 0, 0, -0.08f * e, k);
             }
             case "flex" -> {
-                float p = 0.12f * (0.5f + 0.5f * Mth.sin(t * 7f));
-                mix(m.rightArm, 0, 0, 2.2f + p, k);
-                mix(m.leftArm, 0, 0, -2.2f - p, k);
-                mix(m.head, -0.15f, 0, 0, k);
+                float pump = ease(0.5f + 0.5f * Mth.sin(t * 6f));
+                mix(m.rightArm, -0.3f * pump, -0.3f, 2.0f + pump * 0.35f, k);
+                mix(m.leftArm, -0.3f * pump, 0.3f, -2.0f - pump * 0.35f, k);
+                mix(m.head, -0.2f, Mth.sin(t * 2f) * 0.2f, 0, k);
+                mix(m.body, -0.08f * pump, 0, 0, k);
+                mix(m.rightLeg, 0, 0, 0.1f, k);
+                mix(m.leftLeg, 0, 0, -0.1f, k);
             }
             case "spin" -> {
-                mix(m.head, 0, t * 9f, 0, k);
-                mix(m.rightArm, 0, 0, 1.45f, k);
-                mix(m.leftArm, 0, 0, -1.45f, k);
+                // zwei volle Drehungen mit Anlauf und Abbremsen
+                float a = ease(Mth.clamp((t - 0.3f) / 3.2f, 0, 1)) * PI * 4f;
+                mix(m.rightArm, -1.35f, -0.45f, 0, k);
+                mix(m.leftArm, -1.35f, 0.45f, 0, k);
+                mix(m.head, -0.15f, 0, 0, k);
+                m.head.zRot = 0; m.body.zRot = 0; m.rightLeg.zRot = 0; m.leftLeg.zRot = 0;
+                turn(m, a, 1f);
+                lift(m, -Math.abs(Mth.sin(a * 0.5f)) * 1.5f, k);
             }
             case "robot" -> {
-                int step = (int) (t * 3f) % 4;
-                float ra = step == 0 ? -1.57f : step == 1 ? 0 : step == 2 ? -1.57f : -0.8f;
-                float la = step == 0 ? 0 : step == 1 ? -1.57f : step == 2 ? -0.8f : -1.57f;
-                mix(m.rightArm, ra, 0, 0, k);
-                mix(m.leftArm, la, 0, 0, k);
-                mix(m.head, 0, step % 2 == 0 ? 0.5f : -0.5f, 0, k);
+                // abgehackte Schritte mit kurzer Bewegung dazwischen
+                float ph = t * 2.5f;
+                int step = (int) ph % 4;
+                float f = out((ph - (int) ph) / 0.35f);
+                float[] ra = {-1.57f, 0, -1.57f, -0.8f}, la = {0, -1.57f, -0.8f, -1.57f}, hy = {0.5f, -0.5f, 0, 0.5f};
+                int prev = (step + 3) % 4;
+                mix(m.rightArm, Mth.lerp(f, ra[prev], ra[step]), 0, 0, k);
+                mix(m.leftArm, Mth.lerp(f, la[prev], la[step]), 0, 0, k);
+                mix(m.head, 0, Mth.lerp(f, hy[prev], hy[step]), 0, k);
+                mix(m.rightLeg, step % 2 == 0 ? -0.25f * f : 0, 0, 0, k);
+                mix(m.leftLeg, step % 2 == 1 ? -0.25f * f : 0, 0, 0, k);
+                mix(m.body, 0, Mth.lerp(f, hy[prev], hy[step]) * 0.3f, 0, k);
             }
             case "helicopter" -> {
+                float spin = ease(Mth.clamp(t / 1.2f, 0, 1)) * 18f;
                 mix(m.rightArm, -PI, 0, 0, k);
-                m.rightArm.yRot = t * 14f;
-                mix(m.leftArm, 0.1f, 0, -0.2f, k);
-                mix(m.head, -0.4f, 0, 0, k);
+                m.rightArm.yRot = t * spin;
+                mix(m.leftArm, 0.15f, 0, -0.25f, k);
+                mix(m.head, -0.45f, 0, 0, k);
+                float hover = ease((t - 1.2f) / 0.8f) * ease((d.seconds() - t) / 0.6f);
+                lift(m, -hover * (2.5f + Mth.sin(t * 5f) * 0.8f), k);
+                mix(m.rightLeg, hover * -0.15f, 0, 0.1f * hover, k);
+                mix(m.leftLeg, hover * 0.1f, 0, -0.1f * hover, k);
             }
             default -> {}
         }

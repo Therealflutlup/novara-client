@@ -41,6 +41,10 @@ public final class Granit {
     public static volatile boolean dailyClaimed;
     public static volatile int dailyStreak, dailyNext = 1;
     public static volatile int[] dailyRewards = {100, 150, 200, 250, 300, 400, 750};
+    /** Extra je Kalendertag (null = nur Coins): Emote, Cosmetic, VIP, Box. */
+    public static volatile String[] dailyExtras = {null, "Emote", null, "Box", "Cosmetic", "VIP", "Box"};
+    /** Was es heute gab (nach dem Abholen). */
+    public static volatile String dailyLastText;
     public static volatile long onlineProgressMs, onlineStepMs = 30 * 60 * 1000L;
     public static volatile long onlineSyncedAt = System.currentTimeMillis();
     public static volatile int onlineReward = 100;
@@ -142,6 +146,32 @@ public final class Granit {
             for (int i = 0; i < r.length; i++) r[i] = a.get(i).getAsInt();
             dailyRewards = r;
         }
+        if (d.has("plan") && d.get("plan").isJsonArray()) {
+            JsonArray a = d.getAsJsonArray("plan");
+            String[] ex = new String[a.size()];
+            for (int i = 0; i < ex.length; i++) {
+                JsonObject o = a.get(i).getAsJsonObject();
+                String e = o.has("extra") && !o.get("extra").isJsonNull() ? o.get("extra").getAsString() : null;
+                ex[i] = e == null ? null : switch (e) {
+                    case "emote" -> "Emote";
+                    case "cosmetic" -> "Cosmetic";
+                    case "vip" -> "VIP";
+                    case "mystery" -> "Box";
+                    default -> "Extra";
+                };
+            }
+            dailyExtras = ex;
+        }
+        dailyLastText = null;
+        if (dailyClaimed && d.has("last") && d.get("last").isJsonObject()) {
+            JsonObject l = d.getAsJsonObject("last");
+            if (l.has("text")) dailyLastText = l.get("text").getAsString();
+        }
+    }
+
+    public static String extra(int day) {
+        String[] e = dailyExtras;
+        return day >= 1 && day <= e.length ? e[day - 1] : null;
     }
 
     /** Nach dem Heartbeat (jede Minute). */
@@ -158,7 +188,7 @@ public final class Granit {
         refreshShop(null);
         refreshFriends(null);
         Bridge.writeSession();
-        if (!dailyClaimed) notify("Tagesbelohnung bereit", "Menü → Belohnungen: +" + reward(dailyNext) + " Coins");
+        if (!dailyClaimed) notify("Tagesbelohnung bereit", "Menü → Belohnungen: +" + reward(dailyNext) + " Coins" + (extra(dailyNext) != null ? " + " + extra(dailyNext) : ""));
     }
 
     public static int reward(int day) {
@@ -280,7 +310,15 @@ public final class Granit {
             if (res.has("coins")) { coins = res.get("coins").getAsInt(); EmoteManager.coins = coins; }
             if (res.has("daily")) applyDaily(res.getAsJsonObject("daily"));
             int amount = res.has("amount") ? res.get("amount").getAsInt() : 0;
-            notify("Tagesbelohnung", "+" + amount + " Coins – Tag " + (res.has("day") ? res.get("day").getAsInt() : "?"));
+            String text = res.has("text") ? res.get("text").getAsString() : "+" + amount + " Coins";
+            dailyLastText = text;
+            notify("Tagesbelohnung – Tag " + (res.has("day") ? res.get("day").getAsInt() : "?"), text);
+            // Emote, Cosmetic oder VIP koennen dazugekommen sein
+            if (res.has("items") && res.getAsJsonArray("items").size() > 1) {
+                EmoteManager.refreshShop(null);
+                refreshShop(null);
+                refreshMe(null);
+            }
         }, result);
     }
 

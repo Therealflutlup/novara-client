@@ -447,3 +447,23 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .more-versions p { margin-top: 2px; }
 .tag.lock { background: #3a2a12; color: #ffcf6b; }
 @media (max-width: 980px) { .team-split { grid-template-columns: 1fr; } .more-versions { grid-template-columns: 1fr; } }
+
+/* Tagesbelohnung: Extras im Kalender */
+.day .dex { display: block; margin-top: 4px; font-size: 13px; color: #c084fc; line-height: 1; }
+.day .dex small { display: block; font-size: 9px; color: var(--muted); margin-top: 2px; letter-spacing: .02em; }
+.day .dex-vip { color: #ffd45a; }
+.day .dex-mystery { color: #5eead4; }
+.day .dex-emote { color: #60a5fa; }
+.daily-last { margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
+.daily-last b { color: var(--text); font-weight: 600; }
+.daily-reward { position: fixed; inset: 0; background: rgba(8, 8, 10, .6); display: grid; place-items: center; z-index: 90; opacity: 0; transition: opacity .2s; }
+.daily-reward.open { opacity: 1; }
+.dr-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 22px 30px; text-align: center; display: grid; gap: 8px; justify-items: center; min-width: 260px; transform: scale(.9); transition: transform .25s cubic-bezier(.2, 1.4, .4, 1); }
+.daily-reward.open .dr-card { transform: scale(1); }
+.dr-card small { text-transform: uppercase; letter-spacing: .12em; color: var(--accent2); font-size: 11px; }
+.dr-box { width: 96px; height: 96px; display: grid; place-items: center; background: var(--panel2); border-radius: 6px; border: 1px solid var(--line); }
+.daily-reward.mystery .dr-box { animation: dr-shake .6s ease-out; border-color: #5eead4; }
+.dr-box img { width: 72px; height: 72px; image-rendering: pixelated; }
+.dr-glyph { font-size: 44px; color: #ffd45a; }
+.dr-card b { font-size: 16px; }
+@keyframes dr-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(7deg) scale(1.08); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(2deg); } }

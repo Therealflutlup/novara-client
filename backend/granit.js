@@ -10,7 +10,11 @@ const START_COINS = 200;
 const ONLINE_STEP_MS = 30 * 60 * 1000;   // alle 30 Minuten online ...
 const ONLINE_REWARD = 100;               // ... gibt es 100 Coins (VIP: 150)
 const VIP_ONLINE_BONUS = 1.5;
-const DAILY = [100, 150, 200, 250, 300, 400, 750]; // 7-Tage-Kalender, VIP bekommt das Doppelte
+const DAILY = [100, 150, 200, 250, 300, 400, 750]; // 7-Tage-Kalender (Coins), VIP bekommt das Doppelte
+// Extras im Kalender: emote = zufaelliges Emote, cosmetic = zufaelliges Cosmetic, vip = 1 Tag VIP auf Probe, mystery = Mystery-Box
+const DAILY_EXTRA = [null, 'emote', null, 'mystery', 'cosmetic', 'vip', 'mystery'];
+const EXTRA_NAMES = { emote: 'Zufälliges Emote', cosmetic: 'Zufälliges Cosmetic', vip: '1 Tag VIP', mystery: 'Mystery-Box' };
+const MYSTERY_COSMETIC_MAX = 2000; // teurere Sachen gibt es nur im Shop
 const VIP_PRICES = { '30d': 5000, lifetime: 50000 };
 const ROLES = ['admin', 'mod', 'supporter'];
 const ROLE_NAMES = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter' };
@@ -197,8 +201,64 @@ function create(ctx) {
     const continues = u.daily.last === y || claimedToday;
     const streak = continues ? u.daily.streak : 0;
     const nextDay = claimedToday ? streak : (streak % DAILY.length) + 1; // 1..7
-    return { claimedToday, streak, nextDay, rewards: DAILY.map((c) => (vipActive(u) ? c * 2 : c)) };
+    const rewards = DAILY.map((c) => (vipActive(u) ? c * 2 : c));
+    const plan = rewards.map((coins, i) => ({ day: i + 1, coins, extra: DAILY_EXTRA[i], extraName: DAILY_EXTRA[i] ? EXTRA_NAMES[DAILY_EXTRA[i]] : null }));
+    return { claimedToday, streak, nextDay, rewards, plan, last: u.daily.lastReward || null };
   }
+
+  // ---------- Belohnungen verteilen ----------
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  function giveEmote(u) {
+    const free = EMOTES.filter((e) => !u.emotes.includes(e.id));
+    if (!free.length) return null;
+    const e = pick(free);
+    u.emotes.push(e.id);
+    return { type: 'emote', id: e.id, name: e.name };
+  }
+  function giveCosmetic(u, uuid) {
+    const pool = [];
+    for (const cat of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails']) {
+      for (const it of itemsOf(cat, uuid)) {
+        if (it.exclusive || vipOnly(cat, it.id) || owns(u, cat, it.id, uuid)) continue;
+        const price = priceOf(cat, it.id);
+        if (price > 0 && price <= MYSTERY_COSMETIC_MAX) pool.push({ cat, it, price });
+      }
+    }
+    if (!pool.length) return null;
+    // guenstigere Sachen sind etwas haeufiger
+    const weights = pool.map((x) => 1 / Math.sqrt(x.price));
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let c = pool[pool.length - 1];
+    for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { c = pool[i]; break; } }
+    u.owned[c.cat].push(c.it.id);
+    return { type: 'cosmetic', category: c.cat, categoryName: CAT_NAMES[c.cat], id: c.it.id, name: c.it.name, price: c.price };
+  }
+  function giveVip(u, days) {
+    if (u.vip && u.vip.lifetime) return null;
+    const until = Math.max(Date.now(), (u.vip && u.vip.until) || 0) + days * DAY;
+    u.vip = { until, trial: !vipActive(u) || !!(u.vip && u.vip.trial) };
+    return { type: 'vip', days, until };
+  }
+  function giveCoins(u, amount) { u.coins += amount; return { type: 'coins', amount }; }
+  function mysteryBox(u, uuid, big) {
+    const r = Math.random();
+    let got = null;
+    if (r < (big ? 0.06 : 0.04)) got = giveVip(u, big ? 3 : 2);
+    else if (r < 0.34) got = giveCosmetic(u, uuid);
+    else if (r < 0.56) got = giveEmote(u);
+    if (!got) got = giveCoins(u, (big ? 300 : 150) + Math.floor(Math.random() * (big ? 9 : 5)) * 50);
+    return { type: 'mystery', big: !!big, inner: got };
+  }
+  function describe(it) {
+    if (!it) return '';
+    if (it.type === 'coins') return `+${it.amount} Coins`;
+    if (it.type === 'emote') return `Emote „${it.name}“`;
+    if (it.type === 'cosmetic') return `${it.categoryName}: „${it.name}“`;
+    if (it.type === 'vip') return `${it.days} ${it.days === 1 ? 'Tag' : 'Tage'} VIP`;
+    if (it.type === 'mystery') return `Mystery-Box: ${describe(it.inner)}`;
+    return '';
+  }
+
   function me(id) {
     const u = user(id);
     const r = roleOf(id);
@@ -354,10 +414,18 @@ function create(ctx) {
       if (st.claimedToday) return send(res, 400, { error: 'Heute schon abgeholt – morgen gibt es mehr!' }), true;
       const day = st.nextDay;
       const amount = st.rewards[day - 1];
-      u.coins += amount;
-      u.daily = { streak: day, last: today() };
+      const items = [giveCoins(u, amount)];
+      const extra = DAILY_EXTRA[day - 1];
+      let bonus = null;
+      if (extra === 'emote') bonus = giveEmote(u) || giveCoins(u, 150);
+      else if (extra === 'cosmetic') bonus = giveCosmetic(u, id) || giveCoins(u, 300);
+      else if (extra === 'vip') bonus = giveVip(u, 1) || giveCoins(u, 300);
+      else if (extra === 'mystery') bonus = mysteryBox(u, id, day === 7);
+      if (bonus) items.push(bonus);
+      const text = items.map(describe).join(' · ');
+      u.daily = { streak: day, last: today(), lastReward: { day, text, items } };
       save();
-      return send(res, 200, { ok: true, day, amount, coins: u.coins, daily: dailyState(u) }), true;
+      return send(res, 200, { ok: true, day, amount, coins: u.coins, items, text, vip: vipActive(u), daily: dailyState(u) }), true;
     }
 
     if (M === 'POST' && p === '/api/me/icon') {
@@ -579,4 +647,4 @@ function create(ctx) {
   return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS };
 }
 
-module.exports = { create, ICONS, PRICES, DAILY, VIP_PRICES };
+module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

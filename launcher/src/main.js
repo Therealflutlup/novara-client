@@ -365,6 +365,41 @@ handle('cosmetics:cape', async (id) => {
   return capeCache.get(id);
 });
 
+// Haustier-Texturen fuer die 3D-Vorschau: aus der installierten Minecraft-Jar des Spielers lesen
+// (werden nicht mitgeliefert). Gesucht wird in den Launcher-Versionen und im offiziellen .minecraft.
+const PET_TEX = (() => { try { return require('./pet-textures.json'); } catch { return {}; } })();
+let petJars = null;
+const petTexCache = new Map();
+function findPetJars() {
+  if (petJars) return petJars;
+  const AdmZip = require('adm-zip');
+  const out = [];
+  for (const dir of [P.versions(), path.join(P.officialMinecraftDir(), 'versions')]) {
+    let ids = [];
+    try { ids = fs.readdirSync(dir); } catch { continue; }
+    for (const id of ids) {
+      const jar = path.join(dir, id, id + '.jar');
+      try { if (fs.statSync(jar).size > 1e6) out.push({ jar, mtime: fs.statSync(jar).mtimeMs }); } catch {}
+    }
+  }
+  out.sort((a, b) => b.mtime - a.mtime);
+  petJars = [];
+  for (const o of out) { try { petJars.push(new AdmZip(o.jar)); } catch {} }
+  return petJars;
+}
+handle('cosmetics:petTexture', async (id) => {
+  const rel = PET_TEX[String(id || '')];
+  if (!rel) return null;
+  if (petTexCache.has(id)) return petTexCache.get(id);
+  let url = null;
+  for (const zip of findPetJars()) {
+    const e = zip.getEntry(`assets/minecraft/textures/entity/${rel}.png`);
+    if (e) { url = 'data:image/png;base64,' + e.getData().toString('base64'); break; }
+  }
+  if (url) petTexCache.set(id, url); else petJars = null; // spaeter erneut suchen (z. B. nach Installation)
+  return url;
+});
+
 // ---- Quick Join ----
 handle('servers:ping', async (list) => Promise.all((list || []).map((sv) => serverping.ping(sv.address).catch(() => ({ online: false })))));
 

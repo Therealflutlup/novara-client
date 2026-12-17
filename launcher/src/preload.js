@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('novara', {
   play: call('game:play'),
   stop: call('game:stop'),
   overview: call('backend:overview'),
-  cosmetics: { own: call('cosmetics:own'), select: call('cosmetics:select'), cape: call('cosmetics:cape') },
+  cosmetics: { own: call('cosmetics:own'), select: call('cosmetics:select'), cape: call('cosmetics:cape'), petTexture: call('cosmetics:petTexture') },
   openUrl: call('open:url'),
   servers: { ping: call('servers:ping') },
   skin: { get: call('skin:get'), upload: call('skin:upload') },

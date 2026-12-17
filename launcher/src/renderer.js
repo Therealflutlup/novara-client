@@ -12,7 +12,7 @@ const COLORS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6'
 const ACCENTS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#ff7ab6', '#e8e6df'];
 const BACKGROUNDS = [['shot', 'Neuester Screenshot'], ['image', 'Eigenes Bild …'], ['plain', 'Schlicht'], ['auto', 'Pixel-Landschaft']];
 const LANDSCAPES = ['auto', 'day', 'sunset', 'night', 'nether'];
-const SLOT_ICON = { cape: 'i-cape', hat: 'i-hat', wings: 'i-wings', pet: 'i-pet', aura: 'i-aura', trail: 'i-trail' };
+const SLOT_ICON = { emote: 'i-emote', cape: 'i-cape', hat: 'i-hat', wings: 'i-wings', pet: 'i-pet', aura: 'i-aura', trail: 'i-trail' };
 let landscape = null;
 
 function initial(name) { return esc(String(name || '?').trim().charAt(0).toUpperCase() || '?'); }
@@ -545,7 +545,7 @@ let cosmSlot = 'cape';
 let ownCosmetics = null;
 let cosmPreview = null; // { slot, id } – gerade anprobiert
 let viewerCosm = null;
-const SLOT_KEY = { cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
+const SLOT_KEY = { emote: 'emotes', cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
 
 $$('#cosm-tabs .tab').forEach((t) => t.addEventListener('click', () => {
   cosmSlot = t.dataset.slot;
@@ -605,14 +605,41 @@ async function updateCosmStage() {
   // Dreh die Figur passend zum Teil: Cape/Fluegel von hinten, sonst von vorne
   const back = cosmPreview ? ['cape', 'wings'].includes(cosmPreview.slot) : true;
   viewerCosm.playerObject.rotation.y = back ? Math.PI + 0.5 : 0.5;
+  viewerCosm.playerObject.position.y = cosmPreview && cosmPreview.slot === 'hat' ? -5 : 0; // hohe Huete nicht abschneiden
+  setCosmEmote(cosmPreview && cosmPreview.slot === 'emote' ? cosmPreview.id : null);
   updateCosmAction();
+}
+
+/** Emote am Vorschau-Avatar abspielen (null = normale Animation). */
+function setCosmEmote(id) {
+  if (!viewerCosm || !window.Cosm3D) return;
+  if (viewerCosm._emote === (id || null)) return;
+  viewerCosm._emote = id || null;
+  Cosm3D.resetPose(viewerCosm);
+  const anim = id ? Cosm3D.emoteAnimation(id) : null;
+  if (anim) {
+    viewerCosm.animation = anim;
+    if (viewerCosm.playerObject) viewerCosm.playerObject.rotation.y = 0.35;
+  } else {
+    const act = $('[data-canim].active');
+    const map = { idle: 'IdleAnimation', walk: 'WalkingAnimation', fly: 'FlyingAnimation' };
+    viewerCosm.animation = new skinview3d[map[act ? act.dataset.canim : 'idle']]();
+  }
+}
+
+function emoteItems() {
+  const cat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === 'emotes') : null;
+  if (cat) return cat.items;
+  const E = window.GRANIT_EMOTES ? window.GRANIT_EMOTES.ALL : {};
+  return Object.values(E).map((e) => ({ id: e.id, name: e.name }));
 }
 
 function cosmItemInfo(slot, id) {
   const key = SLOT_KEY[slot];
   const cat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
   const info = cat ? cat.items.find((x) => x.id === id) : null;
-  const item = (overview && overview.catalog && (overview.catalog[key] || []).find((x) => x.id === id)) || null;
+  const item = slot === 'emote' ? emoteItems().find((x) => x.id === id) || null
+    : (overview && overview.catalog && (overview.catalog[key] || []).find((x) => x.id === id)) || null;
   return { info, item };
 }
 
@@ -638,6 +665,20 @@ function updateCosmAction() {
     $('#cp-sub').textContent = 'Melde dich an, um zu kaufen oder anzulegen.';
     btn.textContent = locked ? `Kaufen · ● ${fmtNum(info.price)}` : 'Anlegen';
     btn.disabled = true;
+    return;
+  }
+  if (slot === 'emote') {
+    if (!id) { $('#cp-sub').textContent = 'Klick ein Emote an, um es abzuspielen.'; btn.textContent = 'Emote'; btn.disabled = true; return; }
+    if (locked) {
+      const coins = granitData ? granitData.me.coins : 0;
+      $('#cp-sub').textContent = coins >= info.price ? `Du hast ● ${fmtNum(coins)} Coins.` : `Dir fehlen ● ${fmtNum(info.price - coins)} Coins.`;
+      btn.textContent = `Kaufen · ● ${fmtNum(info.price)}`;
+      btn.disabled = coins < info.price;
+      btn.onclick = () => buyEmote(id, info.price);
+    } else {
+      $('#cp-sub').textContent = 'Gehört dir – im Spiel mit B (Emote-Kreis) abspielen.';
+      btn.textContent = 'Im Besitz ✓'; btn.disabled = true;
+    }
     return;
   }
   if (worn) {
@@ -684,6 +725,15 @@ const buyAndWear = (slot, id, price) => guard(async () => {
   await wearCosmetic(slot, id);
 });
 
+const buyEmote = (id, price) => guard(async () => {
+  const { item } = cosmItemInfo('emote', id);
+  if (!(await ask(`Emote „${item ? item.name : id}“ für ${fmtNum(price)} Coins kaufen?`, 'Kaufen', 'Kaufen?'))) return;
+  await api.granit('POST', '/api/shop/buy', { category: 'emotes', id });
+  await loadGranit(false);
+  toast('Gekauft! Im Spiel mit B abspielen.');
+  quietCosmetics();
+});
+
 $('#cp-reset').onclick = () => { cosmPreview = null; quietCosmetics(); updateCosmStage(); };
 
 async function renderCosmetics() {
@@ -704,7 +754,8 @@ async function renderCosmetics() {
   const shopCat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
   const shopInfo = {};
   if (shopCat) for (const it of shopCat.items) shopInfo[it.id] = it;
-  const items = [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
+  const items = cosmSlot === 'emote' ? emoteItems() : [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
+  if (cosmSlot === 'emote') $('#cosm-count').textContent = `${items.length} Emotes`;
   const prev = cosmPreview && cosmPreview.slot === cosmSlot ? cosmPreview.id || '' : null;
   $('#cosm-grid').innerHTML = items.map((it) => {
     let visual;
@@ -715,7 +766,7 @@ async function renderCosmetics() {
     const info = it.id ? shopInfo[it.id] : null;
     const locked = info && !info.owned;
     const price = locked ? (info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
-    const cls = [it.id === own && canSelect ? 'selected' : '', locked ? 'locked' : '', prev !== null && prev === it.id ? 'previewing' : ''].join(' ');
+    const cls = [it.id === own && canSelect && cosmSlot !== 'emote' ? 'selected' : '', locked ? 'locked' : '', prev !== null && prev === it.id ? 'previewing' : ''].join(' ');
     return `<button class="citem ${cls}" data-id="${esc(it.id)}" title="Anprobieren">
       ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
   }).join('');
@@ -725,12 +776,13 @@ async function renderCosmetics() {
     b.onclick = () => {
       cosmPreview = { slot: cosmSlot, id: b.dataset.id || '' };
       $$('#cosm-grid .citem').forEach((x) => x.classList.toggle('previewing', x === b));
+      updateCosmAction();
       updateCosmStage();
     };
     // Doppelklick: direkt anlegen, wenn es einem schon gehoert
     b.ondblclick = () => {
       const info = shopInfo[b.dataset.id];
-      if (canSelect && !(info && !info.owned)) wearCosmetic(cosmSlot, b.dataset.id || '');
+      if (canSelect && cosmSlot !== 'emote' && !(info && !info.owned)) wearCosmetic(cosmSlot, b.dataset.id || '');
     };
   });
   if (!renderCosmetics._quiet) updateCosmStage(); else updateCosmAction();
@@ -738,6 +790,26 @@ async function renderCosmetics() {
 
 // ---------------- Granit-Konto (Coins, Belohnungen, VIP, Freunde) ----------------
 let granitData = null;
+const DAILY_EXTRA_ICON = { emote: '☺', cosmetic: '✦', vip: '★', mystery: '?' };
+const DAILY_EXTRA_SHORT = { emote: 'Emote', cosmetic: 'Cosmetic', vip: 'VIP', mystery: 'Box' };
+
+/** Kleines Fenster mit dem, was es heute gab (Mystery-Box wird aufgedeckt). */
+function showDailyReward(r) {
+  const bonus = r.items[r.items.length - 1];
+  const inner = bonus.type === 'mystery' ? bonus.inner : bonus;
+  let pic = '';
+  if (inner.type === 'emote') pic = `<img src="cosm/emote/${esc(inner.id)}.png" alt="">`;
+  else if (inner.type === 'cosmetic' && inner.category !== 'capes') pic = `<img src="cosm/${esc({ hats: 'hat', wings: 'wings', pets: 'pet', auras: 'aura', trails: 'trail' }[inner.category] || '')}/${esc(inner.id)}.png" alt="">`;
+  else pic = `<div class="dr-glyph">${inner.type === 'vip' ? '★' : inner.type === 'coins' ? '●' : '✦'}</div>`;
+  const title = bonus.type === 'mystery' ? (bonus.big ? 'Große Mystery-Box!' : 'Mystery-Box!') : `Tag ${r.day}`;
+  const what = inner.type === 'coins' ? `+${fmtNum(inner.amount)} Coins` : inner.type === 'vip' ? `${inner.days} ${inner.days === 1 ? 'Tag' : 'Tage'} VIP` : inner.type === 'emote' ? `Emote „${inner.name}“` : `${inner.categoryName}: „${inner.name}“`;
+  const el = document.createElement('div');
+  el.className = 'daily-reward' + (bonus.type === 'mystery' ? ' mystery' : '');
+  el.innerHTML = `<div class="dr-card"><small>${esc(title)}</small><div class="dr-box">${pic}</div><b>${esc(what)}</b><span class="muted">+${fmtNum(r.amount)} Coins</span><button class="btn primary">Super!</button></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('open'));
+  el.querySelector('button').onclick = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 250); };
+}
 let granitError = null;
 const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
 async function loadGranit(render) {
@@ -788,18 +860,23 @@ function renderGranit() {
     const day = i + 1;
     const done = day < d.nextDay || (day === d.nextDay && d.claimedToday);
     const today = day === d.nextDay && !d.claimedToday;
-    return `<div class="day ${done ? 'done' : ''} ${today ? 'today' : ''} ${day === d.rewards.length ? 'big' : ''}">Tag ${day}<b>+${c}</b></div>`;
+    const ex = d.plan && d.plan[i] ? d.plan[i].extra : null;
+    const exHtml = ex ? `<span class="dex dex-${ex}" title="${esc(d.plan[i].extraName)}">${DAILY_EXTRA_ICON[ex] || '+'}<small>${esc(DAILY_EXTRA_SHORT[ex] || '')}</small></span>` : '';
+    return `<div class="day ${done ? 'done' : ''} ${today ? 'today' : ''} ${day === d.rewards.length ? 'big' : ''}">Tag ${day}<b>+${c}</b>${exHtml}</div>`;
   }).join('');
+  const lastHtml = d.claimedToday && d.last && d.last.text ? `<p class="daily-last">Heute bekommen: <b>${esc(d.last.text)}</b></p>` : '';
   const left = Math.max(0, me.online.stepMs - me.online.progressMs);
   const pct = Math.round(100 * me.online.progressMs / me.online.stepMs);
-  $('#g-daily').innerHTML = `<h2>Belohnungen</h2><div class="days">${days}</div>
+  $('#g-daily').innerHTML = `<h2>Belohnungen</h2><div class="days">${days}</div>${lastHtml}
     <button class="btn ${d.claimedToday ? '' : 'primary'}" id="g-claim" ${d.claimedToday ? 'disabled' : ''}>${d.claimedToday ? '✔ Heute abgeholt' : `Tag ${d.nextDay} abholen: +${d.rewards[d.nextDay - 1]} Coins`}</button>
     <p class="muted" style="margin-top:12px">Online-Belohnung: alle 30 Minuten im Spiel +${me.online.reward} Coins</p>
     <div class="gbar"><i style="width:${pct}%"></i></div><small class="muted">noch ${Math.ceil(left / 60000)} Minuten Spielzeit bis zu den nächsten Coins</small>`;
   const claim = $('#g-claim');
   if (claim && !d.claimedToday) claim.onclick = () => guard(async () => {
     const r = await api.granit('POST', '/api/daily/claim');
-    toast(`+${r.amount} Coins – Tag ${r.day}`);
+    toast(r.text ? `Tag ${r.day}: ${r.text}` : `+${r.amount} Coins – Tag ${r.day}`);
+    if (r.items && r.items.length > 1) showDailyReward(r);
+    ownCosmetics = null;
     await loadGranit(true);
   });
   // VIP

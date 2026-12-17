@@ -46,6 +46,7 @@ public final class PetManager {
         ClientLevel world = mc.level;
         if (world != lastWorld) {
             PETS.clear();
+            IDLE.clear();
             PET_IDS.clear();
             lastWorld = world;
         }
@@ -127,32 +128,94 @@ public final class PetManager {
         }
     }
 
-    /** Platz schraeg hinter dem Besitzer. */
+    /** Zustand pro Besitzer: steht er still, darf das Haustier herumstreunen oder sich hinsetzen. */
+    private static final class Idle {
+        double lx, lz, ox, oz;
+        int still, next;
+    }
+    private static final Map<UUID, Idle> IDLE = new HashMap<>();
+
+    /** Platz schraeg hinter dem Besitzer – oder beim Herumstehen ein zufaelliger Platz in der Naehe. */
     private static double[] target(CosmeticRegistry.Pet def, AbstractClientPlayer owner) {
+        Idle st = IDLE.get(owner.getUUID());
         double yaw = Math.toRadians(owner.getVisualRotationYInDegrees());
-        double side = 0.8, back = 0.9;
-        double x = owner.getX() + Math.cos(yaw) * side + Math.sin(yaw) * back;
-        double z = owner.getZ() + Math.sin(yaw) * side - Math.cos(yaw) * back;
-        double y = owner.getY();
-        if (def.flying()) y += 1.4 + Math.sin(owner.tickCount * 0.15) * 0.12;
+        double x, z, y = owner.getY();
+        int t = owner.tickCount;
+        if (st != null && st.still > 80) {
+            if (def.flying()) {
+                double a = t * 0.035;
+                x = owner.getX() + Math.cos(a) * 1.4;
+                z = owner.getZ() + Math.sin(a) * 1.4;
+            } else {
+                x = owner.getX() + st.ox;
+                z = owner.getZ() + st.oz;
+            }
+        } else {
+            double side = 0.8, back = 0.9;
+            x = owner.getX() + Math.cos(yaw) * side + Math.sin(yaw) * back;
+            z = owner.getZ() + Math.sin(yaw) * side - Math.cos(yaw) * back;
+        }
+        if (def.flying()) y += 1.4 + Math.sin(t * 0.12) * 0.15 + Math.sin(t * 0.031) * 0.1;
+        else y = ground(owner, x, z);
         return new double[]{x, y, z};
     }
 
+    /** Boden unter (x, z) in Hoehe des Besitzers suchen (Stufen, Treppen, Teppiche). */
+    private static double ground(AbstractClientPlayer owner, double x, double z) {
+        ClientLevel world = (ClientLevel) owner.level();
+        double oy = owner.getY();
+        for (int dy = 1; dy >= -4; dy--) {
+            net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(x, oy + dy, z);
+            net.minecraft.world.phys.shapes.VoxelShape shape = world.getBlockState(pos).getCollisionShape(world, pos);
+            if (shape.isEmpty()) continue;
+            double top = pos.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+            if (top <= oy + 1.1) return top;
+        }
+        return oy;
+    }
+
     private static void follow(Entity pet, CosmeticRegistry.Pet def, AbstractClientPlayer owner) {
+        Idle st = IDLE.computeIfAbsent(owner.getUUID(), k -> new Idle());
+        double mx = owner.getX() - st.lx, mz = owner.getZ() - st.lz;
+        st.lx = owner.getX();
+        st.lz = owner.getZ();
+        if (mx * mx + mz * mz > 0.0004 || !owner.onGround()) st.still = 0;
+        else st.still++;
+        if (st.still > 80 && owner.tickCount >= st.next) {
+            // neuen Platz zum Herumschnueffeln waehlen (nicht direkt im Spieler)
+            double a = RANDOM.nextDouble() * Math.PI * 2, r = 1.0 + RANDOM.nextDouble() * 1.6;
+            st.ox = Math.cos(a) * r;
+            st.oz = Math.sin(a) * r;
+            st.next = owner.tickCount + 70 + RANDOM.nextInt(90);
+        }
+
         double[] t = target(def, owner);
         double dx = t[0] - pet.getX(), dy = t[1] - pet.getY(), dz = t[2] - pet.getZ();
-        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist > 10) {
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        if (flat > 10 || Math.abs(dy) > 6) {
             pet.snapTo(t[0], t[1], t[2], owner.getYRot(), 0);
             return;
         }
-        double f = dist > 3 ? 0.45 : 0.22;
-        double nx = pet.getX() + dx * f, ny = pet.getY() + dy * f, nz = pet.getZ() + dz * f;
-        float yaw = dist > 0.15
-                ? (float) (Mth.atan2(dz, dx) * 180.0 / Math.PI) - 90f
-                : owner.getVisualRotationYInDegrees();
+        // weich beschleunigen: weit weg = schneller, nah = gemuetlich
+        double speed = Math.min(flat, flat > 3 ? 0.55 : flat > 1.2 ? 0.28 : 0.12);
+        double k = flat > 1e-4 ? speed / flat : 0;
+        double nx = pet.getX() + dx * k, nz = pet.getZ() + dz * k;
+        double ny = pet.getY() + dy * (def.flying() ? 0.25 : 0.5);
+        boolean moving = flat > 0.12;
+        float yaw;
+        if (moving) yaw = (float) (Mth.atan2(dz, dx) * 180.0 / Math.PI) - 90f;
+        else {
+            // still: zum Besitzer schauen
+            double lx = owner.getX() - pet.getX(), lz = owner.getZ() - pet.getZ();
+            yaw = (float) (Mth.atan2(lz, lx) * 180.0 / Math.PI) - 90f;
+        }
         pet.moveOrInterpolateTo(new net.minecraft.world.phys.Vec3(nx, ny, nz), yaw, 0);
         pet.lerpHeadTo(yaw, 3);
+        // Hund, Katze und Papagei setzen sich hin, wenn du lange stillstehst
+        if (pet instanceof net.minecraft.world.entity.TamableAnimal tame) {
+            boolean sit = st.still > 200 && !moving && !def.flying();
+            if (tame.isInSittingPose() != sit) tame.setInSittingPose(sit);
+        }
     }
 
     private static void remove(ClientLevel world, Active a) {
@@ -164,6 +227,7 @@ public final class PetManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) for (Active a : PETS.values()) remove(mc.level, a);
         PETS.clear();
+        IDLE.clear();
     }
 
     /** Partikel-Auren um Spieler. */
