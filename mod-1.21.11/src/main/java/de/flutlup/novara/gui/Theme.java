@@ -43,6 +43,19 @@ public final class Theme {
         ctx.fill(knob, y + 2, knob + 8, y + 9, 0xFFFFFFFF);
     }
 
+    /** Schalter mit gleitendem Knopf (p = 0..1). */
+    public static void toggle(DrawContext ctx, int x, int y, float p) {
+        roundRect(ctx, x, y, 20, 10, lerp(OFF, ACCENT, p));
+        int knob = x + 2 + Math.round(9 * p);
+        ctx.fill(knob, y + 2, knob + 7, y + 8, 0xFFFFFFFF);
+    }
+
+    /** Farbe mit Deckkraft multiplizieren. */
+    public static int alpha(int color, float a) {
+        int al = Math.round(((color >>> 24) & 0xFF) * Math.max(0, Math.min(1, a)));
+        return (al << 24) | (color & 0xFFFFFF);
+    }
+
     public static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }

@@ -37,13 +37,13 @@ async function sha1File(file) {
   } catch { return null; }
 }
 
-async function download(url, dest, sha1, tries = 3) {
+async function download(url, dest, sha1, tries = 3, headers = {}) {
   if (sha1 && (await sha1File(dest)) === sha1) return false; // schon vorhanden
   if (!sha1 && fs.existsSync(dest)) return false;
   let lastErr;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': UA } });
+      const r = await fetch(url, { headers: { 'User-Agent': UA, ...headers } });
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
       const buf = Buffer.from(await r.arrayBuffer());
       if (sha1) {

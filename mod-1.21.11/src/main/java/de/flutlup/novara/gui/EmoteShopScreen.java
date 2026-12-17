@@ -38,6 +38,7 @@ public class EmoteShopScreen extends GranitScreen {
         ctx.fill(cx + 8, py + 14, cx + 12, py + 18, 0xFFE8833A);
         ctx.drawText(textRenderer, label, cx + 18, py + 12, 0xFFF5C542, true);
         if (EmoteManager.admin) button(ctx, cx - 56, py + 8, 50, 16, "Admin", mouseX, mouseY, 0xFF3A2A1F, () -> client.setScreen(new TeamScreen(this)));
+        button(ctx, cx - (EmoteManager.admin ? 56 : 0) - 92, py + 8, 86, 16, "◎ Kreis anpassen", mouseX, mouseY, 0, () -> open(new EmoteWheelEditScreen(this)));
 
         if (CosmeticsManager.getStatus() != CosmeticsManager.Status.CONNECTED) {
             ctx.drawText(textRenderer, "Nicht mit dem Granit-Dienst verbunden.", px + 12, py + 40, Theme.MUTED, false);
@@ -57,7 +58,7 @@ public class EmoteShopScreen extends GranitScreen {
             boolean conf = e.id().equals(confirm);
             Theme.roundRect(ctx, x, y - (hover ? 1 : 0), cardW, cardH, hover ? Theme.CARD_HOVER : Theme.CARD);
             if (e.owned()) ctx.fill(x, y + cardH - 2, x + cardW, y + cardH, Theme.ACCENT);
-            ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 64, 64, 64, 64);
+            ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 128, 128, 128, 128);
             String n = e.name();
             ctx.drawText(textRenderer, n, x + (cardW - textRenderer.getWidth(n)) / 2, y + 43, Theme.TEXT, false);
             String sub = e.owned() ? "▶ Abspielen" : conf ? "Kaufen?" : e.price() == 0 ? "Gratis" : e.price() + " Coins";

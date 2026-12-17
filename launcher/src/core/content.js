@@ -23,7 +23,7 @@ async function latestNovaraJar(mcVersion = '1.21.4') {
   return { url: asset.browser_download_url, filename: asset.name, version: rel.tag_name, size: asset.size };
 }
 
-async function ensure(profile, backendUrl, progress = () => {}) {
+async function ensure(profile, backendUrl, progress = () => {}, opts = {}) {
   const dir = P.instance(profile.id);
   const modsDir = path.join(dir, 'mods');
   await fsp.mkdir(modsDir, { recursive: true });
@@ -79,7 +79,11 @@ async function ensure(profile, backendUrl, progress = () => {}) {
     if (fs.existsSync(on) || fs.existsSync(on + '.disabled')) continue;
     try {
       progress(`${m.title} wird geladen …`);
-      if (m.url) await download(m.url, on, m.sha1);
+      if (m.exclusive) {
+        // Exklusive Granit-Mod: nur mit Granit-Anmeldung ladbar
+        const headers = opts.exclusiveHeaders ? await opts.exclusiveHeaders() : {};
+        await download(`${backendUrl}/api/exclusive-mods/${encodeURIComponent(m.exclusiveId)}/download`, on, m.sha1, 3, headers);
+      } else if (m.url) await download(m.url, on, m.sha1);
       else {
         const info = await modrinth.resolveVersion(m.projectId, profile.version, profile.loader, m.type);
         await download(info.url, on, info.sha1);

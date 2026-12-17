@@ -25,8 +25,9 @@ public abstract class GranitScreen extends Screen {
 
     /** Panel-Groesse festlegen (wird in init aufgerufen). */
     protected void layout(int w, int h) {
-        pw = Math.min(w, width - 16);
-        ph = Math.min(h, height - 16);
+        // etwas kompakter als frueher (ca. 90 %)
+        pw = Math.min(Math.round(w * 0.9f), width - 16);
+        ph = Math.min(Math.round(h * 0.9f), height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
     }
@@ -35,8 +36,14 @@ public abstract class GranitScreen extends Screen {
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
         regions.clear();
+        Anim.frame();
         float e = Theme.openEase(openedAt);
         int a = (int) (e * 255);
+        var pose = ctx.getMatrices();
+        pose.pushMatrix();
+        pose.translate(width / 2f, height / 2f + (1 - e) * 10f);
+        pose.scale(0.95f + 0.05f * e, 0.95f + 0.05f * e);
+        pose.translate(-width / 2f, -height / 2f);
         ctx.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, ((int) (a * 0.4f) << 24));
         ctx.fill(px, py, px + pw, py + ph, Theme.BG);
         Theme.gradientH(ctx, px, py, pw, 2, Theme.ACCENT, Theme.ACCENT_2);
@@ -49,6 +56,7 @@ public abstract class GranitScreen extends Screen {
             ctx.fill(mx, my, mx + 2, my + 16, messageError ? 0xFFE5484D : Theme.ACCENT);
             ctx.drawText(textRenderer, message, mx + 9, my + 4, Theme.TEXT, false);
         }
+        pose.popMatrix();
     }
 
     protected abstract void drawPanel(DrawContext ctx, int mouseX, int mouseY);
@@ -84,7 +92,8 @@ public abstract class GranitScreen extends Screen {
     protected void unclip(DrawContext ctx) { ctx.disableScissor(); }
 
     protected void image(DrawContext ctx, String path, int x, int y, int size) {
-        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, net.minecraft.util.Identifier.of("novara", path), x, y, 0f, 0f, size, size, 64, 64, 64, 64);
+        int t = path.startsWith("textures/emotes/") ? 128 : 64;
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, net.minecraft.util.Identifier.of("novara", path), x, y, 0f, 0f, size, size, t, t, t, t);
     }
 
     protected void capeImage(DrawContext ctx, String capeId, int x, int y, int w, int h) {
@@ -166,7 +175,8 @@ public abstract class GranitScreen extends Screen {
     protected boolean button(DrawContext ctx, int x, int y, int w, int h, String label, int mouseX, int mouseY, int color, Runnable run) {
         boolean hover = Theme.inside(mouseX, mouseY, x, y, w, h);
         int bg = color != 0 ? color : Theme.CARD;
-        Theme.roundRect(ctx, x, y, w, h, hover ? Theme.lerp(bg, 0xFFFFFFFF, 0.12f) : bg);
+        float hv = Anim.to("gb." + getClass().getSimpleName() + label + x + "," + y, hover, 16f);
+        Theme.roundRect(ctx, x, y, w, h, Theme.lerp(bg, 0xFFFFFFFF, 0.12f * hv));
         ctx.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + (h - 8) / 2, Theme.TEXT, false);
         if (run != null) regions.add(new Region(x, y, w, h, run));
         return hover;

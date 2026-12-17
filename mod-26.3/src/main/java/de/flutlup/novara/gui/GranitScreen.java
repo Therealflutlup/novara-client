@@ -24,8 +24,9 @@ public abstract class GranitScreen extends Screen {
 
     /** Panel-Groesse festlegen (wird in init aufgerufen). */
     protected void layout(int w, int h) {
-        pw = Math.min(w, width - 16);
-        ph = Math.min(h, height - 16);
+        // etwas kompakter als frueher (ca. 90 %)
+        pw = Math.min(Math.round(w * 0.9f), width - 16);
+        ph = Math.min(Math.round(h * 0.9f), height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
     }
@@ -34,8 +35,14 @@ public abstract class GranitScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         super.extractBackground(ctx, mouseX, mouseY, delta);
         regions.clear();
+        Anim.frame();
         float e = Theme.openEase(openedAt);
         int a = (int) (e * 255);
+        var pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(width / 2f, height / 2f + (1 - e) * 10f);
+        pose.scale(0.95f + 0.05f * e, 0.95f + 0.05f * e);
+        pose.translate(-width / 2f, -height / 2f);
         ctx.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, ((int) (a * 0.4f) << 24));
         ctx.fill(px, py, px + pw, py + ph, Theme.BG);
         Theme.gradientH(ctx, px, py, pw, 2, Theme.ACCENT, Theme.ACCENT_2);
@@ -48,6 +55,7 @@ public abstract class GranitScreen extends Screen {
             ctx.fill(mx, my, mx + 2, my + 16, messageError ? 0xFFE5484D : Theme.ACCENT);
             ctx.text(font, message, mx + 9, my + 4, Theme.TEXT, false);
         }
+        pose.popMatrix();
     }
 
     protected abstract void drawPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY);
@@ -109,9 +117,10 @@ public abstract class GranitScreen extends Screen {
     protected void clip(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2) { ctx.enableScissor(x1, y1, x2, y2); }
     protected void unclip(GuiGraphicsExtractor ctx) { ctx.disableScissor(); }
 
-    /** Bild aus den Mod-Ressourcen (64x64), z. B. "textures/emotes/wave.png". */
+    /** Bild aus den Mod-Ressourcen (Emotes 128x128, sonst 64x64), z. B. "textures/emotes/wave.png". */
     protected void image(GuiGraphicsExtractor ctx, String path, int x, int y, int size) {
-        ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, net.minecraft.resources.Identifier.fromNamespaceAndPath("novara", path), x, y, 0f, 0f, size, size, 64, 64, 64, 64);
+        int t = path.startsWith("textures/emotes/") ? 128 : 64;
+        ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, net.minecraft.resources.Identifier.fromNamespaceAndPath("novara", path), x, y, 0f, 0f, size, size, t, t, t, t);
     }
 
     /** Vorderseite eines Capes (wird bei Bedarf geladen). */
@@ -173,7 +182,8 @@ public abstract class GranitScreen extends Screen {
     protected boolean button(GuiGraphicsExtractor ctx, int x, int y, int w, int h, String label, int mouseX, int mouseY, int color, Runnable run) {
         boolean hover = Theme.inside(mouseX, mouseY, x, y, w, h);
         int bg = color != 0 ? color : Theme.CARD;
-        Theme.roundRect(ctx, x, y, w, h, hover ? Theme.lerp(bg, 0xFFFFFFFF, 0.12f) : bg);
+        float hv = Anim.to("gb." + getClass().getSimpleName() + label + x + "," + y, hover, 16f);
+        Theme.roundRect(ctx, x, y, w, h, Theme.lerp(bg, 0xFFFFFFFF, 0.12f * hv));
         ctx.text(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, Theme.TEXT, false);
         if (run != null) regions.add(new Region(x, y, w, h, run));
         return hover;

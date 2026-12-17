@@ -139,7 +139,8 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, Object.assign({
     'Content-Type': isBuf ? 'application/octet-stream' : 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-File-Name',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   }, headers));
   res.end(isBuf ? body : JSON.stringify(body));
 }

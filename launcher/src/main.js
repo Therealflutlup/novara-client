@@ -256,7 +256,9 @@ async function playProfile(profileId, server) {
   }
 
   progress('Mods werden vorbereitet …', 0.01);
-  const problems = await content.ensure(profile, BACKEND, (t) => progress(t, null));
+  const problems = await content.ensure(profile, BACKEND, (t) => progress(t, null), {
+    exclusiveHeaders: async () => ({ Authorization: `Bearer ${await granitToken()}` }),
+  });
   await profiles.update(profileId, (p) => { p.lastPlayed = new Date().toISOString(); });
 
   if (!account) {
@@ -316,7 +318,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics)$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods)$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -602,6 +604,59 @@ handle('news:delete', async (id) => {
   const r = await fetch(`${BACKEND}/api/news/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders() });
   if (!r.ok) throw new Error('Löschen fehlgeschlagen (' + r.status + ')');
   return true;
+});
+
+// ---- Team: Verwaltung (Rolle aus dem Granit-Konto oder Admin-Schluessel) ----
+async function teamHeaders() {
+  const key = loadSettings().adminKey;
+  if (key) return { Authorization: `Bearer ${key}` };
+  return { Authorization: `Bearer ${await granitToken()}` };
+}
+const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
+handle('team:call', async (method, p, body) => {
+  if (!TEAM_PATHS.test(p) || !['GET', 'POST', 'DELETE'].includes(method)) throw new Error('Nicht erlaubt: ' + p);
+  const opts = { method, headers: { ...(await teamHeaders()), 'Content-Type': 'application/json' } };
+  if (method === 'POST') opts.body = JSON.stringify(body || {});
+  const r = await fetch(BACKEND + p, opts);
+  const txt = await r.text();
+  let json = {};
+  try { json = JSON.parse(txt); } catch { /* leer */ }
+  if (!r.ok) throw new Error(json.error || `Fehler ${r.status}`);
+  return json;
+});
+handle('team:uploadMod', async (modId) => {
+  if (!/^[a-z0-9-]+$/.test(String(modId))) throw new Error('Ungültige Mod');
+  const r = await dialog.showOpenDialog(win, { title: 'Mod-Datei (.jar) wählen', properties: ['openFile'], filters: [{ name: 'Fabric-Mod', extensions: ['jar'] }] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const file = r.filePaths[0];
+  const buf = await fs.promises.readFile(file);
+  if (buf.length > 60 * 1024 * 1024) throw new Error('Datei zu groß (max. 60 MB)');
+  const res = await fetch(`${BACKEND}/api/admin/exclusive-mods/${modId}/file`, {
+    method: 'PUT', body: buf,
+    headers: { ...(await teamHeaders()), 'Content-Type': 'application/java-archive', 'X-File-Name': path.basename(file) },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `Hochladen fehlgeschlagen (${res.status})`);
+  return json.mod;
+});
+
+// ---- Exklusive Mods in ein Profil installieren ----
+handle('exmods:install', async (profileId, mod) => {
+  if (!mod || !/^[a-z0-9-]+$/.test(String(mod.id))) throw new Error('Ungültige Mod');
+  const fileName = String(mod.fileName || mod.id + '.jar').replace(/[^\w.\-+]/g, '');
+  const dest = path.join(P.instance(profileId), 'mods', fileName);
+  const { download } = require('./core/http');
+  await fs.promises.rm(dest, { force: true });
+  await download(`${BACKEND}/api/exclusive-mods/${mod.id}/download`, dest, mod.sha1 || undefined, 3, { Authorization: `Bearer ${await granitToken()}` });
+  return profiles.update(profileId, async (p) => {
+    const old = (p.mods || []).find((x) => x.projectId === 'granit:' + mod.id);
+    if (old && old.filename !== fileName) await modrinth.removeFile(P.instance(profileId), old).catch(() => {});
+    p.mods = (p.mods || []).filter((x) => x.projectId !== 'granit:' + mod.id);
+    p.mods.push({
+      projectId: 'granit:' + mod.id, exclusive: true, exclusiveId: mod.id, title: mod.name, type: 'mod',
+      version: mod.version || '', filename: fileName, sha1: mod.sha1 || null, enabled: true, icon: 'icon.png',
+    });
+  });
 });
 
 // ---- Screenshots aus allen Profilen ----

@@ -1,4 +1,7 @@
 'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 // Granit 2.0: Rollen, VIP, Tagesbelohnungen, Online-Coins, Shop mit Kategorien, Freunde, Anpassungen.
 // Wird von server.js eingebunden: route() gibt true zurueck, wenn die Anfrage hier beantwortet wurde.
 
@@ -15,8 +18,8 @@ const MAX_FRIENDS = 100;
 
 // Was welche Rolle darf
 const PERMS = {
-  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip'],
-  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip'],
+  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods'],
+  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods'],
   mod: ['users', 'broadcast', 'coins_small', 'news'],
   supporter: ['users'],
 };
@@ -66,6 +69,26 @@ const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 function create(ctx) {
   const { data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, ONLINE_WINDOW_MS, allowed } = ctx;
   const servers = new Map(); // uuid -> { address, at }
+
+  // ---------- Exklusive Mods (nur ueber Granit) ----------
+  const MOD_DIR = ctx.modDir || path.join(__dirname, 'exclusive');
+  const MAX_MOD_SIZE = 60 * 1024 * 1024;
+  if (!Array.isArray(data.exclusiveMods)) data.exclusiveMods = [];
+  const modFile = (id) => path.join(MOD_DIR, id + '.jar');
+  const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  function modInfo(m) {
+    return { id: m.id, name: m.name, description: m.description, mcVersion: m.mcVersion, loader: m.loader || 'fabric', author: m.author,
+      version: m.version || '', size: m.size || 0, sha1: m.sha1 || null, fileName: m.fileName || (m.id + '.jar'), updatedAt: m.updatedAt || null,
+      vipOnly: !!m.vipOnly, ready: !!m.size };
+  }
+  function readRaw(req, limit) {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks = [];
+      req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('Datei zu groß (max. 60 MB)')); req.destroy(); return; } chunks.push(c); });
+      req.on('end', () => resolve(Buffer.concat(chunks)));
+      req.on('error', reject);
+    });
+  }
 
   // ---------- Grundlagen ----------
   function econ(u) {
@@ -237,6 +260,24 @@ function create(ctx) {
     const M = req.method;
     const needUser = () => { const id = auth(req); return id && data.users[id] ? id : null; };
 
+    if (M === 'GET' && p === '/api/exclusive-mods') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const vip = vipActive(user(id)) || !!roleOf(id);
+      return send(res, 200, { mods: data.exclusiveMods.map(modInfo).map((m) => ({ ...m, locked: m.vipOnly && !vip })) }), true;
+    }
+    {
+      const dm = /^\/api\/exclusive-mods\/([a-z0-9-]+)\/download$/.exec(p);
+      if (M === 'GET' && dm) {
+        const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+        const m = data.exclusiveMods.find((x) => x.id === dm[1]);
+        if (!m || !m.size || !fs.existsSync(modFile(m.id))) return send(res, 404, { error: 'Mod nicht gefunden' }), true;
+        if (m.vipOnly && !vipActive(user(id)) && !roleOf(id)) return send(res, 403, { error: 'Nur für VIP' }), true;
+        res.writeHead(200, { 'Content-Type': 'application/java-archive', 'Content-Length': m.size, 'Content-Disposition': `attachment; filename="${m.fileName || m.id + '.jar'}"`, 'Access-Control-Allow-Origin': '*' });
+        fs.createReadStream(modFile(m.id)).pipe(res);
+        return true;
+      }
+    }
+
     if (M === 'GET' && p === '/api/me') {
       const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
       return send(res, 200, me(id)), true;
@@ -406,7 +447,60 @@ function create(ctx) {
         }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
         return send(res, 200, { users: list, online: list.filter((x) => x.online).length, total: list.length, myRole: actorRole, perms: PERMS[actorRole] }), true;
       }
+      // Exklusive Mods verwalten
+      {
+        const fm = /^\/api\/admin\/exclusive-mods\/([a-z0-9-]+)\/file$/.exec(p);
+        const dm = /^\/api\/admin\/exclusive-mods\/([a-z0-9-]+)$/.exec(p);
+        if ((fm && M === 'PUT') || (dm && M === 'DELETE')) {
+          if (!can(req, 'mods')) return send(res, 403, { error: 'Nur Admins dürfen Mods verwalten' }), true;
+          const m = data.exclusiveMods.find((x) => x.id === (fm || dm)[1]);
+          if (!m) return send(res, 404, { error: 'Mod nicht gefunden' }), true;
+          if (dm) {
+            data.exclusiveMods = data.exclusiveMods.filter((x) => x !== m);
+            try { fs.unlinkSync(modFile(m.id)); } catch {}
+            save();
+            return send(res, 200, { ok: true }), true;
+          }
+          let buf;
+          try { buf = await readRaw(req, MAX_MOD_SIZE); } catch (e) { return send(res, 413, { error: e.message }), true; }
+          if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) return send(res, 400, { error: 'Das ist keine .jar-Datei' }), true;
+          fs.mkdirSync(MOD_DIR, { recursive: true });
+          fs.writeFileSync(modFile(m.id) + '.tmp', buf);
+          fs.renameSync(modFile(m.id) + '.tmp', modFile(m.id));
+          m.size = buf.length; m.sha1 = crypto.createHash('sha1').update(buf).digest('hex'); m.updatedAt = new Date().toISOString();
+          const fn = String(req.headers['x-file-name'] || '').replace(/[^\w.\-+]/g, '').slice(0, 80);
+          if (fn.endsWith('.jar')) m.fileName = fn;
+          save();
+          console.log(`[team] Exklusive Mod hochgeladen: ${m.name} (${Math.round(buf.length / 1024)} KB)`);
+          return send(res, 200, { ok: true, mod: modInfo(m) }), true;
+        }
+      }
+      if (M === 'GET' && p === '/api/admin/exclusive-mods') {
+        if (!can(req, 'mods')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        return send(res, 200, { mods: data.exclusiveMods.map(modInfo) }), true;
+      }
       const body = M === 'POST' ? await readBody(req) : {};
+      if (M === 'POST' && p === '/api/admin/exclusive-mods') {
+        if (!can(req, 'mods')) return send(res, 403, { error: 'Nur Admins dürfen Mods verwalten' }), true;
+        const name = String(body.name || '').trim().slice(0, 60);
+        if (!name) return send(res, 400, { error: 'Name fehlt' }), true;
+        let m = body.id ? data.exclusiveMods.find((x) => x.id === body.id) : null;
+        if (!m) {
+          let id = slug(name) || 'mod'; let n = 2;
+          while (data.exclusiveMods.some((x) => x.id === id)) id = slug(name) + '-' + n++;
+          m = { id, createdAt: new Date().toISOString() };
+          data.exclusiveMods.push(m);
+        }
+        m.name = name;
+        m.description = String(body.description || '').trim().slice(0, 300);
+        m.mcVersion = String(body.mcVersion || '').trim().slice(0, 40);
+        m.version = String(body.version || '').trim().slice(0, 30);
+        m.author = String(body.author || '').trim().slice(0, 40);
+        m.loader = 'fabric';
+        m.vipOnly = !!body.vipOnly;
+        save();
+        return send(res, 200, { ok: true, mod: modInfo(m) }), true;
+      }
       if (M === 'POST' && p === '/api/admin/coins') {
         const full = can(req, 'coins');
         if (!full && !can(req, 'coins_small')) return send(res, 403, { error: 'Kein Zugriff' }), true;

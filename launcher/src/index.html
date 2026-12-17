@@ -32,6 +32,8 @@
     <symbol id="i-discord" viewBox="0 0 24 24"><path d="M6 5h4v2h4V5h4v2h2v4h1v7h-3v2h-3v-2H9v2H6v-2H3v-7h1V7h2zm2 7v3h3v-3zm5 0v3h3v-3z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-coin" viewBox="0 0 24 24"><path d="M8 3h8v2h2v2h2v10h-2v2h-2v2H8v-2H6v-2H4V7h2V5h2zm2 4v2H9v6h1v2h4v-2h1V9h-1V7z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 2h12v14H8zM4 6h2v14h12v2H4z" fill="currentColor"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 7h4v4H3zM17 7h4v4h-4zM7 11h10v9H7zM2 13h4v7H2zM18 13h4v7h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M8 3h8v2h2v5h2v11H4V10h2V5h2zm2 2v5h4V5zm1 9v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 2h6v2h5v3H4V4h5zM5 8h14v14H5z" fill="currentColor"/></symbol>
   </defs>
 </svg>
@@ -72,7 +74,7 @@
       <div class="nav-label">Mehr</div>
       <div class="nav-group">
         <button class="nav" data-page="shots"><svg><use href="#i-shots"/></svg>Screenshots</button>
-        <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-news"/></svg>News</button>
+        <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
         <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
       </div>
       <div class="spacer"></div>
@@ -139,6 +141,14 @@
           <div><h1>Profile</h1><p class="muted">Jedes Profil hat eine eigene Version, eigene Mods und einen eigenen Spielordner.</p></div>
           <button class="btn primary" id="new-profile"><svg><use href="#i-plus"/></svg>Neues Profil</button>
         </div>
+        <div class="card more-versions">
+          <div>
+            <b>Mehr Versionen</b>
+            <p class="muted small">Granit-Basis: jede Minecraft-Version mit Fabric und FPS-Paket – ohne die Granit-Funktionen (HUD, Cosmetics im Spiel). Ältere Versionen ohne Fabric starten als Vanilla.</p>
+          </div>
+          <select id="mv-version" class="field"></select>
+          <button class="btn primary" id="mv-add"><svg><use href="#i-plus"/></svg>Profil anlegen</button>
+        </div>
         <div id="profile-grid" class="profile-grid"></div>
       </section>
 
@@ -151,6 +161,7 @@
         <div class="tabs" id="mods-tabs">
           <button class="tab active" data-tab="discover">Entdecken</button>
           <button class="tab" data-tab="installed">Installiert</button>
+          <button class="tab" data-tab="exclusive"><svg><use href="#i-lock"/></svg>Exklusiv</button>
         </div>
         <div id="mods-discover">
           <div class="search-row">
@@ -173,6 +184,10 @@
         </div>
         <div id="mods-installed" class="hidden">
           <div id="installed-list" class="list"></div>
+        </div>
+        <div id="mods-exclusive" class="hidden">
+          <p class="muted small" style="margin-bottom:12px">Mods, die es nur über Granit gibt – gemacht vom Granit-Team.</p>
+          <div id="exclusive-list" class="list"></div>
         </div>
       </section>
 
@@ -267,18 +282,73 @@
 
       <!-- NEWS (Admin) -->
       <section class="page pad" id="page-admin">
-        <div class="page-head"><div><h1>News verwalten</h1><p class="muted">Erscheinen bei allen Granit-Spielern auf der Startseite.</p></div></div>
-        <div class="admin">
+        <div class="page-head">
+          <div><h1>Team</h1><p class="muted" id="team-sub">Spieler verwalten, Durchsagen, News und exklusive Mods.</p></div>
+          <span class="tag acc" id="team-role"></span>
+        </div>
+        <div class="tabs" id="team-tabs">
+          <button class="tab active" data-ttab="players"><svg><use href="#i-team"/></svg>Spieler</button>
+          <button class="tab" data-ttab="news"><svg><use href="#i-news"/></svg>Durchsage &amp; News</button>
+          <button class="tab" data-ttab="mods"><svg><use href="#i-mods"/></svg>Exklusive Mods</button>
+        </div>
+
+        <div id="team-players" class="team-split">
+          <div>
+            <div class="search-row">
+              <input type="text" id="tm-search" class="field grow" placeholder="Spieler suchen …">
+              <select id="tm-filter" class="field">
+                <option value="all">Alle</option>
+                <option value="online">Online</option>
+                <option value="team">Team</option>
+                <option value="vip">VIP</option>
+              </select>
+            </div>
+            <div class="muted small" id="tm-count"></div>
+            <div id="tm-list" class="tm-list"></div>
+          </div>
+          <div class="card tm-detail" id="tm-detail">
+            <p class="muted">Wähle links einen Spieler aus.</p>
+          </div>
+        </div>
+
+        <div id="team-news" class="admin hidden">
           <div class="card">
-            <h2>Neue News</h2>
+            <h2>Durchsage im Spiel</h2>
+            <p class="muted small">Erscheint sofort bei allen Granit-Spielern, die gerade online sind.</p>
+            <label class="lbl">Text <textarea id="tm-bc-text" class="field" rows="3" maxlength="200"></textarea></label>
+            <div class="row"><button class="btn primary" id="tm-bc-send">Durchsage senden</button></div>
+            <h2 style="margin-top:22px">Neue News</h2>
             <label class="lbl">Titel <input type="text" id="nw-title" class="field" maxlength="80"></label>
-            <label class="lbl">Text <textarea id="nw-text" class="field" rows="5" maxlength="600"></textarea></label>
+            <label class="lbl">Text <textarea id="nw-text" class="field" rows="4" maxlength="600"></textarea></label>
             <label class="lbl">Bild-Link (optional, https://…) <input type="text" id="nw-image" class="field"></label>
             <div class="row"><button class="btn primary" id="nw-post">Veröffentlichen</button></div>
           </div>
           <div class="card">
             <h2>Aktuelle News</h2>
             <div id="nw-list" class="list"></div>
+          </div>
+        </div>
+
+        <div id="team-mods" class="admin hidden">
+          <div class="card">
+            <h2 id="xm-form-title">Exklusive Mod anlegen</h2>
+            <p class="muted small">Eigene Mods, die es nur über Granit gibt. Spieler finden sie unter Mods → Exklusiv.</p>
+            <label class="lbl">Name <input type="text" id="xm-name" class="field" maxlength="60" placeholder="z. B. NationSMP Waffen"></label>
+            <label class="lbl">Beschreibung <textarea id="xm-desc" class="field" rows="3" maxlength="300"></textarea></label>
+            <div class="row2">
+              <label class="lbl">Minecraft-Version <input type="text" id="xm-mc" class="field" maxlength="40" placeholder="26.2"></label>
+              <label class="lbl">Mod-Version <input type="text" id="xm-ver" class="field" maxlength="30" placeholder="1.0"></label>
+            </div>
+            <label class="lbl">Autor <input type="text" id="xm-author" class="field" maxlength="40"></label>
+            <label class="check"><input type="checkbox" id="xm-vip"><span></span>Nur für VIP</label>
+            <div class="row">
+              <button class="btn" id="xm-reset">Neu</button>
+              <button class="btn primary" id="xm-save">Speichern &amp; .jar hochladen</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Deine exklusiven Mods</h2>
+            <div id="xm-list" class="list"></div>
           </div>
         </div>
       </section>

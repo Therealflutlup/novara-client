@@ -219,6 +219,7 @@ $('#play').addEventListener('click', () => play());
 
 // ---------------- Profile ----------------
 function renderProfiles() {
+  fillMoreVersions();
   const sel = state.profiles.selected;
   $('#profile-grid').innerHTML = state.profiles.profiles.map((p) => `
     <div class="pcard ${p.id === sel ? 'selected' : ''}" data-id="${esc(p.id)}">
@@ -244,6 +245,32 @@ function renderProfiles() {
   });
   stagger('#profile-grid .pcard');
 }
+
+// Granit-Basis: weitere Versionen ohne Granit-Funktionen
+function fabricOk(v) {
+  const m = /^1\.(\d+)/.exec(v);
+  return !m || Number(m[1]) >= 14;   // Fabric gibt es ab 1.14 (und fuer alle neuen Versionen)
+}
+async function fillMoreVersions() {
+  await ensureVersions();
+  const have = new Set(state.profiles.profiles.map((p) => p.version));
+  const rel = versionList.filter((v) => v.type === 'release' && !(state.novaraVersions || []).includes(v.id));
+  const prev = $('#mv-version').value;
+  $('#mv-version').innerHTML = rel.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${fabricOk(v.id) ? ' · Fabric' : ' · Vanilla'}${have.has(v.id) ? ' (hast du)' : ''}</option>`).join('');
+  $('#mv-version').value = prev && rel.some((v) => v.id === prev) ? prev : (rel.find((v) => v.id === '1.20.1') || rel[0] || {}).id || '';
+}
+$('#mv-add').onclick = () => guard(async () => {
+  const v = $('#mv-version').value;
+  if (!v) return;
+  const fab = fabricOk(v);
+  const p = await api.profiles.save({
+    name: 'Granit Basis ' + v, version: v, loader: fab ? 'fabric' : 'vanilla', novara: false, performance: fab,
+    color: '#8a8d96', ram: 4, jvmArgs: '',
+  });
+  state.profiles = await api.profiles.list();
+  renderAll();
+  toast(`Profil „${p.name}“ angelegt – ${fab ? 'Fabric + FPS-Paket' : 'Vanilla'}, ohne Granit-Funktionen`);
+});
 
 let editing = null;
 async function ensureVersions() {
@@ -367,7 +394,8 @@ function renderMods() {
   if (vanilla && $('#mod-type').value === 'mod') $('#mod-type').value = 'resourcepack';
   $('#mods-discover').classList.toggle('hidden', modTab !== 'discover');
   $('#mods-installed').classList.toggle('hidden', modTab !== 'installed');
-  if (modTab === 'discover') searchMods(true); else renderInstalled();
+  $('#mods-exclusive').classList.toggle('hidden', modTab !== 'exclusive');
+  if (modTab === 'discover') searchMods(true); else if (modTab === 'exclusive') renderExclusive(); else renderInstalled();
 }
 
 $('#mods-profile').addEventListener('change', (e) => { modProfileId = e.target.value; renderMods(); });
@@ -430,7 +458,7 @@ function renderInstalled() {
   html += mods.map((m) => `
     <div class="item">
       <img src="${esc(m.icon || 'icon.png')}" alt="">
-      <div class="info"><b>${esc(m.title)}</b> <span class="by">${esc(typeName[m.type] || 'Mod')} • ${esc(m.version)}</span><p>${esc(m.filename)}</p></div>
+      <div class="info"><b>${esc(m.title)}</b> ${m.exclusive ? '<span class="tag acc">Exklusiv</span> ' : ''}<span class="by">${esc(typeName[m.type] || 'Mod')} • ${esc(m.version)}</span><p>${esc(m.filename)}</p></div>
       <label class="switch"><input type="checkbox" data-id="${esc(m.projectId)}" ${m.enabled ? 'checked' : ''}><span></span></label>
       <button class="btn danger small" data-remove="${esc(m.projectId)}">Entfernen</button>
     </div>`).join('');
@@ -445,6 +473,47 @@ function renderInstalled() {
     state.profiles = await api.profiles.list();
     renderInstalled();
   })));
+}
+
+async function renderExclusive() {
+  const p = modProfile();
+  $('#exclusive-list').innerHTML = '<p class="muted">Lädt …</p>';
+  let mods;
+  try { mods = (await api.granit('GET', '/api/exclusive-mods')).mods || []; } catch (e) {
+    $('#exclusive-list').innerHTML = `<p class="muted">${esc(e.message)}<br>Exklusive Mods gibt es nur mit Granit-Konto – melde dich an oder starte einmal das Spiel.</p>`;
+    return;
+  }
+  const have = {};
+  for (const m of p.mods || []) if (m.exclusive) have[m.exclusiveId] = m;
+  const fabric = p.loader === 'fabric';
+  $('#exclusive-list').innerHTML = mods.filter((m) => m.ready).map((m) => {
+    const inst = have[m.id];
+    const outdated = inst && m.sha1 && inst.sha1 && inst.sha1 !== m.sha1;
+    const fits = !m.mcVersion || m.mcVersion.split(/[ ,;]+/).some((v) => v === p.version || (v.endsWith('.x') && p.version.startsWith(v.slice(0, -1))));
+    let btn;
+    if (m.locked) btn = '<button class="btn" disabled><svg><use href="#i-lock"/></svg>Nur VIP</button>';
+    else if (!fabric) btn = '<button class="btn" disabled>Braucht Fabric</button>';
+    else if (outdated) btn = `<button class="btn primary" data-x="${esc(m.id)}">Aktualisieren</button>`;
+    else if (inst) btn = '<button class="btn" disabled>Installiert</button>';
+    else btn = `<button class="btn primary" data-x="${esc(m.id)}">Installieren</button>`;
+    return `<div class="item">
+      <img src="icon.png" alt="">
+      <div class="info"><b>${esc(m.name)}</b> <span class="tag acc">Exklusiv</span>${m.vipOnly ? ' <span class="tag lock">VIP</span>' : ''} <span class="by">${m.author ? 'von ' + esc(m.author) : ''}</span>
+        <p>${esc(m.description || '')}</p>
+        <div class="stat">MINECRAFT ${esc(m.mcVersion || 'alle')}${m.version ? ' · V' + esc(m.version) : ''} · ${kb(m.size)}${!fits ? ' · <span style="color:var(--danger)">PASST NICHT ZU ' + esc(p.version) + '</span>' : ''}</div>
+      </div>${btn}</div>`;
+  }).join('') || '<p class="muted">Noch keine exklusiven Mods.</p>';
+  stagger('#exclusive-list .item');
+  $$('#exclusive-list [data-x]').forEach((b) => (b.onclick = () => guard(async () => {
+    const m = mods.find((x) => x.id === b.dataset.x);
+    const fits = !m.mcVersion || m.mcVersion.split(/[ ,;]+/).some((v) => v === p.version || (v.endsWith('.x') && p.version.startsWith(v.slice(0, -1))));
+    if (!fits && !await ask(`„${m.name}“ ist für Minecraft ${m.mcVersion}, dein Profil ist ${p.version}. Trotzdem installieren?`, 'Trotzdem')) return;
+    b.disabled = true; b.textContent = 'Lädt …';
+    await api.exmods.install(p.id, m);
+    state.profiles = await api.profiles.list();
+    toast(`${m.name} installiert`);
+    renderExclusive();
+  }).finally(() => { if (b.textContent === 'Lädt …') { b.disabled = false; b.textContent = 'Installieren'; } })));
 }
 
 // ---------------- Cosmetics ----------------
@@ -682,6 +751,7 @@ async function loadGranit(render) {
     granitError = e.message;
   }
   updateGranitBadge();
+  checkAdmin();
   if (render || $('#page-granit').classList.contains('active')) renderGranit();
   return granitData;
 }
@@ -1150,19 +1220,120 @@ async function renderShots() {
 }
 $('#shots-folder').onclick = () => api.shots.folder();
 
-// ---------------- News verwalten ----------------
+// ---------------- Team ----------------
+let teamTab = 'players', teamUsers = [], teamMe = null, teamSel = null, teamMods = [], xmEditing = null;
+const ROLE_LABEL = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter' };
+
+/** Team-Bereich zeigen, wenn das Granit-Konto eine Rolle hat oder ein gueltiger Admin-Schluessel eingetragen ist. */
 async function checkAdmin() {
-  const ok = !!state.settings.adminKey && await api.admin.check(state.settings.adminKey).catch(() => false);
+  const role = granitData && granitData.me && granitData.me.role;
+  let ok = !!role;
+  if (!ok && state.settings.adminKey) ok = await api.admin.check(state.settings.adminKey).catch(() => false);
   $('#nav-admin').classList.toggle('hidden', !ok);
   return ok;
 }
 $('#set-adminKey').addEventListener('change', async () => {
   await saveSettingsFromForm();
-  if (!state.settings.adminKey) { $('#nav-admin').classList.add('hidden'); return; }
-  toast(await checkAdmin() ? 'Admin-Schlüssel gültig – „News“ ist jetzt links in der Leiste' : 'Admin-Schlüssel ist falsch', !(await checkAdmin()));
+  const ok = await checkAdmin();
+  if (state.settings.adminKey) toast(ok ? 'Admin-Schlüssel gültig – „Team“ ist jetzt links in der Leiste' : 'Admin-Schlüssel ist falsch', !ok);
 });
 
+$$('#team-tabs .tab').forEach((t) => t.addEventListener('click', () => {
+  teamTab = t.dataset.ttab;
+  $$('#team-tabs .tab').forEach((x) => x.classList.toggle('active', x === t));
+  renderAdmin();
+}));
+
+const can = (perm) => !!teamMe && (teamMe.perms || []).includes(perm);
+
 async function renderAdmin() {
+  $('#team-players').classList.toggle('hidden', teamTab !== 'players');
+  $('#team-news').classList.toggle('hidden', teamTab !== 'news');
+  $('#team-mods').classList.toggle('hidden', teamTab !== 'mods');
+  if (teamTab === 'players') return loadTeamUsers();
+  if (teamTab === 'news') return renderNewsAdmin();
+  return loadTeamMods();
+}
+
+async function loadTeamUsers() {
+  const r = await guard(() => api.team('GET', '/api/admin/users'));
+  if (!r) return;
+  teamUsers = r.users || [];
+  teamMe = { role: r.myRole, perms: r.perms || [] };
+  $('#team-role').textContent = ROLE_LABEL[r.myRole] || r.myRole || '';
+  $('#team-sub').textContent = `${r.total} Spieler · ${r.online} online`;
+  renderTeamList();
+  if (teamSel) renderTeamDetail();
+}
+
+function renderTeamList() {
+  const q = $('#tm-search').value.trim().toLowerCase(), f = $('#tm-filter').value;
+  const list = teamUsers.filter((u) => (!q || u.name.toLowerCase().includes(q) || u.uuid.includes(q))
+    && (f === 'all' || (f === 'online' && u.online) || (f === 'team' && u.role) || (f === 'vip' && u.vip)));
+  $('#tm-count').textContent = `${list.length} von ${teamUsers.length}`;
+  $('#tm-list').innerHTML = list.map((u) => `
+    <div class="tm-row ${teamSel === u.uuid ? 'sel' : ''}" data-uuid="${esc(u.uuid)}">
+      <span class="dot ${u.online ? 'on' : ''}"></span>
+      <img src="https://mc-heads.net/avatar/${esc(u.uuid)}/28" alt="">
+      <span class="nm">${esc(u.name)} ${u.role ? `<span class="tag role-tag r-${esc(u.role)}">${esc(u.roleName || u.role)}</span>` : ''} ${u.vip ? '<span class="tag lock">VIP</span>' : ''}</span>
+      <span class="coins">● ${fmtNum(u.coins)}</span>
+      <span class="muted small">${u.online ? 'online' : u.lastSeen ? new Date(u.lastSeen).toLocaleDateString('de-DE') : ''}</span>
+    </div>`).join('') || '<p class="muted">Keine Spieler gefunden.</p>';
+  $$('#tm-list .tm-row').forEach((r) => (r.onclick = () => { teamSel = r.dataset.uuid; renderTeamList(); renderTeamDetail(); }));
+}
+$('#tm-search').addEventListener('input', renderTeamList);
+$('#tm-filter').addEventListener('change', renderTeamList);
+
+function renderTeamDetail() {
+  const u = teamUsers.find((x) => x.uuid === teamSel);
+  const box = $('#tm-detail');
+  if (!u) { box.innerHTML = '<p class="muted">Wähle links einen Spieler aus.</p>'; return; }
+  const roles = [['none', 'Keine Rolle'], ['supporter', 'Supporter'], ['mod', 'Moderator'], ['admin', 'Admin']];
+  const isOwner = u.role === 'owner';
+  box.innerHTML = `
+    <h2><img src="https://mc-heads.net/avatar/${esc(u.uuid)}/36" alt="">${esc(u.name)}</h2>
+    <p class="muted small">${u.online ? '● online' : 'offline'} · ${fmtNum(u.coins)} Coins · ${u.emotes} Emotes${u.discord ? ' · Discord: ' + esc(u.discord) : ''}</p>
+    ${can('coins') || can('coins_small') ? `<div class="tm-sec"><h3>Coins</h3>
+      <div class="row"><button class="btn small" data-c="100">+100</button><button class="btn small" data-c="500">+500</button><button class="btn small" data-c="1000">+1.000</button>
+      ${can('coins') ? '<button class="btn small" data-c="-100">−100</button>' : ''}</div>
+      <div class="row" style="margin-top:6px"><input type="number" id="tm-coins" class="field grow" placeholder="Anzahl">
+      <button class="btn small primary" id="tm-coins-give">Geben</button>${can('coins') ? '<button class="btn small" id="tm-coins-set">Setzen</button>' : ''}</div></div>` : ''}
+    ${can('roles') && !isOwner ? `<div class="tm-sec"><h3>Rolle</h3><div class="row">
+      <select id="tm-role" class="field grow">${roles.filter(([r]) => r !== 'admin' || teamMe.role === 'owner').map(([r, l]) => `<option value="${r}" ${(u.role || 'none') === r ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="btn small primary" id="tm-role-save">Speichern</button></div></div>` : ''}
+    ${can('vip') ? `<div class="tm-sec"><h3>VIP ${u.vip ? '· aktiv' + (u.vipLifetime ? ' (lebenslang)' : '') : ''}</h3><div class="row">
+      <button class="btn small" data-vip="30d">+30 Tage</button><button class="btn small" data-vip="lifetime">Lebenslang</button>${u.vip ? '<button class="btn small danger" data-vip="remove">Entfernen</button>' : ''}</div></div>` : ''}
+    ${can('grant') ? `<div class="tm-sec"><h3>Geschenke</h3><div class="row">
+      <button class="btn small" data-grant="emotes">Alle Emotes</button><button class="btn small" data-grant="all">Alle Cosmetics</button></div></div>` : ''}
+    <div class="tm-sec"><div class="row"><button class="btn small" id="tm-copy">UUID kopieren</button></div></div>`;
+  const reload = async (msg) => { toast(msg); await loadTeamUsers(); };
+  $$('#tm-detail [data-c]').forEach((b) => (b.onclick = () => guard(async () => {
+    await api.team('POST', '/api/admin/coins', { target: u.uuid, amount: Number(b.dataset.c), mode: 'add' });
+    reload(`${b.dataset.c} Coins für ${u.name}`);
+  })));
+  const give = $('#tm-coins-give'), set = $('#tm-coins-set');
+  if (give) give.onclick = () => guard(async () => { const n = Number($('#tm-coins').value); if (!n) return; await api.team('POST', '/api/admin/coins', { target: u.uuid, amount: n, mode: 'add' }); reload(`${n} Coins für ${u.name}`); });
+  if (set) set.onclick = () => guard(async () => { const n = Number($('#tm-coins').value); if (isNaN(n) || $('#tm-coins').value === '') return; if (!await ask(`Coins von ${u.name} auf ${fmtNum(n)} setzen?`, 'Setzen')) return; await api.team('POST', '/api/admin/coins', { target: u.uuid, amount: n, mode: 'set' }); reload('Coins gesetzt'); });
+  const rs = $('#tm-role-save');
+  if (rs) rs.onclick = () => guard(async () => {
+    const role = $('#tm-role').value;
+    if (role === 'admin' && !await ask(`${u.name} zum Admin machen? Admins dürfen alles außer den Inhaber ändern.`, 'Ja, Admin')) return;
+    await api.team('POST', '/api/admin/role', { target: u.uuid, role }); reload('Rolle gespeichert');
+  });
+  $$('#tm-detail [data-vip]').forEach((b) => (b.onclick = () => guard(async () => {
+    if (b.dataset.vip === 'remove' && !await ask(`VIP von ${u.name} entfernen?`, 'Entfernen')) return;
+    await api.team('POST', '/api/admin/vip', { target: u.uuid, mode: b.dataset.vip }); reload('VIP geändert');
+  })));
+  $$('#tm-detail [data-grant]').forEach((b) => (b.onclick = () => guard(async () => {
+    const all = b.dataset.grant === 'all';
+    if (!await ask(`${u.name} ${all ? 'alle Cosmetics und Emotes' : 'alle Emotes'} schenken?`, 'Schenken')) return;
+    await api.team('POST', '/api/admin/grant', all ? { target: u.uuid, category: 'all' } : { target: u.uuid, category: 'emotes', id: '*' });
+    reload('Geschenkt!');
+  })));
+  $('#tm-copy').onclick = () => { navigator.clipboard.writeText(u.uuid); toast('UUID kopiert'); };
+}
+
+async function renderNewsAdmin() {
   const list = await guard(() => api.news.list()) || [];
   $('#nw-list').innerHTML = list.map((n, i) => `
     <div class="item">
@@ -1170,10 +1341,10 @@ async function renderAdmin() {
       <button class="btn danger small" data-del="${esc(n.id || i)}">Löschen</button>
     </div>`).join('') || '<p class="muted">Keine News.</p>';
   $$('#nw-list [data-del]').forEach((b) => (b.onclick = () => guard(async () => {
-    if (!await ask('Diese News wirklich löschen?')) return;
-    await api.news.remove(b.dataset.del);
+    if (!await ask('Diese News wirklich löschen?', 'Löschen')) return;
+    await api.team('DELETE', '/api/news/' + encodeURIComponent(b.dataset.del));
     toast('News gelöscht');
-    renderAdmin();
+    renderNewsAdmin();
     loadOverview();
   })));
 }
@@ -1183,11 +1354,73 @@ $('#nw-post').onclick = () => guard(async () => {
   const item = { title, text: $('#nw-text').value.trim() };
   const img = $('#nw-image').value.trim();
   if (img) item.image = img;
-  await api.news.post(item);
+  await api.team('POST', '/api/news', item);
   $('#nw-title').value = ''; $('#nw-text').value = ''; $('#nw-image').value = '';
   toast('News veröffentlicht');
-  renderAdmin();
+  renderNewsAdmin();
   loadOverview();
+});
+$('#tm-bc-send').onclick = () => guard(async () => {
+  const text = $('#tm-bc-text').value.trim();
+  if (!text) { toast('Bitte einen Text eingeben', true); return; }
+  if (!await ask(`Diese Durchsage an alle senden?\n\n„${text}“`, 'Senden')) return;
+  await api.team('POST', '/api/admin/broadcast', { text });
+  $('#tm-bc-text').value = '';
+  toast('Durchsage gesendet');
+});
+
+// ---- Exklusive Mods (Team) ----
+function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+async function loadTeamMods() {
+  const r = await guard(() => api.team('GET', '/api/admin/exclusive-mods'));
+  if (!r) return;
+  teamMods = r.mods || [];
+  $('#xm-list').innerHTML = teamMods.map((m) => `
+    <div class="item">
+      <img src="icon.png" alt="">
+      <div class="info"><b>${esc(m.name)}</b> <span class="by">${esc(m.mcVersion || '?')}${m.version ? ' · v' + esc(m.version) : ''}${m.vipOnly ? ' · nur VIP' : ''}</span>
+        <p>${m.ready ? esc(m.fileName) + ' · ' + kb(m.size) + (m.updatedAt ? ' · ' + new Date(m.updatedAt).toLocaleDateString('de-DE') : '') : '<span style="color:var(--danger)">Noch keine Datei hochgeladen</span>'}</p></div>
+      <button class="btn small" data-up="${esc(m.id)}">${m.ready ? 'Neue Datei' : 'Datei hochladen'}</button>
+      <button class="btn small" data-edit="${esc(m.id)}">Bearbeiten</button>
+      <button class="btn small danger" data-del="${esc(m.id)}">Löschen</button>
+    </div>`).join('') || '<p class="muted">Noch keine exklusiven Mods.</p>';
+  $$('#xm-list [data-up]').forEach((b) => (b.onclick = () => uploadMod(b.dataset.up)));
+  $$('#xm-list [data-edit]').forEach((b) => (b.onclick = () => editMod(teamMods.find((m) => m.id === b.dataset.edit))));
+  $$('#xm-list [data-del]').forEach((b) => (b.onclick = () => guard(async () => {
+    const m = teamMods.find((x) => x.id === b.dataset.del);
+    if (!await ask(`„${m.name}“ löschen? Spieler können sie dann nicht mehr herunterladen.`, 'Löschen')) return;
+    await api.team('DELETE', '/api/admin/exclusive-mods/' + m.id);
+    toast('Gelöscht'); loadTeamMods();
+  })));
+}
+function editMod(m) {
+  xmEditing = m ? m.id : null;
+  $('#xm-form-title').textContent = m ? 'Mod bearbeiten' : 'Exklusive Mod anlegen';
+  $('#xm-name').value = m ? m.name : ''; $('#xm-desc').value = m ? m.description : '';
+  $('#xm-mc').value = m ? m.mcVersion : ''; $('#xm-ver').value = m ? m.version : '';
+  $('#xm-author').value = m ? m.author : ''; $('#xm-vip').checked = !!(m && m.vipOnly);
+  $('#xm-save').textContent = m ? 'Speichern' : 'Speichern & .jar hochladen';
+}
+async function uploadMod(id) {
+  return guard(async () => {
+    toast('Wähle die .jar-Datei aus …');
+    const m = await api.teamUploadMod(id);
+    if (m) { toast(`Hochgeladen: ${m.fileName} (${kb(m.size)})`); loadTeamMods(); }
+  });
+}
+$('#xm-reset').onclick = () => editMod(null);
+$('#xm-save').onclick = () => guard(async () => {
+  const name = $('#xm-name').value.trim();
+  if (!name) { toast('Bitte einen Namen eingeben', true); return; }
+  const isNew = !xmEditing;
+  const r = await api.team('POST', '/api/admin/exclusive-mods', {
+    id: xmEditing || undefined, name, description: $('#xm-desc').value.trim(), mcVersion: $('#xm-mc').value.trim(),
+    version: $('#xm-ver').value.trim(), author: $('#xm-author').value.trim(), vipOnly: $('#xm-vip').checked,
+  });
+  toast('Gespeichert');
+  editMod(null);
+  await loadTeamMods();
+  if (isNew && r && r.mod) uploadMod(r.mod.id);
 });
 
 // ---------------- Updates ----------------
@@ -1256,6 +1489,7 @@ function renderAll() {
   $('#about').textContent = `Granit Launcher ${data.version} • Granit Client für Minecraft ${(data.novaraVersions || [data.novaraVersion]).join(' & ')}`;
   $('#top-version').textContent = 'v' + data.version;
   checkAdmin();
+  loadGranit(false);
   $('#set-skinName').value = state.settings.skinName || '';
   initSkinViewers();
   moveNavInd();
