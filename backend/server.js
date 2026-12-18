@@ -98,6 +98,47 @@ function httpsGet(url, family, headers = {}) {
     req.on('error', reject);
   });
 }
+function httpsGetBuffer(url) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('http:') ? http : https;
+    const req = mod.get(url, { lookup: robustLookup, timeout: 8000, headers: { 'User-Agent': 'NovaraBackend/1.5' } }, (r) => {
+      const chunks = [];
+      r.on('data', (c) => chunks.push(c));
+      r.on('end', () => resolve({ status: r.statusCode, body: Buffer.concat(chunks) }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung')));
+    req.on('error', reject);
+  });
+}
+const skinCache = new Map(); // name -> { at, name, slim, png }
+const MOJANG_API = process.env.MOJANG_API || 'https://api.mojang.com';
+async function skinOf(name) {
+  const key = name.toLowerCase();
+  const c = skinCache.get(key);
+  if (c && Date.now() - c.at < 60 * 60 * 1000) return c;
+  const out = { at: Date.now(), name, slim: false, png: null };
+  const prof = await mojangGet(`${MOJANG_API}/users/profiles/minecraft/${encodeURIComponent(name)}`);
+  if (prof.status === 200) {
+    const pj = JSON.parse(prof.body);
+    out.name = pj.name || name;
+    const sess = await mojangGet(`${SESSION_SERVER}/session/minecraft/profile/${pj.id}`);
+    if (sess.status === 200) {
+      const prop = (JSON.parse(sess.body).properties || []).find((x) => x.name === 'textures');
+      if (prop) {
+        const tex = JSON.parse(Buffer.from(prop.value, 'base64').toString('utf8')).textures || {};
+        if (tex.SKIN && tex.SKIN.url) {
+          out.slim = !!(tex.SKIN.metadata && tex.SKIN.metadata.model === 'slim');
+          const img = await httpsGetBuffer(tex.SKIN.url.replace(/^http:/, 'https:'));
+          if (img.status === 200 && img.body.length > 8 && img.body[1] === 0x50) out.png = img.body;
+        }
+      }
+    }
+  }
+  if (skinCache.size > 500) skinCache.clear();
+  skinCache.set(key, out);
+  return out;
+}
+
 async function mojangGet(url) {
   let last;
   for (let i = 0; i < 3; i++) {
@@ -131,6 +172,8 @@ function save() {
 const challenges = new Map(); // serverId -> Ablaufzeit
 const tokens = new Map();     // token -> uuid
 const lastSeen = new Map();   // uuid -> Zeit
+const gameSeen = new Map();   // uuid -> Zeit (Spiel offen)
+const launcherSeen = new Map(); // uuid -> Zeit (nur Launcher offen)
 for (const [uuid, u] of Object.entries(data.users)) if (u.token) tokens.set(u.token, uuid);
 
 // ---------- Hilfsfunktionen ----------
@@ -247,8 +290,12 @@ function findUser(target) {
 }
 
 // ---------- Granit 2.0 (Rollen, VIP, Belohnungen, Shop, Freunde) ----------
+// Welt-Freigabe fuer Freunde (WebSocket-Weiterleitung)
+const relay = require('./relay').create({ auth, data });
+
 const G = require('./granit').create({
-  data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, ONLINE_WINDOW_MS, allowed,
+  relay,
+  data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, gameSeen, launcherSeen, ONLINE_WINDOW_MS, allowed,
   setBroadcast: (b) => { broadcast = b; },
 });
 
@@ -311,11 +358,33 @@ async function handle(req, res) {
     return send(res, 200, { ...meNow, dailyBonus: 0, token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
 
+  // Skins fuer Ruestungsstaender: Name -> PNG (ueber Mojang, eine Stunde zwischengespeichert)
+  {
+    const m = /^\/api\/skin\/([A-Za-z0-9_]{1,16})(\.png|\/info)$/.exec(p);
+    if (req.method === 'GET' && m) {
+      try {
+        const s = await skinOf(m[1]);
+        if (m[2] === '/info') return send(res, 200, { name: s.name, slim: s.slim, found: !!s.png });
+        if (!s.png) return send(res, 404, { error: 'Skin nicht gefunden' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' });
+        return res.end(s.png);
+      } catch (e) {
+        return send(res, 502, { error: 'Mojang nicht erreichbar' });
+      }
+    }
+  }
+
   if (req.method === 'POST' && p === '/api/heartbeat') {
     const uuid = auth(req);
     if (!uuid) return send(res, 401, { error: 'Nicht angemeldet' });
     const body = await readBody(req).catch(() => ({}));
     lastSeen.set(uuid, Date.now());
+    // Nur der Launcher ist offen: zaehlt als online, gibt aber keine Spielzeit-Coins
+    if (body && body.launcher) {
+      launcherSeen.set(uuid, Date.now());
+      return send(res, 200, { ok: true, online: onlineCount() });
+    }
+    gameSeen.set(uuid, Date.now());
     const t = data.users[uuid] ? G.onlineTick(uuid, body && 'server' in body ? body.server : undefined) : null;
     return send(res, 200, { ok: true, online: onlineCount(), coins: t ? t.coins : 0, earned: t ? t.earned : 0, progressMs: t ? t.progressMs : 0, stepMs: t ? t.stepMs : 0 });
   }
@@ -578,6 +647,9 @@ const server = http.createServer((req, res) => {
     console.error(`[fehler] ${req.method} ${req.url}:`, e);
     if (!res.headersSent) send(res, 500, { error: 'Serverfehler: ' + (e && e.message ? e.message : e) });
   });
+});
+server.on('upgrade', (req, socket, head) => {
+  try { if (!relay.upgrade(req, socket, head)) socket.destroy(); } catch (e) { console.error('[welt]', e); socket.destroy(); }
 });
 
 if (require.main === module) {

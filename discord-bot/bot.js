@@ -1,0 +1,231 @@
+// Granit Discord-Bot: richtet den Server ein, zeigt wer online ist und postet News aus dem Launcher.
+//
+// Einstellungen in .env (neben dieser Datei):
+//   DISCORD_TOKEN=...      Bot-Token aus dem Discord Developer Portal
+//   GUILD_ID=...           ID deines Discord-Servers (Rechtsklick auf den Server -> ID kopieren)
+//   BACKEND_URL=http://127.0.0.1:8787
+//   WEBSITE_URL=https://granit-client.de
+const fs = require('fs');
+const path = require('path');
+const {
+  Client, GatewayIntentBits, Partials, ActivityType, ChannelType, PermissionFlagsBits,
+  EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder, REST, Routes,
+} = require('discord.js');
+
+// ---------- Einstellungen ----------
+function loadEnv() {
+  const file = path.join(__dirname, '.env');
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, '');
+  }
+}
+loadEnv();
+const TOKEN = process.env.DISCORD_TOKEN;
+const GUILD_ID = process.env.GUILD_ID;
+const BACKEND = (process.env.BACKEND_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
+const WEBSITE = process.env.WEBSITE_URL || 'https://granit-client.de';
+const STATE_FILE = path.join(__dirname, 'state.json');
+const ORANGE = 0xE8833A;
+
+if (!TOKEN || !GUILD_ID) {
+  console.error('DISCORD_TOKEN und GUILD_ID fehlen in .env – siehe ANLEITUNG.md');
+  process.exit(1);
+}
+
+let state = { postedNews: [], postedRelease: null };
+try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* erster Start */ }
+const saveState = () => fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+
+async function backend(p) {
+  const r = await fetch(BACKEND + p, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`Backend ${r.status}`);
+  return r.json();
+}
+
+// ---------- Server-Aufbau ----------
+const ROLES = [
+  { name: 'Team', color: 0xE5484D, hoist: true },
+  { name: 'Creator', color: 0xC084FC, hoist: true },
+  { name: 'VIP', color: 0xFFC94A, hoist: true },
+  { name: 'Spieler', color: 0x3DDC84, hoist: false },
+];
+const LAYOUT = [
+  { category: 'Info', channels: [
+    { name: 'willkommen', readOnly: true, topic: 'Schön, dass du da bist.' },
+    { name: 'regeln', readOnly: true, topic: 'Bitte einmal lesen.' },
+    { name: 'ankündigungen', readOnly: true, topic: 'Neue Versionen und News aus dem Launcher.' },
+    { name: 'download', readOnly: true, topic: `Granit gibt es auf ${WEBSITE}` },
+  ] },
+  { category: 'Community', channels: [
+    { name: 'chat' },
+    { name: 'mitspieler-suche', topic: 'Such Leute für Server oder deine Welt (Granit → Freunde → Welt teilen).' },
+    { name: 'screenshots', topic: 'Zeig deine Bauten. Im Spiel F2 drücken.' },
+    { name: 'clips' },
+    { name: 'rüstungsständer', topic: 'Zeig deine eingerichteten Rüstungsständer (Schleichen + Rechtsklick).' },
+  ] },
+  { category: 'Hilfe', channels: [
+    { name: 'hilfe', topic: 'Fragen zum Client oder Launcher.' },
+    { name: 'fehler-melden', topic: 'Version, Minecraft-Version und was passiert ist.' },
+    { name: 'vorschläge' },
+  ] },
+  { category: 'Creator', channels: [
+    { name: 'creator-codes', readOnly: true, topic: 'Codes eingeben: Launcher → Shop → Creator-Code.' },
+    { name: 'creator-chat', roles: ['Creator', 'Team'] },
+  ] },
+  { category: 'Team', channels: [{ name: 'team-intern', roles: ['Team'] }] },
+  { category: 'Sprache', channels: [{ name: 'Talk 1', voice: true }, { name: 'Talk 2', voice: true }, { name: 'Spielen', voice: true }] },
+];
+
+const RULES = [
+  'Sei freundlich. Keine Beleidigungen, kein Mobbing, kein Spam.',
+  'Keine Cheats, Hacks oder geknackte Accounts – weder hier noch auf Servern.',
+  'Werbung für andere Clients oder Server nur nach Absprache mit dem Team.',
+  'Fehler bitte in #fehler-melden mit Version und Beschreibung.',
+  'Das Team hat das letzte Wort.',
+];
+
+async function setupGuild(guild) {
+  const log = [];
+  await guild.roles.fetch();
+  const roles = {};
+  for (const r of ROLES) {
+    let role = guild.roles.cache.find((x) => x.name === r.name);
+    if (!role) { role = await guild.roles.create({ name: r.name, color: r.color, hoist: r.hoist, reason: 'Granit-Einrichtung' }); log.push(`Rolle ${r.name}`); }
+    roles[r.name] = role;
+  }
+  await guild.channels.fetch();
+  const everyone = guild.roles.everyone;
+  for (const group of LAYOUT) {
+    let cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === group.category.toLowerCase());
+    const catPerms = group.category === 'Team' ? [{ id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: roles.Team.id, allow: [PermissionFlagsBits.ViewChannel] }] : [];
+    if (!cat) { cat = await guild.channels.create({ name: group.category, type: ChannelType.GuildCategory, permissionOverwrites: catPerms }); log.push(`Kategorie ${group.category}`); }
+    for (const ch of group.channels) {
+      const type = ch.voice ? ChannelType.GuildVoice : ChannelType.GuildText;
+      if (guild.channels.cache.find((c) => c.name === ch.name && c.type === type)) continue;
+      const perms = [];
+      if (ch.readOnly) perms.push({ id: everyone.id, deny: [PermissionFlagsBits.SendMessages] }, { id: roles.Team.id, allow: [PermissionFlagsBits.SendMessages] });
+      if (ch.roles) {
+        perms.push({ id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] });
+        for (const rn of ch.roles) perms.push({ id: roles[rn].id, allow: [PermissionFlagsBits.ViewChannel] });
+      }
+      await guild.channels.create({ name: ch.name, type, parent: cat.id, topic: ch.topic, permissionOverwrites: perms.length ? perms : undefined });
+      log.push(`#${ch.name}`);
+    }
+  }
+  // Begrüßung, Regeln, Download – nur einmal posten
+  const post = async (name, payload) => {
+    const ch = guild.channels.cache.find((c) => c.name === name && c.type === ChannelType.GuildText);
+    if (!ch) return;
+    const msgs = await ch.messages.fetch({ limit: 10 }).catch(() => null);
+    if (msgs && msgs.some((m) => m.author.id === guild.client.user.id)) return;
+    await ch.send(payload);
+  };
+  await post('regeln', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Regeln').setDescription(RULES.map((r, i) => `**${i + 1}.** ${r}`).join('\n'))] });
+  await post('download', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Granit Client')
+    .setDescription('Launcher für Windows mit Granit für 1.21.4, 1.21.11 und 26.3 – Module, Cosmetics, Emotes, Freunde und Welten teilen.')],
+  components: [linkRow()] });
+  await post('willkommen', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Willkommen bei Granit')
+    .setDescription(`Hol dir den Launcher auf ${WEBSITE}, lies kurz #regeln und schau in #chat vorbei.`)], components: [linkRow()] });
+  return log;
+}
+
+function linkRow() {
+  return new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zur Website').setURL(WEBSITE));
+}
+
+// ---------- Befehle ----------
+const COMMANDS = [
+  new SlashCommandBuilder().setName('online').setDescription('Wie viele Granit-Spieler gerade online sind'),
+  new SlashCommandBuilder().setName('download').setDescription('Link zum Granit Launcher'),
+  new SlashCommandBuilder().setName('news').setDescription('Die letzten Granit-News'),
+  new SlashCommandBuilder().setName('creator').setDescription('Infos zu einem Creator-Code')
+    .addStringOption((o) => o.setName('code').setDescription('Der Code').setRequired(true)),
+  new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+].map((c) => c.toJSON());
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers], partials: [Partials.GuildMember] });
+
+client.once('clientReady', async () => {
+  console.log(`[bot] angemeldet als ${client.user.tag}`);
+  try {
+    await new REST().setToken(TOKEN).put(Routes.applicationGuildCommands(client.user.id, GUILD_ID), { body: COMMANDS });
+    console.log('[bot] Befehle registriert');
+  } catch (e) { console.error('[bot] Befehle:', e.message); }
+  tick();
+  setInterval(tick, 60_000);
+});
+
+client.on('interactionCreate', async (it) => {
+  if (!it.isChatInputCommand()) return;
+  try {
+    if (it.commandName === 'online') {
+      const n = await backend('/api/news').then((d) => d.online).catch(() => null);
+      return it.reply(n === null ? 'Der Granit-Dienst ist gerade nicht erreichbar.' : `Gerade ${n === 1 ? 'ist **1** Spieler' : `sind **${n}** Spieler`} mit Granit online (Spiel oder Launcher).`);
+    }
+    if (it.commandName === 'download') return it.reply({ content: `Den Launcher gibt es auf ${WEBSITE}`, components: [linkRow()] });
+    if (it.commandName === 'news') {
+      const d = await backend('/api/news');
+      const list = (d.news || []).slice(0, 3);
+      if (!list.length) return it.reply('Noch keine News.');
+      return it.reply({ embeds: list.map((n) => new EmbedBuilder().setColor(ORANGE).setTitle(n.title).setDescription(n.text || '').setFooter({ text: n.date || '' })) });
+    }
+    if (it.commandName === 'creator') {
+      const code = it.options.getString('code').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const r = await fetch(`${BACKEND}/api/creator/${encodeURIComponent(code)}`).then((x) => x.json()).catch(() => null);
+      if (!r || r.error) return it.reply({ content: `Den Code **${code}** gibt es nicht.`, ephemeral: true });
+      return it.reply(`**${r.code}** gehört zu **${r.name}** – ${r.discount} % Rabatt auf alles im Shop. Eingeben: Launcher → Shop → Creator-Code.`);
+    }
+    if (it.commandName === 'einrichten') {
+      if (!it.memberPermissions.has(PermissionFlagsBits.Administrator)) return it.reply({ content: 'Nur für Admins.', ephemeral: true });
+      await it.deferReply({ ephemeral: true });
+      const log = await setupGuild(it.guild);
+      return it.editReply(log.length ? `Fertig. Neu angelegt: ${log.join(', ')}` : 'Alles war schon da – nichts geändert.');
+    }
+  } catch (e) {
+    console.error('[bot]', e);
+    const msg = 'Da ist etwas schiefgegangen.';
+    if (it.deferred || it.replied) it.editReply(msg).catch(() => {}); else it.reply({ content: msg, ephemeral: true }).catch(() => {});
+  }
+});
+
+// Neue Mitglieder: Rolle "Spieler" und Begrüßung
+client.on('guildMemberAdd', async (m) => {
+  if (m.guild.id !== GUILD_ID) return;
+  const role = m.guild.roles.cache.find((r) => r.name === 'Spieler');
+  if (role) m.roles.add(role).catch(() => {});
+  const ch = m.guild.channels.cache.find((c) => c.name === 'willkommen' && c.type === ChannelType.GuildText);
+  if (ch) ch.send(`Willkommen, ${m}! Den Launcher gibt es auf ${WEBSITE}.`).catch(() => {});
+});
+
+// Jede Minute: Status mit Online-Zahl, neue News und Versionen posten
+async function tick() {
+  let d;
+  try { d = await backend('/api/news'); } catch { client.user.setPresence({ status: 'idle', activities: [{ name: 'Granit-Dienst offline', type: ActivityType.Watching }] }); return; }
+  client.user.setPresence({ status: 'online', activities: [{ name: `${d.online} Spieler online`, type: ActivityType.Watching }] });
+  const guild = client.guilds.cache.get(GUILD_ID);
+  const ch = guild && guild.channels.cache.find((c) => c.name === 'ankündigungen' && c.type === ChannelType.GuildText);
+  if (!ch) return;
+  const fresh = (d.news || []).filter((n) => !state.postedNews.includes(`${n.date}|${n.title}`)).reverse();
+  // Beim allerersten Start nichts nachholen, nur merken
+  if (!state.initialized) {
+    state.postedNews = (d.news || []).map((n) => `${n.date}|${n.title}`);
+    state.postedRelease = d.release && d.release.version;
+    state.initialized = true;
+    return saveState();
+  }
+  for (const n of fresh) {
+    await ch.send({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(n.title).setDescription(n.text || '').setFooter({ text: n.date || '' })], components: [linkRow()] }).catch(() => {});
+    state.postedNews.push(`${n.date}|${n.title}`);
+  }
+  state.postedNews = state.postedNews.slice(-100);
+  if (d.release && d.release.version && d.release.version !== state.postedRelease) {
+    // Die News "Granit X ist da" kommt vom Backend schon mit – hier nur merken
+    state.postedRelease = d.release.version;
+  }
+  saveState();
+}
+
+client.login(TOKEN);

@@ -67,6 +67,9 @@ public class NovaraClient implements ClientModInitializer {
             if (entityRenderer instanceof PlayerEntityRenderer playerRenderer) {
                 helper.register(new CosmeticFeatureRenderer(playerRenderer));
             }
+            if (entityRenderer instanceof net.minecraft.client.render.entity.ArmorStandEntityRenderer standRenderer) {
+                helper.register(new de.flutlup.novara.cosmetics.StandLayer(standRenderer));
+            }
         });
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
@@ -109,6 +112,26 @@ public class NovaraClient implements ClientModInitializer {
             }
         });
 
+        // Rüstungsständer: Schleichen + Rechtsklick öffnet den Editor
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (!world.isClient || hand != net.minecraft.util.Hand.MAIN_HAND || !player.isSneaking()) return net.minecraft.util.ActionResult.PASS;
+            if (!(entity instanceof net.minecraft.entity.decoration.ArmorStandEntity) || CosmeticsManager.token() == null) return net.minecraft.util.ActionResult.PASS;
+            MinecraftClient.getInstance().setScreen(new de.flutlup.novara.gui.StandScreen(null, entity.getUuid()));
+            return net.minecraft.util.ActionResult.FAIL;
+        });
+
+        // ESC-Menü: Knopf zum Granit-Menü
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screen.GameMenuScreen gm) || !gm.shouldShowMenu()) return;
+            var widgets = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+            int top = Integer.MAX_VALUE;
+            for (var wd : widgets) top = Math.min(top, wd.getY());
+            if (top == Integer.MAX_VALUE) top = h / 4 + 8;
+            boolean room = top - 24 >= 52;
+            widgets.add(net.minecraft.client.gui.widget.ButtonWidget.builder(net.minecraft.text.Text.literal("Granit Client"),
+                    b -> client.setScreen(new de.flutlup.novara.gui.GranitHubScreen(screen)))
+                    .dimensions(room ? w / 2 - 102 : 6, room ? top - 24 : 6, room ? 204 : 110, 20).build());
+        });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> WaypointCommand.register(dispatcher));
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -120,13 +143,18 @@ public class NovaraClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> TpsTracker.reset());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             PetManager.clear();
+            de.flutlup.novara.social.WorldShare.onWorldLeft();
+            de.flutlup.novara.cosmetics.StandManager.onDisconnect();
             CosmeticsManager.onDisconnect();
             ConfigManager.save();
         });
     }
 
+    private static int standTicks;
+
     private static void tick(MinecraftClient mc) {
         if (!started) return;
+        if (mc.world != null && ++standTicks % 20 == 0) de.flutlup.novara.cosmetics.StandManager.tick();
         de.flutlup.novara.util.CombatTracker.tick();
 
         while (menuKey.wasPressed()) {

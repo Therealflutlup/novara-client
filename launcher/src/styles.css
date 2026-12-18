@@ -467,3 +467,59 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .dr-glyph { font-size: 44px; color: #ffd45a; }
 .dr-card b { font-size: 16px; }
 @keyframes dr-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(7deg) scale(1.08); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(2deg); } }
+
+/* ---- Ruhigeres Design (2.4): normale Schrift statt Pixel-/Großbuchstaben-Look, weniger Rahmen ---- */
+:root { --pixel: "Barlow", "Segoe UI", sans-serif; --head: "Barlow", "Segoe UI", sans-serif; --r: 6px; }
+.brand { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.ver { font-size: 11px; }
+.nav-label { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dim); }
+h1 { font-weight: 700; font-size: 26px; text-transform: none; letter-spacing: 0; margin-bottom: 4px; }
+h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0; }
+.panel-head b { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.count, .ncard time, .item .stat, .citem small, .tag, .srv .join { letter-spacing: 0; text-transform: none; }
+.ncard time { font-size: 11px; color: var(--muted); }
+.nametag { font-family: "Barlow", sans-serif; font-weight: 600; font-size: 15px; }
+.play { font-size: 20px; font-weight: 700; letter-spacing: 0; }
+.tag { font-size: 11px; }
+.citem small { font-size: 11px; color: var(--muted); }
+.citem.selected::after { font-size: 10px; }
+.stat b { font-weight: 700; font-size: 20px; }
+.stat small { font-size: 11px; letter-spacing: 0; text-transform: none; }
+.tm-sec h3, .dr-card small { letter-spacing: 0; text-transform: none; font-size: 12px; }
+.panel, .gcard, .card { border-color: transparent; }
+.stats-panel { display: none; }
+
+/* Shop */
+.creator-box { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: var(--r); padding: 12px 14px; margin-bottom: 14px; }
+.creator-box .cb-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.creator-box .cb-text b { font-size: 14px; }
+.creator-box .cb-text span { font-size: 12.5px; }
+.creator-box input { width: 170px; height: 34px; padding: 0 10px; background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r); text-transform: uppercase; letter-spacing: .04em; }
+.creator-box input:focus { outline: none; border-color: var(--accent); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.sitem { background: var(--panel); border-radius: var(--r); padding: 14px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.sitem img, .sitem canvas.cape { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+.sitem canvas.cape { width: 40px; height: 64px; }
+.sitem b { font-size: 13.5px; font-weight: 600; min-height: 2.4em; display: flex; align-items: center; }
+.sitem .btn { width: 100%; justify-content: center; }
+.sitem .btn s { opacity: .6; font-weight: 400; margin-right: 2px; }
+.sitem .owned { font-size: 12.5px; color: var(--muted); height: 34px; display: flex; align-items: center; }
+.sitem .owned.vip { color: #ffd45a; }
+.sitem.is-owned img, .sitem.is-owned canvas { opacity: .55; }
+.sglyph { width: 64px; height: 64px; display: grid; place-items: center; font-size: 34px; font-weight: 700; color: var(--accent2); background: var(--bg); border-radius: var(--r); }
+.sitem.vip { padding: 22px 14px 14px; }
+.sitem .sv { font-size: 40px; color: #ffd45a; line-height: 1; }
+.sitem.vip span { font-size: 12.5px; min-height: 3em; }
+
+/* Team: Creator */
+.cr-row { display: grid; grid-template-columns: 1fr repeat(5, 74px) auto auto; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cr-row:last-child { border-bottom: none; }
+.cr-row.off { opacity: .55; }
+.cr-main b { display: block; font-size: 14px; letter-spacing: .03em; }
+.cr-main span { font-size: 12px; color: var(--muted); }
+.cr-num b { display: block; font-size: 14px; }
+.cr-num small { font-size: 11px; color: var(--muted); }
+#team-creators { grid-template-columns: minmax(0, 1fr); }
+#team-creators .card > p.small { margin-bottom: 12px; }
+.dot.launcher { background: #60a5fa; }
+.dot.world { background: #ffc94a; }

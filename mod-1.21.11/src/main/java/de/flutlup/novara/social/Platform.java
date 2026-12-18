@@ -35,4 +35,29 @@ public final class Platform {
             ConnectScreen.connect(title, m, ServerAddress.parse(address), new ServerInfo(address, address, ServerInfo.ServerType.OTHER), false, null);
         });
     }
+
+    // ---- Welt fuer Freunde oeffnen ----
+    public static boolean canHostWorld() { return mc().isIntegratedServerRunning() && mc().getServer() != null; }
+
+    public static String worldName() {
+        var s = mc().getServer();
+        return s == null ? "Welt" : s.getSaveProperties().getLevelName();
+    }
+
+    public static String mcVersion() { return net.minecraft.SharedConstants.getGameVersion().name(); }
+
+    /** Welt im LAN oeffnen; liefert den Port oder -1. */
+    public static int openWorldToLan() {
+        var s = mc().getServer();
+        if (s == null) return -1;
+        if (s.isRemote()) return s.getServerPort();
+        int port = net.minecraft.util.NetworkUtils.findLocalPort();
+        var gm = mc().interactionManager != null ? mc().interactionManager.getCurrentGameMode() : net.minecraft.world.GameMode.SURVIVAL;
+        return s.openToLan(gm, false, port) ? port : -1;
+    }
+
+    public static int worldPlayers() {
+        var s = mc().getServer();
+        return s == null ? 0 : s.getCurrentPlayerCount();
+    }
 }

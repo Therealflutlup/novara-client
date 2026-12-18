@@ -18,7 +18,11 @@
     "SimpleOptionAccessor",
     "WorldMixin",
     "PlayerEntityModelMixin",
-    "OwnNametagMixin"
+    "OwnNametagMixin",
+    "CapeMixin",
+    "ArmorStandRendererMixin",
+    "ArmorStandModelMixin",
+    "ArmorStandStateMixin"
   ],
   "injectors": {
     "defaultRequire": 1

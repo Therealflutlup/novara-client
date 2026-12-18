@@ -25,6 +25,7 @@ const DISCORD_CLIENT_ID = '1580684416861347973';
 const DISCORD_REDIRECT = 'http://localhost:53134/discord';
 const rpc = new DiscordRpc(/^\d+$/.test(DISCORD_CLIENT_ID) ? DISCORD_CLIENT_ID : '');
 const launcherStart = Date.now();
+const WEBSITE_URL = 'https://granit-client.de';
 const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/latest';
 
 // Adresse des Granit-Dienstes – bewusst nicht in der Oberflaeche sichtbar
@@ -318,7 +319,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods)$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods)$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -332,6 +333,17 @@ handle('granit:call', async (method, p, body) => {
   if (!r.ok) throw new Error(json.error || `Fehler ${r.status}`);
   return json;
 });
+
+// Launcher offen = online (fuer Freunde und die Online-Zahl). Laeuft das Spiel, meldet es sich selbst.
+async function launcherBeat() {
+  if (running) return;
+  const token = await granitToken().catch(() => null);
+  if (!token) return;
+  try {
+    await fetch(BACKEND + '/api/heartbeat', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{"launcher":true}' });
+  } catch { /* offline – egal */ }
+}
+app.whenReady().then(() => { setTimeout(launcherBeat, 4000); setInterval(launcherBeat, 60 * 1000); });
 
 handle('backend:overview', async () => {
   const acc = loadAccount();
@@ -524,7 +536,7 @@ async function launcherPresence() {
     state: prof ? `Profil: ${prof.name} (${prof.version})` : 'Wählt ein Profil',
     timestamps: { start: Math.floor(launcherStart / 1000) },
     assets: { large_image: 'logo', large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
-    buttons: [{ label: 'Granit Launcher holen', url: RELEASES_URL }],
+    buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }
 function gamePresence(profile, server) {
@@ -534,7 +546,7 @@ function gamePresence(profile, server) {
     state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : 'Vanilla'} • ${profile.name}`,
     timestamps: { start: Math.floor(Date.now() / 1000) },
     assets: { large_image: 'logo', large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
-    buttons: [{ label: 'Granit Launcher holen', url: RELEASES_URL }],
+    buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }
 app.whenReady().then(() => setTimeout(launcherPresence, 1500));
@@ -647,7 +659,7 @@ async function teamHeaders() {
   if (key) return { Authorization: `Bearer ${key}` };
   return { Authorization: `Bearer ${await granitToken()}` };
 }
-const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
+const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|creators(\/[A-Z0-9_-]+)?|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
 handle('team:call', async (method, p, body) => {
   if (!TEAM_PATHS.test(p) || !['GET', 'POST', 'DELETE'].includes(method)) throw new Error('Nicht erlaubt: ' + p);
   const opts = { method, headers: { ...(await teamHeaders()), 'Content-Type': 'application/json' } };

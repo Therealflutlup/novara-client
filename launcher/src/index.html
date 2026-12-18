@@ -22,7 +22,8 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" fill="currentColor"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 5h8l2 2h10v13H2z" fill="currentColor"/></symbol>
     <symbol id="i-update" viewBox="0 0 24 24"><path d="M11 3h2v10h2v-2h2v2h-2v2h-2v2h-2v-2H9v-2H7v-2h2v2h2zM4 19h16v2H4z" fill="currentColor"/></symbol>
-    <symbol id="i-emote" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v7M12 15l-3 6M12 15l3 6M12 10l-6-4M12 10l6-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-emote" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v7M12 15l-3 6M12 15l3 6M12 10l-6-4M12 10l6-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-hat" viewBox="0 0 24 24"><path d="M7 4h10v10H7zM3 14h18v3H3z" fill="currentColor"/></symbol>
     <symbol id="i-wings" viewBox="0 0 24 24"><path d="M11 6h2v12h-2zM2 6h7v2H8v2H7v2H6v2H4v-2H3v-2H2zM15 6h7v6h-1v2h-2v-2h-1v-2h-1V8h-2z" fill="currentColor"/></symbol>
     <symbol id="i-pet" viewBox="0 0 24 24"><path d="M4 4h3v3H4zM17 4h3v3h-3zM5 8h14v10H5zm3 3v2h2v-2zm6 0v2h2v-2zM10 15v1h4v-1zM5 19h4v2H5zM15 19h4v2h-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
@@ -70,6 +71,7 @@
       <div class="nav-group">
         <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
         <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
+        <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
       </div>
       <div class="nav-label">Mehr</div>
@@ -263,6 +265,17 @@
       </section>
 
       <!-- GRANIT -->
+      <section class="page pad" id="page-shop">
+        <div class="page-head"><div><h1>Shop</h1><p class="muted">Alles, was es für Coins gibt. Gekauftes legst du unter Cosmetics an.</p></div><span class="count coins-pill" id="shop-coins">–</span></div>
+        <div class="creator-box" id="creator-box">
+          <div class="cb-text"><b>Creator-Code</b><span class="muted" id="cb-state">Unterstütze einen Creator und spar bei jedem Kauf.</span></div>
+          <input id="cb-input" maxlength="20" placeholder="Code eingeben" spellcheck="false">
+          <button class="btn" id="cb-save">Übernehmen</button>
+          <button class="btn ghost hidden" id="cb-clear" title="Code entfernen">Entfernen</button>
+        </div>
+        <div class="tabs" id="shop-tabs"></div>
+        <div class="shop-grid" id="shop-grid"></div>
+      </section>
       <section class="page pad" id="page-granit">
         <div class="page-head"><div><h1>Granit</h1><p class="muted" id="granit-hint">Dein Konto – dasselbe wie im Spiel.</p></div><span class="count coins-pill" id="granit-coins">–</span></div>
         <div class="granit-grid">
@@ -292,6 +305,7 @@
           <button class="tab active" data-ttab="players"><svg><use href="#i-team"/></svg>Spieler</button>
           <button class="tab" data-ttab="news"><svg><use href="#i-news"/></svg>Durchsage &amp; News</button>
           <button class="tab" data-ttab="mods"><svg><use href="#i-mods"/></svg>Exklusive Mods</button>
+          <button class="tab" data-ttab="creators"><svg><use href="#i-shop"/></svg>Creator</button>
         </div>
 
         <div id="team-players" class="team-split">
@@ -351,6 +365,29 @@
           <div class="card">
             <h2>Deine exklusiven Mods</h2>
             <div id="xm-list" class="list"></div>
+          </div>
+        </div>
+        <div id="team-creators" class="admin hidden">
+          <div class="card">
+            <h2 id="cr-form-title">Creator anlegen</h2>
+            <p class="muted small">Spieler geben den Code im Shop ein. Sie bekommen Rabatt auf alles, der Creator bekommt einen Anteil jedes Kaufs als Coins.</p>
+            <div class="row2">
+              <label class="lbl">Spieler <input type="text" id="cr-player" class="field" maxlength="16" placeholder="Minecraft-Name"></label>
+              <label class="lbl">Code <input type="text" id="cr-code" class="field" maxlength="20" placeholder="z. B. FLUTLUP" style="text-transform:uppercase"></label>
+            </div>
+            <div class="row2">
+              <label class="lbl">Rabatt für Käufer (%) <input type="number" id="cr-discount" class="field" min="0" max="50" value="10"></label>
+              <label class="lbl">Anteil für Creator (%) <input type="number" id="cr-share" class="field" min="0" max="50" value="10"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="cr-active" checked><span></span>Code ist aktiv</label>
+            <div class="row">
+              <button class="btn" id="cr-reset">Neu</button>
+              <button class="btn primary" id="cr-save">Speichern</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Alle Creator</h2>
+            <div id="cr-list" class="list"></div>
           </div>
         </div>
       </section>

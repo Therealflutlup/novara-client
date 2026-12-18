@@ -108,6 +108,7 @@ function showPage(name) {
   if (name === 'mods') renderMods();
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'granit') loadGranit(true);
+  if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
 }
@@ -788,6 +789,81 @@ async function renderCosmetics() {
   if (!renderCosmetics._quiet) updateCosmStage(); else updateCosmAction();
 }
 
+
+// ---------------- Shop ----------------
+let shopTab = 'emotes';
+const SHOP_SLOT = { emotes: 'emote', capes: 'cape', hats: 'hat', wings: 'wings', pets: 'pet', auras: 'aura', trails: 'trail' };
+function shopPrice(price, base) {
+  if (!price && price !== 0) return '';
+  const old = base && base > price ? `<s>${fmtNum(base)}</s> ` : '';
+  return `${old}● ${fmtNum(price)}`;
+}
+function renderShop() {
+  const grid = $('#shop-grid');
+  if (!granitData) {
+    $('#shop-coins').textContent = '–';
+    $('#shop-tabs').innerHTML = '';
+    grid.innerHTML = `<p class="muted">${esc(granitError || 'Lade …')}</p>`;
+    return;
+  }
+  const { shop } = granitData;
+  $('#shop-coins').textContent = `● ${fmtNum(shop.coins)} Coins`;
+  // Creator-Code
+  const cr = shop.creator;
+  $('#cb-state').innerHTML = cr ? `Du unterstützt <b>${esc(cr.name)}</b> (${esc(cr.code)}) – ${cr.discount} % Rabatt auf alles.` : 'Unterstütze einen Creator und spar bei jedem Kauf.';
+  if (document.activeElement !== $('#cb-input')) $('#cb-input').value = cr ? cr.code : '';
+  $('#cb-clear').classList.toggle('hidden', !cr);
+  const cats = [...shop.categories.map((c) => ({ id: c.id, name: c.name })), { id: 'vip', name: 'VIP' }];
+  $('#shop-tabs').innerHTML = cats.map((c) => `<button class="tab ${c.id === shopTab ? 'active' : ''}" data-st="${c.id}">${esc(c.name)}</button>`).join('');
+  $$('#shop-tabs .tab').forEach((b) => { b.onclick = () => { shopTab = b.dataset.st; renderShop(); }; });
+  if (shopTab === 'vip') {
+    const v = shop.vip;
+    const pass = (id, title, sub) => `<div class="sitem vip"><div class="sv">★</div><b>${title}</b><span class="muted">${sub}</span>
+      <button class="btn primary" data-vip="${id}" ${v.lifetime ? 'disabled' : ''}>${v.lifetime ? 'Hast du schon' : shopPrice(v.prices[id], v.basePrices && v.basePrices[id])}</button></div>`;
+    grid.innerHTML = pass('30d', '30 Tage VIP', 'Goldener Name, alle Logos, VIP-Cape, mehr Coins') + pass('lifetime', 'VIP für immer', 'Einmal zahlen, nie wieder ablaufen');
+    $$('#shop-grid [data-vip]').forEach((b) => { b.onclick = () => buyShop('vip', b.dataset.vip, b.dataset.vip === '30d' ? '30 Tage VIP' : 'VIP für immer', v.prices[b.dataset.vip]); });
+    return;
+  }
+  const cat = shop.categories.find((c) => c.id === shopTab) || shop.categories[0];
+  const slot = SHOP_SLOT[cat.id];
+  grid.innerHTML = cat.items.map((it) => {
+    let pic;
+    if (cat.id === 'capes') pic = `<canvas class="cape" width="10" height="16" data-cape="${esc(overview ? overview.capeBase + it.id : '')}.png"></canvas>`;
+    else if (cat.id === 'icons') pic = `<div class="sglyph">${esc(it.glyph || '?')}</div>`;
+    else pic = `<img src="cosm/${slot}/${esc(it.id)}.png" alt="">`;
+    let action;
+    if (it.owned) action = '<span class="owned">Gehört dir</span>';
+    else if (it.vipOnly) action = '<span class="owned vip">Nur mit VIP</span>';
+    else action = `<button class="btn primary" data-buy="${esc(it.id)}" ${shop.coins < it.price ? 'disabled' : ''}>${shopPrice(it.price, it.basePrice)}</button>`;
+    return `<div class="sitem ${it.owned ? 'is-owned' : ''}">${pic}<b>${esc(it.name)}</b>${action}</div>`;
+  }).join('') || '<p class="muted">Hier gibt es gerade nichts.</p>';
+  $$('#shop-grid canvas[data-cape]').forEach(drawCapePreview);
+  $$('#shop-grid [data-buy]').forEach((b) => {
+    const it = cat.items.find((x) => x.id === b.dataset.buy);
+    b.onclick = () => buyShop(cat.id, it.id, it.name, it.price);
+  });
+}
+const buyShop = (category, id, name, price) => guard(async () => {
+  if (!(await ask(`„${name}“ für ${fmtNum(price)} Coins kaufen?`, 'Kaufen', 'Kaufen?'))) return;
+  await api.granit('POST', '/api/shop/buy', { category, id });
+  toast(`„${name}“ gekauft.`);
+  ownCosmetics = null;
+  await loadGranit(false);
+  renderShop();
+});
+async function saveCreator(code) {
+  await guard(async () => {
+    if (code) await api.granit('GET', '/api/creator/' + encodeURIComponent(code));
+    const r = await api.granit('POST', '/api/me/creator', { code: code || null });
+    toast(r.creator ? `Danke! Du unterstützt jetzt ${r.creator.name}.` : 'Creator-Code entfernt.');
+    await loadGranit(false);
+    renderShop();
+  });
+}
+$('#cb-save').onclick = () => saveCreator($('#cb-input').value.trim().toUpperCase());
+$('#cb-input').onkeydown = (e) => { if (e.key === 'Enter') saveCreator($('#cb-input').value.trim().toUpperCase()); };
+$('#cb-clear').onclick = () => saveCreator('');
+
 // ---------------- Granit-Konto (Coins, Belohnungen, VIP, Freunde) ----------------
 let granitData = null;
 const DAILY_EXTRA_ICON = { emote: '☺', cosmetic: '✦', vip: '★', mystery: '?' };
@@ -853,7 +929,7 @@ function renderGranit() {
     <div class="g-stat"><div><b>${fmtNum(me.coins)}</b><span class="muted">Coins</span></div>
       <div><b>${me.daily.streak}</b><span class="muted">Tage in Folge</span></div>
       <div><b>${(friends.friends || []).filter((f) => f.online).length}/${(friends.friends || []).length}</b><span class="muted">Freunde online</span></div></div>
-    <p class="muted" style="margin-top:12px">Shop, Logo und Farben: im Spiel <b>Rechte Shift → Granit</b> oder hier unter Cosmetics.</p>`;
+    <p class="muted" style="margin-top:12px">Im Spiel: <b>ESC → Granit Client</b> (Freunde, Shop, Welt teilen). Hier im Launcher: Shop und Cosmetics.</p>`;
   // Tagesbelohnung + Online-Coins
   const d = me.daily;
   const days = d.rewards.map((c, i) => {
@@ -901,9 +977,9 @@ function renderGranit() {
   // Freunde
   const inc = (friends.incoming || []).map((p) => `<div class="friend"><span class="dot on"></span><div class="grow"><b>${esc(p.name)}</b><small>möchte dein Freund sein</small></div>
     <button class="btn primary" data-f="accept" data-u="${esc(p.uuid)}">Annehmen</button><button class="btn" data-f="decline" data-u="${esc(p.uuid)}">Nein</button></div>`).join('');
-  const list = (friends.friends || []).map((f) => `<div class="friend"><span class="dot ${f.online ? 'on' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/24" alt="">
-    <div class="grow"><b style="${f.vip ? 'color:#ffc94a' : ''}">${esc(f.icon || '⛏')} ${esc(f.name)}</b>${f.roleName ? ` <span class="chip role">${esc(f.roleName)}</span>` : ''}
-    <small>${f.online ? (f.server ? 'spielt auf ' + esc(f.server) : 'online') : 'offline'}</small></div>
+  const list = (friends.friends || []).map((f) => `<div class="friend"><span class="dot ${f.world ? 'world' : f.presence === 'launcher' ? 'launcher' : f.online ? 'on' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/24" alt="">
+    <div class="grow"><b style="${f.vip ? 'color:#ffc94a' : ''}">${esc(f.icon || 'G')} ${esc(f.name)}</b>${f.roleName ? ` <span class="chip role">${esc(f.roleName)}</span>` : ''}
+    <small>${esc(f.status || (f.online ? (f.server ? 'Spielt auf ' + f.server : 'Online') : 'Offline'))}</small></div>
     <button class="btn" data-f="remove" data-u="${esc(f.uuid)}" data-n="${esc(f.name)}">Entfernen</button></div>`).join('');
   const out = (friends.outgoing || []).map((p) => `<div class="friend"><span class="dot"></span><div class="grow"><b>${esc(p.name)}</b><small>Anfrage gesendet</small></div><button class="btn" data-f="cancel" data-u="${esc(p.uuid)}">Zurückziehen</button></div>`).join('');
   $('#g-friends').innerHTML = `<h2>Freunde</h2><div class="friend-add"><input class="field" id="f-name" placeholder="Minecraft-Name" maxlength="16"><button class="btn primary" id="f-add">Hinzufügen</button></div>
@@ -1327,8 +1403,10 @@ async function renderAdmin() {
   $('#team-players').classList.toggle('hidden', teamTab !== 'players');
   $('#team-news').classList.toggle('hidden', teamTab !== 'news');
   $('#team-mods').classList.toggle('hidden', teamTab !== 'mods');
+  $('#team-creators').classList.toggle('hidden', teamTab !== 'creators');
   if (teamTab === 'players') return loadTeamUsers();
   if (teamTab === 'news') return renderNewsAdmin();
+  if (teamTab === 'creators') return loadCreators();
   return loadTeamMods();
 }
 
@@ -1577,3 +1655,49 @@ function renderAll() {
   loadOverview();
   setInterval(loadOverview, 60_000);
 })();
+
+// ---------------- Team: Creator-Codes ----------------
+let crEditing = null;
+function resetCreatorForm() {
+  crEditing = null;
+  $('#cr-form-title').textContent = 'Creator anlegen';
+  $('#cr-player').value = ''; $('#cr-code').value = ''; $('#cr-discount').value = 10; $('#cr-share').value = 10; $('#cr-active').checked = true;
+  $('#cr-player').disabled = false;
+}
+async function loadCreators() {
+  const r = await guard(() => api.team('GET', '/api/admin/creators'));
+  if (!r) return;
+  const list = r.creators || [];
+  $('#cr-list').innerHTML = list.length ? list.map((c) => `
+    <div class="cr-row ${c.active === false ? 'off' : ''}">
+      <div class="cr-main"><b>${esc(c.code)}</b><span>${esc(c.name)}${c.active === false ? ' · pausiert' : ''}</span></div>
+      <div class="cr-num"><b>${c.discount} %</b><small>Rabatt</small></div>
+      <div class="cr-num"><b>${c.share} %</b><small>Anteil</small></div>
+      <div class="cr-num"><b>${fmtNum(c.uses || 0)}</b><small>Käufe</small></div>
+      <div class="cr-num"><b>${fmtNum(c.supporters || 0)}</b><small>Unterstützer</small></div>
+      <div class="cr-num"><b>${fmtNum(c.earned || 0)}</b><small>Coins verdient</small></div>
+      <button class="btn" data-cr-edit="${esc(c.code)}">Bearbeiten</button>
+      <button class="btn" data-cr-del="${esc(c.code)}" title="Löschen"><svg><use href="#i-trash"/></svg></button>
+    </div>`).join('') : '<p class="muted">Noch keine Creator. Leg oben den ersten an.</p>';
+  $$('[data-cr-edit]').forEach((b) => { b.onclick = () => {
+    const c = list.find((x) => x.code === b.dataset.crEdit);
+    crEditing = c.code;
+    $('#cr-form-title').textContent = `Creator ${c.name} bearbeiten`;
+    $('#cr-player').value = c.name; $('#cr-player').disabled = true;
+    $('#cr-code').value = c.code; $('#cr-discount').value = c.discount; $('#cr-share').value = c.share; $('#cr-active').checked = c.active !== false;
+    $('#cr-code').focus();
+  }; });
+  $$('[data-cr-del]').forEach((b) => { b.onclick = () => guard(async () => {
+    if (!(await ask(`Creator-Code ${b.dataset.crDel} löschen? Spieler, die ihn eingetragen haben, verlieren den Rabatt.`, 'Löschen', 'Löschen?'))) return;
+    await api.team('DELETE', '/api/admin/creators/' + b.dataset.crDel);
+    toast('Gelöscht.'); loadCreators();
+  }); });
+}
+$('#cr-reset').onclick = resetCreatorForm;
+$('#cr-save').onclick = () => guard(async () => {
+  const body = { code: $('#cr-code').value.trim().toUpperCase(), discount: Number($('#cr-discount').value), share: Number($('#cr-share').value), active: $('#cr-active').checked };
+  if (crEditing) body.oldCode = crEditing; else body.player = $('#cr-player').value.trim();
+  await api.team('POST', '/api/admin/creators', body);
+  toast(crEditing ? 'Gespeichert.' : `Creator-Code ${body.code} angelegt.`);
+  resetCreatorForm(); loadCreators();
+});

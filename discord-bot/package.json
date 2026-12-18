@@ -1,0 +1,10 @@
+{
+  "name": "granit-discord-bot",
+  "version": "1.0.0",
+  "description": "Discord-Bot für den Granit Client",
+  "main": "bot.js",
+  "scripts": { "start": "node bot.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "discord.js": "^14.28.1" },
+  "license": "MIT"
+}

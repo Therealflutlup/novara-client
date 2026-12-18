@@ -23,7 +23,11 @@ public final class Granit {
 
     public record Item(String category, String id, String name, String glyph, int price, boolean owned, boolean vipOnly, boolean equipped, boolean animated) {}
     public record Category(String id, String name, List<Item> items) {}
-    public record Friend(String uuid, String name, boolean online, String server, String icon, String roleName, boolean vip, long lastSeen) {}
+    public record Friend(String uuid, String name, boolean online, String server, String icon, String roleName, boolean vip, long lastSeen,
+                         String presence, String status, String worldName, String worldVersion, int worldPlayers) {
+        public boolean inLauncher() { return "launcher".equals(presence); }
+        public boolean hostsWorld() { return worldName != null; }
+    }
     public record Person(String uuid, String name) {}
     public record TeamUser(String uuid, String name, int coins, boolean online, String role, String roleName, boolean vip, boolean vipLifetime, String discord) {}
 
@@ -45,6 +49,10 @@ public final class Granit {
     public static volatile String[] dailyExtras = {null, "Emote", null, "Box", "Cosmetic", "VIP", "Box"};
     /** Was es heute gab (nach dem Abholen). */
     public static volatile String dailyLastText;
+    /** Creator, den der Spieler unterstuetzt (null = keiner). */
+    public static volatile String creatorCode, creatorName;
+    public static volatile int creatorDiscount;
+    private static final Set<String> worldHosts = new HashSet<>();
     public static volatile long onlineProgressMs, onlineStepMs = 30 * 60 * 1000L;
     public static volatile long onlineSyncedAt = System.currentTimeMillis();
     public static volatile int onlineReward = 100;
@@ -93,7 +101,23 @@ public final class Granit {
     // ------------------------------------------------------------------
 
     /** Nach der Anmeldung (Antwort von /api/login) und bei /api/me. */
+    private static void applyCreator(JsonObject o) {
+        if (!o.has("creator")) return;
+        if (o.get("creator").isJsonObject()) {
+            JsonObject c = o.getAsJsonObject("creator");
+            creatorCode = str(c, "code"); creatorName = str(c, "name");
+            creatorDiscount = c.has("discount") ? c.get("discount").getAsInt() : 0;
+        } else { creatorCode = null; creatorName = null; creatorDiscount = 0; }
+    }
+
+    public static void setCreator(String code, Consumer<String> result) {
+        JsonObject b = new JsonObject();
+        if (code == null || code.isBlank()) b.add("code", com.google.gson.JsonNull.INSTANCE); else b.addProperty("code", code.trim().toUpperCase(java.util.Locale.ROOT));
+        post("/api/me/creator", b, res -> { applyCreator(res); refreshShop(null); }, result);
+    }
+
     public static void apply(JsonObject o) {
+        applyCreator(o);
         if (o.has("coins")) { coins = o.get("coins").getAsInt(); EmoteManager.coins = coins; }
         if (o.has("vip") && o.get("vip").isJsonObject()) {
             JsonObject v = o.getAsJsonObject("vip");
@@ -201,6 +225,7 @@ public final class Granit {
         if (!connected()) return;
         tick++;
         if (tick % 600 == 0) refreshFriends(null); // alle 30 Sekunden
+        if (tick % 200 == 0 && WorldShare.hosting()) WorldShare.reportPlayers(Math.max(0, Platform.worldPlayers() - 1));
     }
 
     public static void refreshMe(Runnable done) {
@@ -213,6 +238,7 @@ public final class Granit {
         String t = CosmeticsManager.token();
         if (t == null) return;
         BackendClient.get("/api/shop", t).thenAccept(res -> {
+            applyCreator(res);
             if (res.has("coins")) { coins = res.get("coins").getAsInt(); EmoteManager.coins = coins; }
             List<Category> cats = new ArrayList<>();
             if (res.has("categories")) {
@@ -331,15 +357,20 @@ public final class Granit {
             Set<String> nowOnline = new HashSet<>();
             for (JsonElement e : res.getAsJsonArray("friends")) {
                 JsonObject f = e.getAsJsonObject();
+                JsonObject w = f.has("world") && f.get("world").isJsonObject() ? f.getAsJsonObject("world") : null;
                 Friend fr = new Friend(str(f, "uuid"), str(f, "name"), bool(f, "online"), str(f, "server"), str(f, "icon"), str(f, "roleName"), bool(f, "vip"),
-                        f.has("lastSeen") && !f.get("lastSeen").isJsonNull() ? f.get("lastSeen").getAsLong() : 0);
+                        f.has("lastSeen") && !f.get("lastSeen").isJsonNull() ? f.get("lastSeen").getAsLong() : 0,
+                        str(f, "presence"), str(f, "status"), w == null ? null : str(w, "world"), w == null ? null : str(w, "version"),
+                        w != null && w.has("players") ? w.get("players").getAsInt() : 0);
                 list.add(fr);
                 if (fr.online()) nowOnline.add(fr.uuid());
             }
             List<Person> in = people(res, "incoming"), out = people(res, "outgoing");
             // Benachrichtigungen: Freund kommt online, neue Anfrage
             if (friendsKnown) {
-                for (Friend f : list) if (f.online() && !onlineFriends.contains(f.uuid())) notify("Freund online", f.name() + (f.server() != null ? " spielt auf " + f.server() : " ist jetzt online"));
+                for (Friend f : list) if (f.online() && !onlineFriends.contains(f.uuid())) notify("Freund online", f.name() + (f.server() != null ? " spielt auf " + f.server() : f.inLauncher() ? " hat den Launcher offen" : " ist jetzt online"));
+                for (Friend f : list) if (f.hostsWorld() && !worldHosts.contains(f.uuid())) notify("Welt geöffnet", f.name() + " hat „" + f.worldName() + "“ für Freunde geöffnet – Menü → Freunde");
+                synchronized (worldHosts) { worldHosts.clear(); for (Friend f : list) if (f.hostsWorld()) worldHosts.add(f.uuid()); }
                 if (in.size() > incoming.size()) notify("Freundschaftsanfrage", in.get(in.size() - 1).name() + " möchte dein Freund sein");
             }
             synchronized (onlineFriends) { onlineFriends.clear(); onlineFriends.addAll(nowOnline); }

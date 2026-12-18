@@ -57,6 +57,8 @@ public class ShopScreen extends GranitScreen {
         // Filter
         String filter = (onlyMine ? "☑" : "☐") + " Nur Gekauftes";
         button(ctx, px + pw - tw(filter) - 22, top - 2, tw(filter) + 12, 14, filter, mx, my, 0, () -> { onlyMine = !onlyMine; scrollY = 0; });
+        String cc = Granit.creatorCode != null ? "Creator: " + Granit.creatorCode + " (−" + Granit.creatorDiscount + " %)" : "Creator-Code";
+        button(ctx, px + pw - tw(filter) - tw(cc) - 40, top - 2, tw(cc) + 12, 14, cc, mx, my, Granit.creatorCode != null ? 0xFF1F3A26 : 0, () -> open(new CreatorCodeScreen(this)));
 
         Granit.Category cat = cats.stream().filter(c -> c.id().equals(category)).findFirst().orElse(null);
         if (cat == null) {

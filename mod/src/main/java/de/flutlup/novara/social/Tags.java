@@ -23,8 +23,9 @@ public final class Tags {
         if (withRole && u.roleName() != null) {
             out.add(new Part("[" + u.roleName() + "] ", roleColor(u.role()), true));
         }
-        String icon = u.icon() == null ? "⛏" : u.icon();
-        out.add(new Part(icon + " ", u.vip() ? VIP_NAME : ICON, false));
+        String icon = u.icon() == null ? "G" : u.icon();
+        // Das Granit-G ist fett, damit es wie ein Abzeichen aussieht
+        out.add(new Part(icon + " ", u.vip() ? VIP_NAME : ICON, icon.equals("G")));
         return out;
     }
 

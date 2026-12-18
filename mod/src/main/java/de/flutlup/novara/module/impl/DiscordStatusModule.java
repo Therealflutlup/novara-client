@@ -65,8 +65,8 @@ public class DiscordStatusModule extends Module {
         a.add("assets", assets);
         JsonArray buttons = new JsonArray();
         JsonObject b = new JsonObject();
-        b.addProperty("label", "Granit Launcher holen");
-        b.addProperty("url", "https://github.com/Therealflutlup/novara-client/releases/latest");
+        b.addProperty("label", "Zur Granit-Website");
+        b.addProperty("url", "https://granit-client.de");
         buttons.add(b);
         a.add("buttons", buttons);
         DiscordRpc.setActivity(a);

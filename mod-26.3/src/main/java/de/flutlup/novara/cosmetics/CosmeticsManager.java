@@ -309,4 +309,37 @@ public final class CosmeticsManager {
         img.close();
         TEXTURES.put(capeId, frames);
     }
+
+    // ---- Skins fuer Ruestungsstaender ----
+    private static final java.util.Map<String, Identifier> SKINS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> SKIN_LOADING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Skin-Textur zu einem Minecraft-Namen (wird bei Bedarf ueber das Granit-Backend geladen). */
+    public static Identifier getSkinTexture(String name) {
+        if (name == null || !name.matches("[A-Za-z0-9_]{1,16}")) return null;
+        String key = name.toLowerCase(java.util.Locale.ROOT);
+        Identifier t = SKINS.get(key);
+        if (t != null || !SKIN_LOADING.add(key)) return t;
+        BackendClient.download("/api/skin/" + name + ".png").thenAccept(in -> {
+            try (InputStream stream = in) {
+                NativeImage img = NativeImage.read(stream);
+                mc.execute(() -> {
+                    NativeImage full = img;
+                    if (img.getHeight() == 32) { // alte Skins: untere Haelfte ergaenzen
+                        full = new NativeImage(64, 64, true);
+                        for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) full.setPixel(x, y, img.getPixel(x, y));
+                        for (int y = 16; y < 32; y++) for (int x = 0; x < 16; x++) full.setPixel(x + 16, y + 32, img.getPixel(x, y));
+                        for (int y = 16; y < 32; y++) for (int x = 40; x < 56; x++) full.setPixel(x - 8, y + 32, img.getPixel(x, y));
+                        img.close();
+                    }
+                    Identifier tex = Identifier.fromNamespaceAndPath("novara", "stand_skins/" + key);
+                    mc.getTextureManager().register(tex, new DynamicTexture(() -> "granit_skin", full));
+                    SKINS.put(key, tex);
+                });
+            } catch (Exception e) {
+                NovaraClient.LOGGER.warn("[Granit] Skin {} konnte nicht geladen werden", name);
+            }
+        }).exceptionally(e -> null);
+        return null;
+    }
 }

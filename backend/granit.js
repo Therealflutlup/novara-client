@@ -22,14 +22,15 @@ const MAX_FRIENDS = 100;
 
 // Was welche Rolle darf
 const PERMS = {
-  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods'],
-  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods'],
+  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators'],
+  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators'],
   mod: ['users', 'broadcast', 'coins_small', 'news'],
   supporter: ['users'],
 };
 
 // Nametag-Logos (Zeichen muessen in der Minecraft-Schrift vorhanden sein)
 const ICONS = [
+  { id: 'granit', name: 'Granit-G', glyph: 'G', price: 0 },
   { id: 'pickaxe', name: 'Spitzhacke', glyph: '⛏', price: 0 },
   { id: 'star', name: 'Stern', glyph: '★', price: 300 },
   { id: 'heart', name: 'Herz', glyph: '❤', price: 300 },
@@ -72,6 +73,8 @@ const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 
 function create(ctx) {
   const { data, save, send, readBody, auth, normUuid, ADMIN_UUIDS, ADMIN_KEY, CATALOG, EMOTES, listCapes, lastSeen, ONLINE_WINDOW_MS, allowed } = ctx;
+  const gameSeen = ctx.gameSeen || new Map(), launcherSeen = ctx.launcherSeen || new Map();
+  const relay = ctx.relay || null;
   const servers = new Map(); // uuid -> { address, at }
 
   // ---------- Exklusive Mods (nur ueber Granit) ----------
@@ -104,7 +107,7 @@ function create(ctx) {
       for (const [slot, cat] of Object.entries(SLOT_CAT)) if (u[slot]) u.owned[cat] = [u[slot]];
     }
     for (const cat of Object.values(SLOT_CAT).concat('icons')) if (!Array.isArray(u.owned[cat])) u.owned[cat] = [];
-    if (!u.icon) u.icon = 'pickaxe';
+    if (!u.icon || (u.icon === 'pickaxe' && !u.iconChosen)) u.icon = 'granit'; // Standard: das G vor dem Namen
     if (!u.custom || typeof u.custom !== 'object') u.custom = {};
     if (!u.daily || typeof u.daily !== 'object') u.daily = { streak: 0, last: null };
     if (!Array.isArray(u.friends)) u.friends = [];
@@ -115,6 +118,14 @@ function create(ctx) {
   }
   const user = (id) => (id && data.users[id] ? econ(data.users[id]) : null);
   const isOnline = (id) => Date.now() - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
+  /** 'game' = spielt gerade, 'launcher' = nur der Launcher ist offen, null = offline */
+  const presence = (id) => {
+    if (!isOnline(id)) return null;
+    const now = Date.now();
+    if (now - (gameSeen.get(id) || 0) < ONLINE_WINDOW_MS) return 'game';
+    if (now - (launcherSeen.get(id) || 0) < ONLINE_WINDOW_MS) return 'launcher';
+    return 'game';
+  };
 
   function vipActive(u) {
     if (!u || !u.vip) return false;
@@ -259,6 +270,40 @@ function create(ctx) {
     return '';
   }
 
+  // ---------- Creator-Codes ----------
+  if (!Array.isArray(data.creators)) data.creators = [];
+  const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
+  const findCreator = (code) => { const c = normCode(code); return c ? data.creators.find((x) => x.code === c && x.active !== false) || null : null; };
+  function creatorPublic(c) { return c ? { code: c.code, name: c.name, discount: c.discount } : null; }
+  /** Code, den der Spieler gerade unterstuetzt (abgelaufene/geloeschte Codes zaehlen nicht). */
+  function supportOf(u) {
+    const c = u.creatorCode ? findCreator(u.creatorCode) : null;
+    return c || null;
+  }
+  /** Preis nach Creator-Rabatt. */
+  function discounted(u, price) {
+    const c = supportOf(u);
+    if (!c || !price) return { price, creator: null };
+    return { price: Math.max(0, Math.round(price * (100 - c.discount) / 100)), creator: c };
+  }
+  /** Nach einem Kauf: Creator bekommt seinen Anteil. */
+  function payCreator(c, buyer, paid, what) {
+    if (!c) return;
+    c.uses = (c.uses || 0) + 1;
+    c.revenue = (c.revenue || 0) + paid;
+    const cut = Math.floor(paid * (c.share || 0) / 100);
+    if (cut > 0 && data.users[c.uuid]) {
+      user(c.uuid).coins += cut;
+      c.earned = (c.earned || 0) + cut;
+    }
+    c.log = [{ at: Date.now(), buyer: buyer.name || '?', what, paid, cut }, ...(c.log || [])].slice(0, 50);
+  }
+  function creatorStats(id) {
+    const c = data.creators.find((x) => x.uuid === id);
+    return c ? { code: c.code, discount: c.discount, share: c.share, uses: c.uses || 0, earned: c.earned || 0, revenue: c.revenue || 0, active: c.active !== false,
+      supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length } : null;
+  }
+
   function me(id) {
     const u = user(id);
     const r = roleOf(id);
@@ -271,6 +316,7 @@ function create(ctx) {
       icon: u.icon, iconGlyph: iconGlyph(u), custom: u.custom, colors: COLORS,
       showServer: u.showServer !== false,
       friendRequests: u.friendIn.length,
+      creator: creatorPublic(supportOf(u)), creatorStats: creatorStats(id),
     };
   }
 
@@ -307,7 +353,9 @@ function create(ctx) {
     const online = isOnline(fid);
     const srv = servers.get(fid);
     const showServer = f.showServer !== false && online && srv && Date.now() - srv.at < 5 * 60 * 1000;
-    return { uuid: fid, name: f.name || '?', online, lastSeen: lastSeen.get(fid) || null, server: showServer ? srv.address : null, ...publicInfo(fid) };
+    const pres = presence(fid);
+    const world = relay && viewer ? relay.roomFor(viewer, fid) : null;
+    return { world, uuid: fid, name: f.name || '?', online, presence: pres, status: world ? `Spielt in „${world.world}“ – du kannst beitreten` : pres === 'launcher' ? 'Im Launcher' : pres === 'game' ? (showServer ? `Spielt auf ${srv.address}` : 'Im Spiel') : 'Offline', lastSeen: lastSeen.get(fid) || null, server: showServer ? srv.address : null, ...publicInfo(fid) };
   }
   function unlink(a, b) {
     const ua = user(a), ub = user(b);
@@ -349,13 +397,14 @@ function create(ctx) {
       const u = user(id);
       const cats = ['emotes', 'capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons'].map((cat) => ({
         id: cat, name: CAT_NAMES[cat],
-        items: itemsOf(cat, id).map((it) => ({ ...it, price: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
+        items: itemsOf(cat, id).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
       }));
       const r = roleOf(id);
       return send(res, 200, {
         coins: u.coins, admin: !!r && PERMS[r].includes('roles'), role: r,
-        emotes: EMOTES.map((e) => ({ ...e, owned: u.emotes.includes(e.id) })),
-        categories: cats, vip: me(id).vip,
+        emotes: EMOTES.map((e) => ({ ...e, price: discounted(u, e.price).price, basePrice: e.price, owned: u.emotes.includes(e.id) })),
+        categories: cats, vip: { ...me(id).vip, prices: Object.fromEntries(Object.entries(VIP_PRICES).map(([k, v]) => [k, discounted(u, v).price])), basePrices: VIP_PRICES },
+        creator: creatorPublic(supportOf(u)),
       }), true;
     }
     if (M === 'POST' && p === '/api/shop/buy') {
@@ -365,13 +414,14 @@ function create(ctx) {
       const cat = String(b.category || 'emotes');
       const item = String(b.id || '');
       if (cat === 'vip') {
-        const price = VIP_PRICES[item];
-        if (!price) return send(res, 404, { error: 'Unbekannter VIP-Pass' }), true;
+        if (!VIP_PRICES[item]) return send(res, 404, { error: 'Unbekannter VIP-Pass' }), true;
+        const { price, creator } = discounted(u, VIP_PRICES[item]);
         if (u.vip && u.vip.lifetime) return send(res, 400, { error: 'Du hast schon VIP auf Lebenszeit' }), true;
         if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
         u.coins -= price;
         if (item === 'lifetime') u.vip = { lifetime: true };
         else u.vip = { until: Math.max(Date.now(), (u.vip && u.vip.until) || 0) + 30 * DAY };
+        payCreator(creator, u, price, 'VIP ' + item);
         save();
         console.log(`[shop] ${u.name} kauft VIP ${item}`);
         return send(res, 200, { ok: true, coins: u.coins, vip: me(id).vip }), true;
@@ -380,10 +430,11 @@ function create(ctx) {
       if (!itemsOf(cat, id).some((x) => x.id === item)) return send(res, 404, { error: 'Unbekannter Artikel' }), true;
       if (vipOnly(cat, item)) return send(res, 400, { error: 'Nur mit VIP' }), true;
       if (owns(u, cat, item, id)) return send(res, 400, { error: 'Schon gekauft' }), true;
-      const price = priceOf(cat, item);
+      const { price, creator } = discounted(u, priceOf(cat, item));
       if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
       u.coins -= price;
       if (cat === 'emotes') u.emotes.push(item); else u.owned[cat].push(item);
+      payCreator(creator, u, price, cat + '/' + item);
       save();
       console.log(`[shop] ${u.name} kauft ${cat}/${item} (${price})`);
       return send(res, 200, { ok: true, coins: u.coins }), true;
@@ -435,7 +486,7 @@ function create(ctx) {
       const icon = String(b.icon || 'pickaxe');
       if (!ICONS.some((i) => i.id === icon)) return send(res, 404, { error: 'Unbekanntes Logo' }), true;
       if (!owns(u, 'icons', icon)) return send(res, 403, { error: vipOnly('icons', icon) ? 'Nur mit VIP' : 'Noch nicht gekauft' }), true;
-      u.icon = icon; save();
+      u.icon = icon; u.iconChosen = true; save();
       return send(res, 200, { ok: true, icon, iconGlyph: iconGlyph(u) }), true;
     }
     if (M === 'POST' && p === '/api/me/custom') {
@@ -452,6 +503,75 @@ function create(ctx) {
       if ('showServer' in b) u.showServer = !!b.showServer;
       save();
       return send(res, 200, { ok: true, custom: u.custom, showServer: u.showServer !== false }), true;
+    }
+
+    // ---- Rüstungsständer mit Skin, Cosmetics und Pose (für alle Granit-Spieler sichtbar) ----
+    if (!data.stands || typeof data.stands !== 'object') data.stands = {};
+    const serverKey = (x) => String(x || '').toLowerCase().trim().slice(0, 100);
+    if (M === 'GET' && p === '/api/stands') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const key = serverKey(new URL(req.url, 'http://x').searchParams.get('server'));
+      return send(res, 200, { stands: (key && data.stands[key]) || {} }), true;
+    }
+    if (M === 'POST' && p === '/api/stands') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const key = serverKey(b.server);
+      const sid = String(b.uuid || '').toLowerCase();
+      if (!key || !/^[0-9a-f-]{32,36}$/.test(sid)) return send(res, 400, { error: 'Ungültiger Rüstungsständer' }), true;
+      const list = data.stands[key] || (data.stands[key] = {});
+      const old = list[sid];
+      const team = !!roleOf(id);
+      if (old && old.owner !== id && !team) return send(res, 403, { error: `Den Ständer hat ${old.ownerName} eingerichtet` }), true;
+      if (b.remove) {
+        delete list[sid];
+        if (!Object.keys(list).length) delete data.stands[key];
+        save();
+        return send(res, 200, { ok: true, removed: true }), true;
+      }
+      const mine = Object.values(data.stands).reduce((n, l) => n + Object.values(l).filter((x) => x.owner === id).length, 0);
+      if (!old && mine >= 100) return send(res, 400, { error: 'Du hast schon 100 Ständer eingerichtet' }), true;
+      // Nur Cosmetics, die man selbst besitzt
+      const cos = {};
+      const slots = { cape: 'capes', hat: 'hats', wings: 'wings' };
+      for (const [slot, cat] of Object.entries(slots)) {
+        const v = b.cosmetics && b.cosmetics[slot] ? String(b.cosmetics[slot]) : '';
+        if (!v) continue;
+        if (!itemsOf(cat, id).some((x) => x.id === v) || !owns(u, cat, v, id)) return send(res, 403, { error: `${CAT_NAMES[cat]}: „${v}“ gehört dir nicht` }), true;
+        cos[slot] = v;
+      }
+      const angle = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(((n % 360) + 540) % 360 - 180) : 0; };
+      const pose = {};
+      for (const part of ['head', 'body', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+        const a = b.pose && Array.isArray(b.pose[part]) ? b.pose[part] : [0, 0, 0];
+        pose[part] = [angle(a[0]), angle(a[1]), angle(a[2])];
+      }
+      const skin = String(b.skin || u.name || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+      list[sid] = { owner: old ? old.owner : id, ownerName: old ? old.ownerName : u.name, skin, slim: !!b.slim, cosmetics: cos, pose, updatedAt: Date.now() };
+      save();
+      return send(res, 200, { ok: true, stand: list[sid] }), true;
+    }
+
+    // ---- Creator-Code ----
+    {
+      const cm = /^\/api\/creator\/([A-Za-z0-9_-]{1,20})$/.exec(p);
+      if (M === 'GET' && cm) {
+        const c = findCreator(cm[1]);
+        if (!c) return send(res, 404, { error: 'Diesen Creator-Code gibt es nicht' }), true;
+        return send(res, 200, creatorPublic(c)), true;
+      }
+    }
+    if (M === 'POST' && p === '/api/me/creator') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      if (!b.code) { u.creatorCode = null; save(); return send(res, 200, { ok: true, creator: null }), true; }
+      const c = findCreator(b.code);
+      if (!c) return send(res, 404, { error: 'Diesen Creator-Code gibt es nicht' }), true;
+      if (c.uuid === id) return send(res, 400, { error: 'Deinen eigenen Code kannst du nicht nutzen' }), true;
+      u.creatorCode = c.code; save();
+      return send(res, 200, { ok: true, creator: creatorPublic(c) }), true;
     }
 
     // ---- Freunde ----
@@ -508,13 +628,46 @@ function create(ctx) {
           const u = user(uid);
           const r = roleOf(uid);
           return {
-            uuid: uid, name: u.name || '?', coins: u.coins, emotes: u.emotes.length, online: isOnline(uid),
+            uuid: uid, name: u.name || '?', coins: u.coins, emotes: u.emotes.length, online: isOnline(uid), presence: presence(uid),
             lastSeen: lastSeen.get(uid) || null, discord: u.discord ? u.discord.name : null,
             role: r, roleName: r ? ROLE_NAMES[r] : null, admin: r === 'owner' || r === 'admin', vip: vipActive(u), vipLifetime: !!(u.vip && u.vip.lifetime),
           };
         }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
         return send(res, 200, { users: list, online: list.filter((x) => x.online).length, total: list.length, myRole: actorRole, perms: PERMS[actorRole] }), true;
       }
+      // Creator-Codes verwalten
+      if (p === '/api/admin/creators' || p.startsWith('/api/admin/creators/')) {
+        if (!can(req, 'creators')) return send(res, 403, { error: 'Nur Admins dürfen Creator verwalten' }), true;
+        if (M === 'GET' && p === '/api/admin/creators') {
+          return send(res, 200, { creators: data.creators.map((c) => ({ ...c, supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length, log: (c.log || []).slice(0, 15) })) }), true;
+        }
+        if (M === 'POST' && p === '/api/admin/creators') {
+          const b = await readBody(req);
+          const code = normCode(b.code);
+          if (code.length < 3) return send(res, 400, { error: 'Code braucht mindestens 3 Zeichen (A–Z, 0–9)' }), true;
+          const who = findUser(b.player || b.uuid);
+          const old = data.creators.find((x) => x.code === normCode(b.oldCode || b.code));
+          if (!who && !old) return send(res, 404, { error: 'Spieler nicht gefunden – er muss Granit schon einmal genutzt haben' }), true;
+          if (data.creators.some((x) => x.code === code && x !== old)) return send(res, 400, { error: 'Den Code gibt es schon' }), true;
+          const clamp = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+          const c = old || { createdAt: Date.now(), uses: 0, earned: 0, revenue: 0, log: [] };
+          if (old && old.code !== code) for (const u of Object.values(data.users)) if (u.creatorCode === old.code) u.creatorCode = code;
+          Object.assign(c, { code, discount: clamp(b.discount, 50), share: clamp(b.share, 50), active: b.active !== false });
+          if (who) { c.uuid = who; c.name = user(who).name || '?'; }
+          if (!old) data.creators.push(c);
+          save();
+          console.log(`[team] Creator ${c.name}: ${c.code} (${c.discount} % Rabatt, ${c.share} % Anteil)`);
+          return send(res, 200, { ok: true, creator: c }), true;
+        }
+        const dm = /^\/api\/admin\/creators\/([A-Z0-9_-]+)$/.exec(p);
+        if (M === 'DELETE' && dm) {
+          data.creators = data.creators.filter((x) => x.code !== dm[1]);
+          for (const u of Object.values(data.users)) if (u.creatorCode === dm[1]) u.creatorCode = null;
+          save();
+          return send(res, 200, { ok: true }), true;
+        }
+      }
+
       // Exklusive Mods verwalten
       {
         const fm = /^\/api\/admin\/exclusive-mods\/([a-z0-9-]+)\/file$/.exec(p);
