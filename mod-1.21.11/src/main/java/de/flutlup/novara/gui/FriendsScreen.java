@@ -98,7 +98,7 @@ public class FriendsScreen extends GranitScreen {
         }
 
         if (list.isEmpty()) {
-            String empty = !Granit.connected() ? "Nicht mit Granit verbunden."
+            String empty = !Granit.connected() ? "Nicht mit Granit verbunden (" + de.flutlup.novara.cosmetics.CosmeticsManager.getStatusText() + ") – versucht es gleich erneut."
                     : !q.isEmpty() ? "Niemand mit „" + q + "“ – klick auf Hinzufügen, um eine Anfrage zu schicken."
                     : tab == 0 ? "Gerade ist keiner deiner Freunde online." : "Noch keine Freunde – gib oben einen Namen ein.";
             txt(ctx, fit(empty, w), x + 2, y + 8, Theme.MUTED);

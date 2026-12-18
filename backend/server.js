@@ -315,7 +315,15 @@ function limited(ip) {
   if (now - e.t > 60_000) { e.n = 0; e.t = now; }
   e.n++;
   hits.set(ip, e);
-  return e.n > 300;
+  return e.n > 600;
+}
+// Hinter dem Tailscale-Funnel kommen alle Anfragen von 127.0.0.1 – dann zaehlt die echte Adresse aus X-Forwarded-For
+function clientIp(req) {
+  const ip = req.socket.remoteAddress || '';
+  const local = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  if (!local) return ip;
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || null; // null = Anfrage direkt vom Laptop (z. B. Discord-Bot) -> kein Limit
 }
 
 // ---------- Coins, Emotes & Admin ----------
@@ -357,7 +365,8 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   if (req.method === 'OPTIONS') return send(res, 204, {});
-  if (limited(req.socket.remoteAddress)) return send(res, 429, { error: 'Zu viele Anfragen' });
+  const ipKey = clientIp(req);
+  if (ipKey && limited(ipKey)) return send(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten' });
   if (await G.route(req, res, p)) return;
 
   if (req.method === 'GET' && p === '/') {
