@@ -15,6 +15,13 @@ jobs:
           if [ ! -f novara-src.tgz ]; then echo "Kein Paket – nichts zu tun"; exit 0; fi
           tar xzf novara-src.tgz
           git rm -q novara-src.tgz
+          # Dateien, die weg sollen (eine pro Zeile)
+          if [ -f .unpack-delete ]; then
+            while IFS= read -r f; do [ -n "$f" ] && git rm -r -q --ignore-unmatch -- "$f"; done < .unpack-delete
+            rm -f .unpack-delete
+          fi
+          # Gradle-Zwischenspeicher gehoeren nie ins Repo (zu lange Dateinamen fuer Windows)
+          git rm -r -q --cached --ignore-unmatch mod/.gradle mod-1.21.11/.gradle mod-26.3/.gradle mod/build mod-1.21.11/build mod-26.3/build
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add -A
