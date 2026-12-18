@@ -51,6 +51,7 @@ public final class CosmeticsManager {
     private static volatile int onlineCount;
     private static int tickCounter;
     private static long lastAuthTry;
+    private static int quickRetries;
     private static boolean queryRunning;
 
     private CosmeticsManager() {}
@@ -94,6 +95,7 @@ public final class CosmeticsManager {
             de.flutlup.novara.emote.EmoteManager.onLogin(res);
             de.flutlup.novara.social.Granit.onLogin(res);
             status = Status.CONNECTED;
+            quickRetries = 0;
             statusText = "Verbunden";
             USERS.clear();
             refreshCapeList();
@@ -103,6 +105,14 @@ public final class CosmeticsManager {
             Throwable c = err.getCause() != null ? err.getCause() : err;
             statusText = "Fehler: " + c.getMessage();
             NovaraClient.LOGGER.warn("[Granit] Backend nicht erreichbar: {}", c.getMessage());
+            // Launcher und Spiel melden sich manchmal gleichzeitig bei Mojang an -> eine Pruefung schlaegt fehl.
+            // Dann kurz (zufaellig versetzt) nochmal versuchen statt 30 Sekunden zu warten.
+            if (quickRetries < 3) {
+                quickRetries++;
+                long delay = 1500L + (long) (Math.random() * 2500) * quickRetries;
+                java.util.concurrent.CompletableFuture.delayedExecutor(delay, java.util.concurrent.TimeUnit.MILLISECONDS)
+                        .execute(() -> mc.execute(() -> { if (status == Status.FAILED) connect(); }));
+            }
             return null;
         });
     }
@@ -176,12 +186,12 @@ public final class CosmeticsManager {
     // ---------------- Laufender Betrieb ----------------
 
     public static void tick() {
-        if (mc.player == null) return;
-        tickCounter++;
         if (status == Status.OFFLINE || (status == Status.FAILED && System.currentTimeMillis() - lastAuthTry > 30_000)) {
             connect();
             return;
         }
+        if (mc.player == null) return;
+        tickCounter++;
         if (status != Status.CONNECTED) return;
         de.flutlup.novara.social.Granit.tick();
         if (tickCounter % 1200 == 0) heartbeat();      // jede Minute

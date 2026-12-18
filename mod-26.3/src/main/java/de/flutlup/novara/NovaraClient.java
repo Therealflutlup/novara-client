@@ -210,8 +210,8 @@ public class NovaraClient implements ClientModInitializer {
                 ConfigManager.save();
             }
             wasDead = dead;
-            CosmeticsManager.tick();
         }
+        CosmeticsManager.tick(); // verbindet sich auch im Hauptmenue neu
         try {
             PetManager.tick();
             PetManager.tickAuras(++auraTick);
