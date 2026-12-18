@@ -523,3 +523,11 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 #team-creators .card > p.small { margin-bottom: 12px; }
 .dot.launcher { background: #60a5fa; }
 .dot.world { background: #ffc94a; }
+/* Quellen-Umschalter in der Suchzeile, Modpacks */
+.search-row .seg { margin-top: 0; flex-shrink: 0; }
+.search-row .seg button { height: 100%; }
+.tag.off { opacity: .55; text-decoration: line-through; }
+.pack-progress { background: var(--panel); border-radius: var(--r); padding: 12px 14px; margin: 10px 0; display: grid; gap: 8px; }
+.pack-progress b { font-size: 13.5px; font-weight: 600; }
+.pack-progress .gbar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.pack-progress .gbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }

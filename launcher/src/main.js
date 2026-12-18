@@ -7,6 +7,8 @@ const P = require('./core/paths');
 const profiles = require('./core/profiles');
 const versions = require('./core/versions');
 const modrinth = require('./core/modrinth');
+const curseforge = require('./core/curseforge');
+const modpacks = require('./core/modpacks');
 const content = require('./core/content');
 const game = require('./core/game');
 const official = require('./core/official');
@@ -30,6 +32,7 @@ const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/l
 
 // Adresse des Granit-Dienstes – bewusst nicht in der Oberflaeche sichtbar
 const BACKEND = process.env.NOVARA_BACKEND || 'https://dcl.tailafcfe1.ts.net:8443';
+curseforge.setBackend(BACKEND);
 
 let win;
 let running = null;      // laufender Spielprozess
@@ -171,7 +174,35 @@ handle('profiles:folder', (id, sub) => {
 
 handle('versions:list', (snap) => versions.listVersions(!!snap));
 
-handle('modrinth:search', (params) => modrinth.search(params));
+handle('modrinth:search', (params) => (params && params.source === 'curseforge' ? curseforge.search(params) : modrinth.search(params)));
+handle('curseforge:install', async (profileId, projectId, type) => {
+  curseforge.setBackend(BACKEND);
+  const profile = await profiles.get(profileId);
+  const added = await curseforge.install(profile, P.instance(profileId), projectId, type);
+  return profiles.update(profileId, (p) => {
+    p.mods = p.mods || [];
+    for (const m of added) {
+      const i = p.mods.findIndex((x) => x.projectId === m.projectId);
+      if (i >= 0) p.mods[i] = m; else p.mods.push(m);
+    }
+  });
+});
+// Modpacks (Modrinth + CurseForge) -> neues Profil
+handle('modpacks:search', (params) => { curseforge.setBackend(BACKEND); return modpacks.search(params || {}); });
+let packBusy = false;
+handle('modpacks:install', async (source, id) => {
+  if (packBusy) throw new Error('Es wird schon ein Modpack installiert');
+  packBusy = true;
+  curseforge.setBackend(BACKEND);
+  try {
+    const r = await modpacks.install(source, id, (text, p) => send('pack:progress', { text, p }));
+    await profiles.select(r.profileId);
+    return r;
+  } finally {
+    packBusy = false;
+    send('pack:progress', null);
+  }
+});
 handle('modrinth:install', async (profileId, projectId, type) => {
   const profile = await profiles.get(profileId);
   const added = await modrinth.install(profile, P.instance(profileId), projectId, type);
@@ -543,7 +574,7 @@ function gamePresence(profile, server) {
   if (!loadSettings().discordRpc) return;
   rpc.set({
     details: server ? `Spielt auf ${server.name || server.address}` : `Spielt Minecraft ${profile.version}`,
-    state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : 'Vanilla'} • ${profile.name}`,
+    state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : profile.loader === 'quilt' ? 'Quilt' : 'Vanilla'} • ${profile.name}`,
     timestamps: { start: Math.floor(Date.now() / 1000) },
     assets: { large_image: 'logo', large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
     buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],

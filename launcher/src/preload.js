@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('novara', {
   },
   versions: call('versions:list'),
   modrinth: { search: call('modrinth:search'), install: call('modrinth:install') },
+  curseforge: { install: call('curseforge:install') },
+  modpacks: { search: call('modpacks:search'), install: call('modpacks:install') },
   mods: { toggle: call('mods:toggle'), remove: call('mods:remove') },
   auth: { login: call('auth:login'), cancel: call('auth:cancel'), logout: call('auth:logout') },
   accounts: { list: call('accounts:list'), select: call('accounts:select') },

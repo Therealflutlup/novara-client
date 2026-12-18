@@ -123,6 +123,11 @@ async function prepare(profile, progress = () => {}) {
     const fabric = await versions.fabricProfile(profile.version, loader);
     await writeJson(path.join(P.versions(), fabric.id, `${fabric.id}.json`), fabric);
     merged = merge(vanilla, fabric);
+  } else if (profile.loader === 'quilt') {
+    const loader = profile.loaderVersion || (await versions.quiltLoader(profile.version));
+    const quilt = await versions.quiltProfile(profile.version, loader);
+    await writeJson(path.join(P.versions(), quilt.id, `${quilt.id}.json`), quilt);
+    merged = merge(vanilla, quilt);
   }
 
   const libDir = P.libraries();

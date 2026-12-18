@@ -4,6 +4,7 @@ const { getJson } = require('./http');
 const API = {
   mojang: process.env.NOVARA_MOJANG_META || 'https://piston-meta.mojang.com',
   fabric: process.env.NOVARA_FABRIC_META || 'https://meta.fabricmc.net',
+  quilt: process.env.NOVARA_QUILT_META || 'https://meta.quiltmc.org',
 };
 
 let manifestCache = null;
@@ -39,4 +40,16 @@ async function fabricProfile(gameVersion, loaderVersion) {
   return getJson(`${API.fabric}/v2/versions/loader/${encodeURIComponent(gameVersion)}/${encodeURIComponent(loaderVersion)}/profile/json`);
 }
 
-module.exports = { API, listVersions, versionEntry, fabricLoader, fabricProfile };
+/** Quilt (fuer Modpacks): gleiches Format wie Fabric. */
+async function quiltLoader(gameVersion) {
+  const list = await getJson(`${API.quilt}/v3/versions/loader/${encodeURIComponent(gameVersion)}`);
+  if (!list.length) throw new Error(`Quilt unterstützt Minecraft ${gameVersion} (noch) nicht`);
+  const pick = list.find((l) => l.loader && !/beta|pre/i.test(l.loader.version)) || list[0];
+  return pick.loader.version;
+}
+
+async function quiltProfile(gameVersion, loaderVersion) {
+  return getJson(`${API.quilt}/v3/versions/loader/${encodeURIComponent(gameVersion)}/${encodeURIComponent(loaderVersion)}/profile/json`);
+}
+
+module.exports = { API, listVersions, versionEntry, fabricLoader, fabricProfile, quiltLoader, quiltProfile };

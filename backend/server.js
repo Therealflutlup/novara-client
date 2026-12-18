@@ -139,6 +139,55 @@ async function skinOf(name) {
   return out;
 }
 
+// ---------- CurseForge-Weiterleitung ----------
+// Schluessel: Datei .cf_key neben server.js (bash backend/cf-key.sh) oder CF_API_KEY
+const CF_API = process.env.CF_API || 'https://api.curseforge.com';
+const CF_ALLOWED = /^\/v1\/(mods\/search|mods\/\d+|mods\/\d+\/files|mods\/\d+\/files\/\d+|mods\/\d+\/files\/\d+\/download-url|mods\/files|mods|categories)$/;
+const cfCache = new Map();
+function cfKey() {
+  if (process.env.CF_API_KEY) return process.env.CF_API_KEY.trim();
+  try { return fs.readFileSync(path.join(__dirname, '.cf_key'), 'utf8').trim(); } catch { return ''; }
+}
+function cfRequest(method, url, body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const mod = u.protocol === 'http:' ? http : https;
+    const req = mod.request(u, { method, lookup: robustLookup, timeout: 12000,
+      headers: { 'x-api-key': cfKey(), Accept: 'application/json', 'User-Agent': 'GranitBackend/2.4', ...(body ? { 'Content-Type': 'application/json' } : {}) } }, (r) => {
+      let data = '';
+      r.setEncoding('utf8');
+      r.on('data', (c) => (data += c));
+      r.on('end', () => resolve({ status: r.statusCode, body: data }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung')));
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+async function curseforge(req, res, sub) {
+  const u = new URL(sub, 'http://x');
+  if (!CF_ALLOWED.test(u.pathname) || !['GET', 'POST'].includes(req.method)) return send(res, 404, { error: 'Nicht erlaubt' });
+  if (req.method === 'POST' && !['/v1/mods/files', '/v1/mods'].includes(u.pathname)) return send(res, 404, { error: 'Nicht erlaubt' });
+  if (!cfKey()) return send(res, 503, { error: 'CurseForge ist auf dem Granit-Server noch nicht eingerichtet' });
+  const body = req.method === 'POST' ? JSON.stringify(await readBody(req)) : null;
+  const key = req.method + ' ' + sub + ' ' + (body || '');
+  const hit = cfCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
+    res.writeHead(hit.status, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+    return res.end(hit.body);
+  }
+  let r;
+  try { r = await cfRequest(req.method, CF_API + sub, body); } catch (e) { return send(res, 502, { error: 'CurseForge nicht erreichbar' }); }
+  if (r.status === 403) return send(res, 503, { error: 'CurseForge-Schlüssel ungültig' });
+  if (r.status === 200) {
+    if (cfCache.size > 2000) cfCache.clear();
+    cfCache.set(key, { at: Date.now(), status: r.status, body: r.body });
+  }
+  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+  res.end(r.body);
+}
+
 async function mojangGet(url) {
   let last;
   for (let i = 0; i < 3; i++) {
@@ -357,6 +406,9 @@ async function handle(req, res) {
     const meNow = G.me(uuid);
     return send(res, 200, { ...meNow, dailyBonus: 0, token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
   }
+
+  // CurseForge fuer den Launcher (der API-Schluessel bleibt auf dem Server)
+  if (p.startsWith('/api/cf/')) return curseforge(req, res, req.url.slice(req.url.indexOf('/api/cf/') + 7));
 
   // Skins fuer Ruestungsstaender: Name -> PNG (ueber Mojang, eine Stunde zwischengespeichert)
   {

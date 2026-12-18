@@ -20,6 +20,14 @@ async function prepare(profile, iconDataUrl) {
     await writeJson(path.join(dir, `${fabric.id}.json`), fabric);
     const jar = path.join(dir, `${fabric.id}.jar`);
     if (!fs.existsSync(jar)) fs.writeFileSync(jar, Buffer.alloc(0));
+  } else if (profile.loader === 'quilt') {
+    const loader = profile.loaderVersion || (await versions.quiltLoader(profile.version));
+    const quilt = await versions.quiltProfile(profile.version, loader);
+    versionId = quilt.id;
+    const dir = path.join(mcDir, 'versions', quilt.id);
+    await writeJson(path.join(dir, `${quilt.id}.json`), quilt);
+    const jar = path.join(dir, `${quilt.id}.jar`);
+    if (!fs.existsSync(jar)) fs.writeFileSync(jar, Buffer.alloc(0));
   }
   const file = path.join(mcDir, 'launcher_profiles.json');
   const data = await readJson(file, { profiles: {}, settings: {}, version: 3 });

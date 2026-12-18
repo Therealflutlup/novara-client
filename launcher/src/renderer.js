@@ -54,7 +54,7 @@ function ask(text, yes = 'OK', title = 'Bist du sicher?') {
 }
 function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' Mio.' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd.' : String(n); }
 function selectedProfile() { return state.profiles.profiles.find((p) => p.id === state.profiles.selected) || state.profiles.profiles[0]; }
-function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : 'Vanilla'; }
+function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : p.loader === 'quilt' ? 'Quilt' : 'Vanilla'; }
 
 // Fehlende Bilder (z. B. Mod-Icons) durch das Granit-Symbol ersetzen
 document.addEventListener('error', (e) => {
@@ -106,6 +106,7 @@ function showPage(name) {
   if (name === 'settings') stagger('#page-settings .card');
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
+  if (name === 'packs' && !$('#pack-results').children.length) searchPacks(true);
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'granit') loadGranit(true);
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
@@ -390,7 +391,7 @@ function renderMods() {
   if (!modProfileId) modProfileId = selectedProfile().id;
   $('#mods-profile').innerHTML = state.profiles.profiles.map((p) =>
     `<option value="${esc(p.id)}" ${p.id === modProfileId ? 'selected' : ''}>${esc(p.name)} (${esc(p.version)} ${esc(loaderName(p))})</option>`).join('');
-  const vanilla = modProfile().loader !== 'fabric';
+  const vanilla = modProfile().loader === 'vanilla' || !modProfile().loader;
   $('#mod-type').querySelector('option[value=mod]').disabled = vanilla;
   if (vanilla && $('#mod-type').value === 'mod') $('#mod-type').value = 'resourcepack';
   $('#mods-discover').classList.toggle('hidden', modTab !== 'discover');
@@ -410,14 +411,78 @@ $('#mod-search').addEventListener('input', () => { clearTimeout(searchTimer); se
 $('#mod-type').addEventListener('change', () => searchMods(true));
 $('#mod-sort').addEventListener('change', () => searchMods(true));
 $('#mod-more').addEventListener('click', () => searchMods(false));
+let modSource = 'modrinth';
+$$('#mod-source button').forEach((b) => b.addEventListener('click', () => {
+  modSource = b.dataset.src;
+  $$('#mod-source button').forEach((x) => x.classList.toggle('active', x === b));
+  searchMods(true);
+}));
+
+// ---------------- Modpacks ----------------
+let packSource = 'modrinth', packOffset = 0, packTimer;
+const LOADER_TAG = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge' };
+async function searchPacks(reset) {
+  if (reset) { packOffset = 0; $('#pack-results').innerHTML = '<p class="muted">Suche …</p>'; }
+  const src = packSource;
+  const res = await guard(() => api.modpacks.search({ source: src, query: $('#pack-search').value.trim(), sort: $('#pack-sort').value, offset: packOffset, limit: 20 }));
+  if (!res || src !== packSource) return;
+  const html = res.hits.map((h) => `
+    <div class="item">
+      <img src="${esc(h.icon || 'icon.png')}" alt="">
+      <div class="info">
+        <b>${esc(h.title)}</b> <span class="by">von ${esc(h.author)}</span>
+        <p>${esc(h.description || '')}</p>
+        <div class="stat">${fmt(h.downloads)} Downloads ${h.loaders.map((l) => `<span class="tag ${['fabric', 'quilt'].includes(l) ? '' : 'off'}">${esc(LOADER_TAG[l] || l)}</span>`).join(' ')} ${h.versions.map((v) => `<span class="tag">${esc(v)}</span>`).join(' ')}</div>
+      </div>
+      ${h.supported ? `<button class="btn primary" data-pack="${esc(h.id)}" data-name="${esc(h.title)}">Installieren</button>` : '<button class="btn" disabled title="Der Launcher kann bisher nur Fabric- und Quilt-Packs starten">Braucht Forge</button>'}
+    </div>`).join('');
+  if (reset) { $('#pack-results').innerHTML = html || '<p class="muted">Nichts gefunden.</p>'; stagger('#pack-results .item'); }
+  else $('#pack-results').insertAdjacentHTML('beforeend', html);
+  packOffset += res.hits.length;
+  $('#pack-more').classList.toggle('hidden', packOffset >= res.total);
+  $$('#pack-results button[data-pack]').forEach((b) => {
+    if (b._bound) return;
+    b._bound = true;
+    b.onclick = () => installPack(src, b.dataset.pack, b.dataset.name);
+  });
+}
+async function installPack(src, id, name) {
+  if (!(await ask(`„${name}“ als neues Profil installieren? Das kann je nach Größe ein paar Minuten dauern.`, 'Installieren', 'Modpack installieren'))) return;
+  $$('#pack-results button[data-pack]').forEach((x) => { x.disabled = true; });
+  const r = await guard(() => api.modpacks.install(src, id));
+  $$('#pack-results button[data-pack]').forEach((x) => { x.disabled = false; });
+  if (!r) return;
+  state.profiles = await api.profiles.list();
+  renderAll();
+  if (r.blocked && r.blocked.length) {
+    const ok = await ask(`${r.blocked.length} Mod(s) erlauben keinen Download über andere Launcher: ${r.blocked.map((b) => b.name).join(', ')}. Lade sie auf CurseForge herunter und leg sie in den Ordner „mods“ des Profils. Seiten jetzt öffnen?`, 'Seiten öffnen', 'Fast fertig');
+    if (ok) for (const b of r.blocked) if (b.page) api.openUrl(b.page);
+  } else toast(`„${r.name}“ ist installiert und ausgewählt – einfach auf Spielen klicken.`);
+}
+$('#pack-search').addEventListener('input', () => { clearTimeout(packTimer); packTimer = setTimeout(() => searchPacks(true), 350); });
+$('#pack-sort').addEventListener('change', () => searchPacks(true));
+$('#pack-more').addEventListener('click', () => searchPacks(false));
+$$('#pack-source button').forEach((b) => b.addEventListener('click', () => {
+  packSource = b.dataset.src;
+  $$('#pack-source button').forEach((x) => x.classList.toggle('active', x === b));
+  searchPacks(true);
+}));
+api.on('pack:progress', (d) => {
+  $('#pack-progress').classList.toggle('hidden', !d);
+  if (!d) return;
+  $('#pack-progress-text').textContent = d.text;
+  $('#pack-progress-bar').style.width = `${Math.round((d.p || 0) * 100)}%`;
+});
 
 async function searchMods(reset) {
   const p = modProfile();
   if (reset) { modOffset = 0; $('#mod-results').innerHTML = '<p class="muted">Suche …</p>'; }
+  const src = modSource;
   const res = await guard(() => api.modrinth.search({
     query: $('#mod-search').value.trim(), type: $('#mod-type').value, gameVersion: p.version,
-    loader: p.loader, offset: modOffset, limit: 20, sort: $('#mod-sort').value,
+    loader: p.loader, offset: modOffset, limit: 20, sort: $('#mod-sort').value, source: src,
   }));
+  if (src !== modSource) return;
   if (!res) return;
   const installed = new Set((p.mods || []).map((m) => m.projectId));
   const html = res.hits.map((h) => `
@@ -426,7 +491,7 @@ async function searchMods(reset) {
       <div class="info">
         <b>${esc(h.title)}</b> <span class="by">von ${esc(h.author)}</span>
         <p>${esc(h.description)}</p>
-        <div class="stat">${fmt(h.downloads)} DOWNLOADS</div>
+        <div class="stat">${fmt(h.downloads)} Downloads${h.source === 'curseforge' ? ' · CurseForge' : ''}</div>
       </div>
       <button class="btn ${installed.has(h.id) ? '' : 'primary'}" data-id="${esc(h.id)}" ${installed.has(h.id) ? 'disabled' : ''}>${installed.has(h.id) ? 'Installiert' : 'Installieren'}</button>
     </div>`).join('');
@@ -440,7 +505,8 @@ async function searchMods(reset) {
     b.onclick = () => guard(async () => {
       b.disabled = true;
       b.textContent = 'Lädt …';
-      await api.modrinth.install(p.id, b.dataset.id, $('#mod-type').value);
+      if (b.dataset.id.startsWith('cf:')) await api.curseforge.install(p.id, b.dataset.id, $('#mod-type').value);
+      else await api.modrinth.install(p.id, b.dataset.id, $('#mod-type').value);
       state.profiles = await api.profiles.list();
       b.textContent = 'Installiert';
       b.className = 'btn';

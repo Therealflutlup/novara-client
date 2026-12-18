@@ -23,6 +23,7 @@
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 5h8l2 2h10v13H2z" fill="currentColor"/></symbol>
     <symbol id="i-update" viewBox="0 0 24 24"><path d="M11 3h2v10h2v-2h2v2h-2v2h-2v2h-2v-2H9v-2H7v-2h2v2h2zM4 19h16v2H4z" fill="currentColor"/></symbol>
     <symbol id="i-shop" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-pack" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
 <symbol id="i-emote" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v7M12 15l-3 6M12 15l3 6M12 10l-6-4M12 10l6-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-hat" viewBox="0 0 24 24"><path d="M7 4h10v10H7zM3 14h18v3H3z" fill="currentColor"/></symbol>
     <symbol id="i-wings" viewBox="0 0 24 24"><path d="M11 6h2v12h-2zM2 6h7v2H8v2H7v2H6v2H4v-2H3v-2H2zM15 6h7v6h-1v2h-2v-2h-1v-2h-1V8h-2z" fill="currentColor"/></symbol>
@@ -66,6 +67,7 @@
         <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen</button>
         <button class="nav" data-page="profiles"><svg><use href="#i-profiles"/></svg>Profile</button>
         <button class="nav" data-page="mods"><svg><use href="#i-mods"/></svg>Mods</button>
+        <button class="nav" data-page="packs"><svg><use href="#i-pack"/></svg>Modpacks</button>
       </div>
       <div class="nav-label">Aussehen</div>
       <div class="nav-group">
@@ -155,10 +157,30 @@
         <div id="profile-grid" class="profile-grid"></div>
       </section>
 
+      <!-- MODPACKS -->
+      <section class="page pad" id="page-packs">
+        <div class="page-head">
+          <div><h1>Modpacks</h1><p class="muted">Ein Klick, und das ganze Pack wird als eigenes Profil eingerichtet.</p></div>
+        </div>
+        <div class="search-row">
+          <div class="seg" id="pack-source"><button class="active" data-src="modrinth">Modrinth</button><button data-src="curseforge">CurseForge</button></div>
+          <input type="text" id="pack-search" class="field grow" placeholder="Modpacks suchen …">
+          <select id="pack-sort" class="field">
+            <option value="relevance">Relevanz</option>
+            <option value="downloads">Downloads</option>
+            <option value="follows">Beliebt</option>
+            <option value="updated">Aktualisiert</option>
+          </select>
+        </div>
+        <div class="pack-progress hidden" id="pack-progress"><b id="pack-progress-text">…</b><div class="gbar"><i id="pack-progress-bar"></i></div></div>
+        <div id="pack-results" class="list"></div>
+        <div class="row center"><button class="btn" id="pack-more">Mehr laden</button></div>
+      </section>
+
       <!-- MODS -->
       <section class="page pad" id="page-mods">
         <div class="page-head">
-          <div><h1>Mods</h1><p class="muted">Mods, Ressourcenpakete und Shader direkt von Modrinth.</p></div>
+          <div><h1>Mods</h1><p class="muted">Mods, Ressourcenpakete und Shader von Modrinth und CurseForge.</p></div>
           <select id="mods-profile" class="field"></select>
         </div>
         <div class="tabs" id="mods-tabs">
@@ -168,7 +190,8 @@
         </div>
         <div id="mods-discover">
           <div class="search-row">
-            <input type="text" id="mod-search" class="field grow" placeholder="Auf Modrinth suchen …">
+            <div class="seg" id="mod-source"><button class="active" data-src="modrinth">Modrinth</button><button data-src="curseforge">CurseForge</button></div>
+            <input type="text" id="mod-search" class="field grow" placeholder="Mods suchen …">
             <select id="mod-type" class="field">
               <option value="mod">Mods</option>
               <option value="resourcepack">Ressourcenpakete</option>
