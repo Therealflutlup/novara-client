@@ -1,6 +1,6 @@
 {
   "name": "novara-backend",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "description": "Capes, Online-Status und News für den Novara Client",
   "main": "server.js",
   "scripts": { "start": "node server.js" },

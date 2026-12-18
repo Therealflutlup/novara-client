@@ -426,6 +426,8 @@ async function searchPacks(reset) {
   const src = packSource;
   const res = await guard(() => api.modpacks.search({ source: src, query: $('#pack-search').value.trim(), sort: $('#pack-sort').value, offset: packOffset, limit: 20 }));
   if (!res || src !== packSource) return;
+  $('#pack-note').classList.toggle('hidden', res.notice !== 'locked');
+  $('#pack-note').textContent = 'Die CurseForge-Suche ist für deinen Schlüssel noch nicht freigeschaltet. Bis dahin siehst du beliebte und empfohlene Projekte, kannst nach einer Projekt-ID suchen (steht auf der CurseForge-Seite rechts unter „About Project“) oder eine heruntergeladene Modpack-Datei öffnen.';
   const html = res.hits.map((h) => `
     <div class="item">
       <img src="${esc(h.icon || 'icon.png')}" alt="">
@@ -451,6 +453,15 @@ async function installPack(src, id, name) {
   $$('#pack-results button[data-pack]').forEach((x) => { x.disabled = true; });
   const r = await guard(() => api.modpacks.install(src, id));
   $$('#pack-results button[data-pack]').forEach((x) => { x.disabled = false; });
+  packDone(r);
+}
+async function installPackFile(file) {
+  $('#pack-file').disabled = true;
+  const r = await guard(() => api.modpacks.installFile(file || null));
+  $('#pack-file').disabled = false;
+  packDone(r);
+}
+async function packDone(r) {
   if (!r) return;
   state.profiles = await api.profiles.list();
   renderAll();
@@ -459,6 +470,18 @@ async function installPack(src, id, name) {
     if (ok) for (const b of r.blocked) if (b.page) api.openUrl(b.page);
   } else toast(`„${r.name}“ ist installiert und ausgewählt – einfach auf Spielen klicken.`);
 }
+$('#pack-file').addEventListener('click', () => installPackFile());
+// Modpack-Datei auf die Seite ziehen
+$('#page-packs').addEventListener('dragover', (e) => { e.preventDefault(); $('#page-packs').classList.add('drop'); });
+$('#page-packs').addEventListener('dragleave', (e) => { if (e.target === $('#page-packs')) $('#page-packs').classList.remove('drop'); });
+$('#page-packs').addEventListener('drop', (e) => {
+  e.preventDefault();
+  $('#page-packs').classList.remove('drop');
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  const p = f && (api.pathForFile ? api.pathForFile(f) : f.path);
+  if (!p) return toast('Datei konnte nicht gelesen werden');
+  installPackFile(p);
+});
 $('#pack-search').addEventListener('input', () => { clearTimeout(packTimer); packTimer = setTimeout(() => searchPacks(true), 350); });
 $('#pack-sort').addEventListener('change', () => searchPacks(true));
 $('#pack-more').addEventListener('click', () => searchPacks(false));
@@ -484,6 +507,8 @@ async function searchMods(reset) {
   }));
   if (src !== modSource) return;
   if (!res) return;
+  $('#mod-note').classList.toggle('hidden', res.notice !== 'locked');
+  $('#mod-note').textContent = 'Die CurseForge-Suche ist für deinen Schlüssel noch nicht freigeschaltet. Bis dahin siehst du beliebte und empfohlene Projekte, kannst nach einer Projekt-ID suchen (steht auf der CurseForge-Seite rechts unter „About Project“).';
   const installed = new Set((p.mods || []).map((m) => m.projectId));
   const html = res.hits.map((h) => `
     <div class="item">

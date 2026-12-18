@@ -160,8 +160,10 @@
       <!-- MODPACKS -->
       <section class="page pad" id="page-packs">
         <div class="page-head">
-          <div><h1>Modpacks</h1><p class="muted">Ein Klick, und das ganze Pack wird als eigenes Profil eingerichtet.</p></div>
+          <div><h1>Modpacks</h1><p class="muted">Ein Klick, und das ganze Pack wird als eigenes Profil eingerichtet. Du kannst auch eine heruntergeladene Datei hier hineinziehen.</p></div>
+          <button class="btn" id="pack-file">Modpack-Datei öffnen</button>
         </div>
+        <p class="cf-note hidden" id="pack-note"></p>
         <div class="search-row">
           <div class="seg" id="pack-source"><button class="active" data-src="modrinth">Modrinth</button><button data-src="curseforge">CurseForge</button></div>
           <input type="text" id="pack-search" class="field grow" placeholder="Modpacks suchen …">
@@ -189,6 +191,7 @@
           <button class="tab" data-tab="exclusive"><svg><use href="#i-lock"/></svg>Exklusiv</button>
         </div>
         <div id="mods-discover">
+          <p class="cf-note hidden" id="mod-note"></p>
           <div class="search-row">
             <div class="seg" id="mod-source"><button class="active" data-src="modrinth">Modrinth</button><button data-src="curseforge">CurseForge</button></div>
             <input type="text" id="mod-search" class="field grow" placeholder="Mods suchen …">

@@ -187,6 +187,26 @@ handle('curseforge:install', async (profileId, projectId, type) => {
     }
   });
 });
+// Modpack-Datei vom Rechner (.zip von CurseForge, .mrpack von Modrinth)
+handle('modpacks:installFile', async (file) => {
+  if (packBusy) throw new Error('Es wird schon ein Modpack installiert');
+  if (!file) {
+    const r = await dialog.showOpenDialog(win, { title: 'Modpack-Datei öffnen', properties: ['openFile'], filters: [{ name: 'Modpacks', extensions: ['zip', 'mrpack'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    file = r.filePaths[0];
+  }
+  if (!/\.(zip|mrpack)$/i.test(file) || !fs.existsSync(file)) throw new Error('Bitte eine .zip (CurseForge) oder .mrpack (Modrinth) wählen');
+  packBusy = true;
+  curseforge.setBackend(BACKEND);
+  try {
+    const r = await modpacks.installFile(file, (text, p) => send('pack:progress', { text, p }));
+    await profiles.select(r.profileId);
+    return r;
+  } finally {
+    packBusy = false;
+    send('pack:progress', null);
+  }
+});
 // Modpacks (Modrinth + CurseForge) -> neues Profil
 handle('modpacks:search', (params) => { curseforge.setBackend(BACKEND); return modpacks.search(params || {}); });
 let packBusy = false;

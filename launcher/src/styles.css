@@ -531,3 +531,7 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .pack-progress b { font-size: 13.5px; font-weight: 600; }
 .pack-progress .gbar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .pack-progress .gbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+.cf-note { background: rgba(255, 201, 74, .08); border-left: 2px solid #ffc94a; color: var(--text); font-size: 12.5px; line-height: 1.45; padding: 8px 12px; border-radius: 4px; margin: 0 0 12px; }
+#page-packs.drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
+#pack-file { white-space: nowrap; }

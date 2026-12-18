@@ -8,9 +8,16 @@ read -r -s KEY; echo
 printf '%s' "$KEY" > "$TARGET/.cf_key"
 chmod 600 "$TARGET/.cf_key"
 sudo systemctl restart novara-backend
-sleep 2
-if curl -s "http://127.0.0.1:8787/api/cf/v1/mods/search?gameId=432&classId=6&pageSize=1" | grep -q '"data"'; then
+# Backend braucht nach dem Neustart ein paar Sekunden
+OUT=""
+for i in $(seq 1 15); do
+  sleep 1
+  OUT=$(curl -s "http://127.0.0.1:8787/api/cf/v1/mods/search?gameId=432&classId=6&pageSize=1" || true)
+  [ -n "$OUT" ] && break
+done
+if echo "$OUT" | grep -q '"data"'; then
   echo "Fertig – CurseForge funktioniert."
 else
-  echo "Gespeichert, aber CurseForge antwortet nicht richtig. Schlüssel prüfen und das Skript nochmal starten."
+  echo "CurseForge antwortet nicht richtig. Antwort vom Backend:"
+  echo "$OUT" | head -c 300; echo
 fi

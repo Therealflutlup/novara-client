@@ -1,11 +1,12 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const call = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('novara', {
   init: call('app:init'),
+  pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return null; } },
   saveSettings: call('settings:save'),
   profiles: {
     list: call('profiles:list'), save: call('profiles:save'), remove: call('profiles:delete'),
@@ -14,7 +15,7 @@ contextBridge.exposeInMainWorld('novara', {
   versions: call('versions:list'),
   modrinth: { search: call('modrinth:search'), install: call('modrinth:install') },
   curseforge: { install: call('curseforge:install') },
-  modpacks: { search: call('modpacks:search'), install: call('modpacks:install') },
+  modpacks: { search: call('modpacks:search'), install: call('modpacks:install'), installFile: call('modpacks:installFile') },
   mods: { toggle: call('mods:toggle'), remove: call('mods:remove') },
   auth: { login: call('auth:login'), cancel: call('auth:cancel'), logout: call('auth:logout') },
   accounts: { list: call('accounts:list'), select: call('accounts:select') },

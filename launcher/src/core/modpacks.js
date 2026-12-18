@@ -66,8 +66,17 @@ async function searchCurseforge({ query = '', gameVersion, offset = 0, limit = 2
     index: String(offset), pageSize: String(limit),
   });
   if (gameVersion) q.set('gameVersion', gameVersion);
-  const res = await curseforge.cf(`/v1/mods/search?${q}`);
+  let res, notice;
+  try {
+    res = await curseforge.cf(`/v1/mods/search?${q}`);
+  } catch (e) {
+    if (e.code !== 'search_locked') throw e;
+    const list = await curseforge.browse({ query, type: 'modpack', gameVersion });
+    res = { data: list.slice(offset, offset + limit), pagination: { totalCount: list.length } };
+    notice = 'locked';
+  }
   return {
+    notice,
     total: Math.min((res.pagination && res.pagination.totalCount) || 0, 10000),
     hits: (res.data || []).map((m) => {
       const idx = m.latestFilesIndexes || [];
@@ -110,17 +119,28 @@ async function installModrinth(projectId, progress) {
   progress('Modpack wird geladen …', 0.03);
   await download(file.url, tmp, file.hashes && file.hashes.sha1);
   try {
-    const zip = new AdmZip(tmp);
+    return await installModrinthFile(tmp, progress, { proj, v });
+  } finally {
+    fsp.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+
+/** Modrinth-Modpack aus einer .mrpack-Datei. */
+async function installModrinthFile(file, progress, from = null) {
+  {
+    const zip = new AdmZip(file);
     const entry = zip.getEntry('modrinth.index.json');
     if (!entry) throw new Error('Das ist kein gültiges Modrinth-Modpack');
     const index = JSON.parse(entry.getData().toString('utf8'));
     const dep = index.dependencies || {};
     const loader = dep['fabric-loader'] ? 'fabric' : dep['quilt-loader'] ? 'quilt' : null;
     if (!loader) throw new Error('Dieses Modpack braucht Forge oder NeoForge – das kann der Launcher noch nicht starten.');
+    const title = from ? from.proj.title : (index.name || path.basename(file).replace(/\.mrpack$/i, ''));
+    const ver = from ? from.v.version_number : (index.versionId || '');
     const profile = await newProfile({
-      name: `${proj.title} ${v.version_number}`.trim(), version: dep.minecraft, loader,
-      loaderVersion: dep['fabric-loader'] || dep['quilt-loader'], icon: proj.icon_url,
-      pack: { source: 'modrinth', id: proj.id, versionId: v.id, name: proj.title, version: v.version_number },
+      name: `${title} ${ver}`.trim(), version: dep.minecraft, loader,
+      loaderVersion: dep['fabric-loader'] || dep['quilt-loader'], icon: from ? from.proj.icon_url : '',
+      pack: from ? { source: 'modrinth', id: from.proj.id, versionId: from.v.id, name: title, version: ver } : { source: 'modrinth', id: 'datei', name: title, version: ver },
     });
     const dir = P.instance(profile.id);
     const tasks = [];
@@ -144,8 +164,6 @@ async function installModrinth(projectId, progress) {
     extractFolder(zip, 'client-overrides', dir);
     await profiles.update(profile.id, (p) => { p.mods = mods; });
     return { profileId: profile.id, name: profile.name, blocked: [] };
-  } finally {
-    fsp.rm(tmp, { force: true }).catch(() => {});
   }
 }
 
@@ -163,17 +181,28 @@ async function installCurseforge(cfId, progress) {
   progress('Modpack wird geladen …', 0.03);
   await download(pick.downloadUrl, tmp, curseforge.sha1Of(pick));
   try {
-    const zip = new AdmZip(tmp);
+    return await installCurseforgeZip(tmp, progress, { id, proj, pick });
+  } finally {
+    fsp.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+
+/** CurseForge-Modpack aus einer .zip-Datei (heruntergeladen oder vom Nutzer gewaehlt). */
+async function installCurseforgeZip(file, progress, from = null) {
+  {
+    const zip = new AdmZip(file);
     const entry = zip.getEntry('manifest.json');
-    if (!entry) throw new Error('Das ist kein gültiges CurseForge-Modpack');
+    if (!entry) throw new Error('Das ist kein gültiges CurseForge-Modpack (manifest.json fehlt)');
     const man = JSON.parse(entry.getData().toString('utf8'));
     const ml = ((man.minecraft && man.minecraft.modLoaders) || []).find((x) => x.primary) || ((man.minecraft && man.minecraft.modLoaders) || [])[0];
     const m = /^(fabric|quilt|forge|neoforge)-(.+)$/.exec(ml ? ml.id : '');
     if (!m || !SUPPORTED.includes(m[1])) throw new Error('Dieses Modpack braucht Forge oder NeoForge – das kann der Launcher noch nicht starten.');
+    const proj = from ? from.proj : { name: man.name || path.basename(file).replace(/\.zip$/i, '') };
     const profile = await newProfile({
       name: `${proj.name} ${man.version || ''}`.trim(), version: man.minecraft.version, loader: m[1], loaderVersion: m[2],
       icon: proj.logo && proj.logo.thumbnailUrl,
-      pack: { source: 'curseforge', id: String(id), versionId: String(pick.id), name: proj.name, version: man.version || pick.displayName },
+      pack: from ? { source: 'curseforge', id: String(from.id), versionId: String(from.pick.id), name: proj.name, version: man.version || from.pick.displayName }
+        : { source: 'curseforge', id: 'datei', name: proj.name, version: man.version || '' },
     });
     const dir = P.instance(profile.id);
     const wanted = (man.files || []).filter((f) => f.required !== false);
@@ -209,8 +238,6 @@ async function installCurseforge(cfId, progress) {
     extractFolder(zip, man.overrides || 'overrides', dir);
     await profiles.update(profile.id, (p) => { p.mods = mods; p.blocked = blocked; });
     return { profileId: profile.id, name: profile.name, blocked };
-  } finally {
-    fsp.rm(tmp, { force: true }).catch(() => {});
   }
 }
 
@@ -218,4 +245,10 @@ async function install(source, id, progress = () => {}) {
   return source === 'curseforge' ? installCurseforge(id, progress) : installModrinth(id, progress);
 }
 
-module.exports = { search, install, SUPPORTED, safeJoin };
+/** Modpack-Datei vom Rechner: CurseForge (.zip) oder Modrinth (.mrpack). */
+async function installFile(file, progress = () => {}) {
+  if (/\.mrpack$/i.test(file)) return installModrinthFile(file, progress);
+  return installCurseforgeZip(file, progress);
+}
+
+module.exports = { search, install, installFile, SUPPORTED, safeJoin };

@@ -20,7 +20,7 @@ async function cf(p, body) {
   const txt = await r.text();
   let json = {};
   try { json = JSON.parse(txt); } catch { /* leer */ }
-  if (!r.ok) throw new Error(json.error || `CurseForge-Fehler ${r.status}`);
+  if (!r.ok) { const e = new Error(json.error || `CurseForge-Fehler ${r.status}`); e.code = json.code; throw e; }
   return json;
 }
 
@@ -40,8 +40,48 @@ async function search({ query = '', type = 'mod', gameVersion, loader, offset = 
   });
   if (gameVersion) q.set('gameVersion', gameVersion);
   if ((type === 'mod' || type === 'modpack') && LOADER[loader]) q.set('modLoaderType', String(LOADER[loader]));
-  const res = await cf(`/v1/mods/search?${q}`);
-  return { total: Math.min((res.pagination && res.pagination.totalCount) || 0, 10000), hits: (res.data || []).map((m) => hit(m, type)) };
+  try {
+    const res = await cf(`/v1/mods/search?${q}`);
+    return { total: Math.min((res.pagination && res.pagination.totalCount) || 0, 10000), hits: (res.data || []).map((m) => hit(m, type)) };
+  } catch (e) {
+    if (e.code !== 'search_locked') throw e;
+    const list = await browse({ query, type, gameVersion, loader });
+    return { total: list.length, hits: list.slice(offset, offset + limit).map((m) => hit(m, type)), notice: 'locked' };
+  }
+}
+
+/**
+ * Ersatz, solange CurseForge die Suche fuer den Schluessel nicht freigegeben hat:
+ * Projekt-ID oder Link direkt oeffnen, sonst die empfohlenen/beliebten Projekte (lokal gefiltert).
+ */
+async function browse({ query = '', type = 'mod', gameVersion, loader }) {
+  const q = String(query || '').trim();
+  const idMatch = /^(?:cf:)?(\d{3,9})$/.exec(q) || /curseforge\.com\/.*?(\d{4,9})(?:\D|$)/.exec(q);
+  if (idMatch) {
+    const r = await cf(`/v1/mods/${idMatch[1]}`).catch(() => null);
+    return r && r.data && r.data.gameId === GAME ? [r.data] : [];
+  }
+  const body = { gameId: GAME, excludedModIds: [] };
+  const r = await cf('/v1/mods/featured', body);
+  const d = r.data || {};
+  const seen = new Set();
+  const all = [];
+  for (const m of [...(d.featured || []), ...(d.popular || []), ...(d.recentlyUpdated || [])]) {
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    all.push(m);
+  }
+  const want = CLASS[type] || CLASS.mod;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return all.filter((m) => {
+    if (m.classId && m.classId !== want) return false;
+    if (gameVersion && type !== 'modpack' && Array.isArray(m.latestFilesIndexes) && m.latestFilesIndexes.length
+      && !m.latestFilesIndexes.some((x) => x.gameVersion === gameVersion)) return false;
+    if (type === 'mod' && LOADER[loader] && Array.isArray(m.latestFilesIndexes) && m.latestFilesIndexes.some((x) => x.modLoader)
+      && !m.latestFilesIndexes.some((x) => x.modLoader === LOADER[loader])) return false;
+    const text = `${m.name} ${m.slug} ${m.summary}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  }).sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0));
 }
 
 const sha1Of = (f) => { const h = (f.hashes || []).find((x) => x.algo === 1); return h && h.value ? h.value : undefined; };
@@ -84,4 +124,4 @@ async function install(profile, instanceDir, cfId, type = 'mod', seen = new Set(
   return result;
 }
 
-module.exports = { setBackend, cf, search, resolveFile, install, sha1Of, CLASS, LOADER, LOADER_NAME, TYPE_DIRS };
+module.exports = { setBackend, cf, search, browse, resolveFile, install, sha1Of, CLASS, LOADER, LOADER_NAME, TYPE_DIRS };

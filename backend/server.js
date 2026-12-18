@@ -142,7 +142,7 @@ async function skinOf(name) {
 // ---------- CurseForge-Weiterleitung ----------
 // Schluessel: Datei .cf_key neben server.js (bash backend/cf-key.sh) oder CF_API_KEY
 const CF_API = process.env.CF_API || 'https://api.curseforge.com';
-const CF_ALLOWED = /^\/v1\/(mods\/search|mods\/\d+|mods\/\d+\/files|mods\/\d+\/files\/\d+|mods\/\d+\/files\/\d+\/download-url|mods\/files|mods|categories)$/;
+const CF_ALLOWED = /^\/v1\/(mods\/search|mods\/featured|mods\/\d+|mods\/\d+\/files|mods\/\d+\/files\/\d+|mods\/\d+\/files\/\d+\/download-url|mods\/files|mods|categories)$/;
 const cfCache = new Map();
 function cfKey() {
   if (process.env.CF_API_KEY) return process.env.CF_API_KEY.trim();
@@ -168,7 +168,7 @@ function cfRequest(method, url, body) {
 async function curseforge(req, res, sub) {
   const u = new URL(sub, 'http://x');
   if (!CF_ALLOWED.test(u.pathname) || !['GET', 'POST'].includes(req.method)) return send(res, 404, { error: 'Nicht erlaubt' });
-  if (req.method === 'POST' && !['/v1/mods/files', '/v1/mods'].includes(u.pathname)) return send(res, 404, { error: 'Nicht erlaubt' });
+  if (req.method === 'POST' && !['/v1/mods/files', '/v1/mods', '/v1/mods/featured'].includes(u.pathname)) return send(res, 404, { error: 'Nicht erlaubt' });
   if (!cfKey()) return send(res, 503, { error: 'CurseForge ist auf dem Granit-Server noch nicht eingerichtet' });
   const body = req.method === 'POST' ? JSON.stringify(await readBody(req)) : null;
   const key = req.method + ' ' + sub + ' ' + (body || '');
@@ -179,6 +179,7 @@ async function curseforge(req, res, sub) {
   }
   let r;
   try { r = await cfRequest(req.method, CF_API + sub, body); } catch (e) { return send(res, 502, { error: 'CurseForge nicht erreichbar' }); }
+  if (r.status === 403 && u.pathname === '/v1/mods/search') return send(res, 503, { error: 'Die CurseForge-Suche ist für diesen Schlüssel noch nicht freigeschaltet', code: 'search_locked' });
   if (r.status === 403) return send(res, 503, { error: 'CurseForge-Schlüssel ungültig' });
   if (r.status === 200) {
     if (cfCache.size > 2000) cfCache.clear();
