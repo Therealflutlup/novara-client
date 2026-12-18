@@ -85,8 +85,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: launcher
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -98,6 +96,11 @@ jobs:
       - name: Abhängigkeiten
         working-directory: launcher
         run: npm install
+      - name: Code verschleiern (Kopierschutz)
+        working-directory: launcher
+        run: |
+          npm install --no-save javascript-obfuscator@4
+          node scripts/obfuscate.js src
       - name: Bauen
         working-directory: launcher
         run: npx electron-builder --win --publish never
