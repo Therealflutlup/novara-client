@@ -27,7 +27,7 @@ const CATALOG = {
     { id: 'angel', name: 'Engelsflügel' }, { id: 'dragon', name: 'Drachenflügel' },
     { id: 'fairy', name: 'Feenflügel' }, { id: 'demon', name: 'Dämonenflügel' },
     { id: 'butterfly', name: 'Schmetterlingsflügel' }, { id: 'bat', name: 'Fledermausflügel' }, { id: 'phoenix', name: 'Phönixflügel' },
-    { id: 'ice', name: 'Eisflügel' }, { id: 'mech', name: 'Mech-Flügel' },
+    { id: 'ice', name: 'Eisflügel' }, { id: 'mech', name: 'Mech-Flügel' }, { id: 'neonshadow', name: 'Neon-Schatten-Flügel' },
   ],
   pets: [
     { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
@@ -224,7 +224,10 @@ const tokens = new Map();     // token -> uuid
 const lastSeen = new Map();   // uuid -> Zeit
 const gameSeen = new Map();   // uuid -> Zeit (Spiel offen)
 const launcherSeen = new Map(); // uuid -> Zeit (nur Launcher offen)
-for (const [uuid, u] of Object.entries(data.users)) if (u.token) tokens.set(u.token, uuid);
+for (const [uuid, u] of Object.entries(data.users)) {
+  if (u.token) tokens.set(u.token, uuid);
+  for (const t of Array.isArray(u.tokens) ? u.tokens : []) tokens.set(t, uuid);
+}
 
 // ---------- Hilfsfunktionen ----------
 function send(res, status, body, headers = {}) {
@@ -393,9 +396,13 @@ async function handle(req, res) {
     if (!uuid) return send(res, 401, { error: 'Ungültiges Profil' });
 
     const user = data.users[uuid] || { cape: null };
-    if (user.token) tokens.delete(user.token);
+    // Launcher und Spiel melden sich getrennt an: mehrere gueltige Anmeldungen je Spieler behalten
+    // (frueher wurde die alte geloescht -> im Spiel kam ploetzlich "Nicht angemeldet")
+    const keep = (Array.isArray(user.tokens) ? user.tokens : user.token ? [user.token] : []).slice(-4);
+    for (const t of Array.isArray(user.tokens) ? user.tokens : []) if (!keep.includes(t)) tokens.delete(t);
     user.name = profile.name;
     user.token = crypto.randomBytes(24).toString('hex');
+    user.tokens = [...keep, user.token];
     user.lastLogin = new Date().toISOString();
     data.users[uuid] = user;
     tokens.set(user.token, uuid);
@@ -491,7 +498,7 @@ async function handle(req, res) {
       if (!(slot in body)) continue;
       const value = String(body[slot] || '');
       if (value) {
-        const valid = slot === 'cape' ? listCapes().some((c) => c.id === value) : CATALOG[list].some((c) => c.id === value && allowed(c, uuid));
+        const valid = slot === 'cape' ? (listCapes().some((c) => c.id === value) || G.ownsUpload(uuid, value)) : CATALOG[list].some((c) => c.id === value && allowed(c, uuid));
         if (!valid) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` });
       }
       user[slot] = value || null;
@@ -539,7 +546,7 @@ async function handle(req, res) {
     catch (e) { return send(res, 502, { error: 'Discord nicht erreichbar (' + (e.code || e.message) + ')' }); }
     if (r.status !== 200) return send(res, 401, { error: 'Discord-Anmeldung ungültig' });
     const me = JSON.parse(r.body);
-    data.users[uuid].discord = { id: me.id, name: me.global_name || me.username };
+    data.users[uuid].discord = { id: me.id, name: me.global_name || me.username, verified: true, at: Date.now() };
     save();
     console.log(`[discord] ${data.users[uuid].name} -> ${me.username}`);
     return send(res, 200, { ok: true, discord: data.users[uuid].discord });

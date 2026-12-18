@@ -18,7 +18,7 @@ public class GranitHubScreen extends GranitScreen {
 
     @Override
     protected void init() {
-        layout(400, 244);
+        layout(400, Math.max(244, 32 + (tiles().size() + 2) / 3 * 50 + 26));
         Granit.refreshMe(null);
         Granit.refreshFriends(null);
     }
@@ -39,6 +39,7 @@ public class GranitHubScreen extends GranitScreen {
         t.add(new Tile("Emotes", "Kreis mit B", 0xFF60A5FA, () -> open(new EmoteShopScreen(this))));
         t.add(new Tile("Belohnungen", Granit.dailyClaimed ? "Heute abgeholt" : "Tag " + Granit.dailyNext + " wartet", Granit.dailyClaimed ? Theme.MUTED : 0xFF3DDC84, () -> open(new RewardsScreen(this))));
         t.add(new Tile("VIP", Granit.vip ? "Aktiv" : "Mehr Coins & Logos", 0xFFFFD45A, () -> open(new VipScreen(this))));
+        t.add(new Tile("Voice-Chat", !de.flutlup.novara.voice.GranitVoice.installed() ? "Nicht installiert" : de.flutlup.novara.voice.GranitVoice.speakers().isEmpty() ? "Menü & Einstellungen" : de.flutlup.novara.voice.GranitVoice.speakers().size() + " sprechen", 0xFF5EEAD4, this::openVoice));
         t.add(new Tile("Profil", "Logo & Farben", Theme.MUTED, () -> open(new AccountScreen(this))));
         if (Granit.isTeam()) t.add(new Tile("Team", Granit.roleName == null ? "" : Granit.roleName, 0xFFE5484D, () -> open(new TeamScreen(this))));
         return t;
@@ -64,6 +65,11 @@ public class GranitHubScreen extends GranitScreen {
         }
         String hint = "Rechte Shift öffnet direkt die Module";
         txt(ctx, hint, px + (pw - tw(hint)) / 2, py + ph - 16, 0xFF5A5C63);
+    }
+
+    private void openVoice() {
+        if (!de.flutlup.novara.voice.GranitVoice.installed()) { say("Voice-Chat fehlt – im Launcher beim Profil „Voice-Chat“ einschalten", true); return; }
+        if (!de.flutlup.novara.voice.GranitVoice.openMenu()) say("Drück V für das Voice-Chat-Menü", false);
     }
 
     private void toggleWorld() {

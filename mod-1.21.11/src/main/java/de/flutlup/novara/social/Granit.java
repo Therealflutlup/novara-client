@@ -417,7 +417,11 @@ public final class Granit {
             Platform.runOnMain(() -> result.accept(null));
         }).exceptionally(e -> {
             Throwable c = e.getCause() != null ? e.getCause() : e;
-            String msg = c.getMessage() == null ? "Fehler" : c.getMessage().replaceAll(" \\(HTTP \\d+\\)$", "");
+            String raw = c.getMessage() == null ? "Fehler" : c.getMessage().replaceAll(" \\(HTTP \\d+\\)$", "");
+            // Anmeldung abgelaufen (z. B. vom Launcher ersetzt): neu verbinden statt nur zu meckern
+            boolean expired = raw.startsWith("Nicht angemeldet");
+            if (expired) CosmeticsManager.connect();
+            String msg = expired ? "Verbindung zu Granit wurde erneuert – bitte gleich nochmal versuchen" : raw;
             Platform.runOnMain(() -> result.accept(msg));
             return null;
         });

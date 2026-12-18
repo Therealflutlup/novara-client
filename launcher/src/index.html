@@ -37,6 +37,7 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 2h12v14H8zM4 6h2v14h12v2H4z" fill="currentColor"/></symbol>
     <symbol id="i-team" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 7h4v4H3zM17 7h4v4h-4zM7 11h10v9H7zM2 13h4v7H2zM18 13h4v7h-4z" fill="currentColor"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><path d="M8 3h8v2h2v5h2v11H4V10h2V5h2zm2 2v5h4V5zm1 9v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v2h3v4h-1v2h-2v1h-2v2h-2v3h3v2H7v-2h3v-3H8v-2H6v-1H4V9H3V5h3zm0 4H5v2h1zm12 0v2h1V7z" fill="currentColor"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 2h6v2h5v3H4V4h5zM5 8h14v14H5z" fill="currentColor"/></symbol>
   </defs>
 </svg>
@@ -74,6 +75,7 @@
         <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
         <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
         <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
+        <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
       </div>
       <div class="nav-label">Mehr</div>
@@ -286,7 +288,17 @@
               <button class="btn primary" id="cp-action" disabled>Anlegen</button>
             </div>
           </div>
-          <div id="cosm-grid" class="cosm-grid"></div>
+          <div class="cosm-side">
+            <div class="card own-capes hidden" id="own-capes">
+              <div class="oc-head"><div><b>Eigenes Cape</b><span class="muted small">PNG im Minecraft-Cape-Format (64×32 bis 1024×512). Das Team schaut es sich vorher an.</span></div>
+                <input id="oc-title" class="field" maxlength="24" placeholder="Name des Capes">
+                <button class="btn primary" id="oc-upload">PNG hochladen</button>
+                <input type="file" id="oc-file" accept="image/png" hidden>
+              </div>
+              <div id="oc-list" class="oc-list"></div>
+            </div>
+            <div id="cosm-grid" class="cosm-grid"></div>
+          </div>
         </div>
       </section>
 
@@ -312,6 +324,18 @@
         </div>
       </section>
 
+      <section class="page pad" id="page-leaders">
+        <div class="page-head"><div><h1>Bestenliste</h1><p class="muted" id="lb-sub">Die aktivsten Granit-Spieler.</p></div></div>
+        <div class="tabs" id="lb-tabs">
+          <button class="tab active" data-lb="coins"><svg><use href="#i-coin"/></svg>Coins</button>
+          <button class="tab" data-lb="playtime"><svg><use href="#i-play"/></svg>Spielzeit</button>
+          <button class="tab" data-lb="streak"><svg><use href="#i-trophy"/></svg>Login-Serie</button>
+        </div>
+        <div class="lb-podium" id="lb-podium"></div>
+        <div class="lb-list" id="lb-list"></div>
+        <div class="lb-me hidden" id="lb-me"></div>
+      </section>
+
       <!-- SCREENSHOTS -->
       <section class="page pad" id="page-shots">
         <div class="page-head">
@@ -332,6 +356,7 @@
           <button class="tab" data-ttab="news"><svg><use href="#i-news"/></svg>Durchsage &amp; News</button>
           <button class="tab" data-ttab="mods"><svg><use href="#i-mods"/></svg>Exklusive Mods</button>
           <button class="tab" data-ttab="creators"><svg><use href="#i-shop"/></svg>Creator</button>
+          <button class="tab" data-ttab="capes"><svg><use href="#i-cape"/></svg>Capes prüfen <span class="badge hidden" id="tc-badge"></span></button>
         </div>
 
         <div id="team-players" class="team-split">
@@ -416,6 +441,18 @@
             <div id="cr-list" class="list"></div>
           </div>
         </div>
+
+        <div id="team-capes" class="admin hidden">
+          <div class="card">
+            <h2>Hochgeladene Capes</h2>
+            <p class="muted small">Erst nach deiner Freigabe sehen andere Spieler das Cape. Keine Beleidigungen, Hakenkreuze, Nacktheit oder geklaute Marken-Capes.</p>
+            <div id="tc-pending" class="tc-grid"></div>
+          </div>
+          <div class="card">
+            <h2>Zuletzt entschieden</h2>
+            <div id="tc-recent" class="list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- EINSTELLUNGEN -->
@@ -465,6 +502,7 @@
           <div class="card">
             <h2>Discord</h2>
             <div id="discord-box"></div>
+            <div id="dc-verify" class="dc-verify"></div>
             <label class="check"><input type="checkbox" id="set-discordRpc"><span></span>Im Discord-Profil zeigen, was ich spiele (Rich Presence)</label>
             <p class="muted small">Discord muss auf dem PC laufen. Zu sehen sind Launcher, Profil, Server und Spielzeit.</p>
           </div>
@@ -512,6 +550,7 @@
       </label>
     </div>
     <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"><span></span>Granit Client (HUD, Zoom, Cosmetics …)</label>
+    <label class="check" id="pm-voice-row"><input type="checkbox" id="pm-voice"><span></span>Voice-Chat (Simple Voice Chat – Taste V, geht auf Servern mit dem Voice-Chat-Plugin und in deiner Welt)</label>
     <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"><span></span>FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
     <label class="lbl">Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
     <label class="lbl">Eigene Java-Argumente <input type="text" id="pm-jvm" class="field" placeholder="optional"></label>

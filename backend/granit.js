@@ -22,9 +22,9 @@ const MAX_FRIENDS = 100;
 
 // Was welche Rolle darf
 const PERMS = {
-  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators'],
-  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators'],
-  mod: ['users', 'broadcast', 'coins_small', 'news'],
+  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes'],
+  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes'],
+  mod: ['users', 'broadcast', 'coins_small', 'news', 'capes'],
   supporter: ['users'],
 };
 
@@ -56,7 +56,7 @@ const ICONS = [
 const DEFAULT_PRICE = { hats: 400, wings: 1200, pets: 800, auras: 600, trails: 500, capes: 600 };
 const PRICES = {
   hats: { cap: 0, partyhat: 0, catears: 0, santa: 200, bunnyears: 200, headphones: 300, flowercrown: 300, antenna: 300, chefhat: 300, tophat: 500, horns: 600, viking: 600, wizard: 700, halo: 800, crown: 1500 },
-  wings: { butterfly: 0, bat: 800, fairy: 900, angel: 1200, ice: 1200, demon: 1500, dragon: 2000, phoenix: 2500, mech: 3000 },
+  wings: { butterfly: 0, bat: 800, fairy: 900, angel: 1200, ice: 1200, demon: 1500, dragon: 2000, phoenix: 2500, mech: 3000, neonshadow: 2800 },
   pets: { chicken: 0, rabbit: 0, pig: 300, sheep: 300, cat: 500, dog: 500, frog: 500, turtle: 600, bee: 600, parrot: 700, fox: 800, axolotl: 900, panda: 900, ocelot: 900, goat: 900, armadillo: 1000, bat: 1000, mooshroom: 1200, camel: 1200, snowgolem: 1200, allay: 1500, strider: 1500, sniffer: 2000, vex: 2000 },
   auras: { hearts: 0, notes: 0, snow: 300, happy: 300, stars: 500, cherry: 600, glow: 600, sparks: 700, magic: 800, flames: 900, totem: 1000, portal: 1000, souls: 1200, sculk: 1500 },
   trails: { cloud: 0, bubbles: 0, snow: 300, hearts: 400, notes: 400, cherry: 500, stars: 600, flame: 700, enchant: 800, soul: 900 },
@@ -164,6 +164,7 @@ function create(ctx) {
   }
   function owns(u, cat, id, uuid) {
     if (cat === 'emotes') return u.emotes.includes(id);
+    if (cat === 'capes' && String(id).startsWith('u-')) return ownsUpload(uuid || u.uuid, id);
     if (vipOnly(cat, id)) return vipActive(u);
     if (cat === 'icons' && vipActive(u)) return true; // VIP: alle Logos
     if (priceOf(cat, id) === 0) return true;
@@ -178,6 +179,7 @@ function create(ctx) {
     if (cat === 'icons') return ICONS.map((i) => ({ id: i.id, name: i.name, glyph: i.glyph }));
     if (cat === 'capes') {
       const list = listCapes().map((c) => ({ id: c.id, name: c.name, animated: c.animated }));
+      for (const up of data.capeUploads) if (up.uuid === uuid && up.status === 'approved') list.push({ id: up.id, name: up.title + ' (eigenes)', animated: false, own: true });
       return list;
     }
     return (CATALOG[cat] || []).filter((i) => allowed(i, uuid)).map((i) => ({ id: i.id, name: i.name, exclusive: !!i.owners }));
@@ -328,6 +330,7 @@ function create(ctx) {
     const gap = now - (u.lastBeat || now);
     u.lastBeat = now;
     if (gap > 0) u.onlineMs += Math.min(gap, 2 * 60 * 1000); // Luecken (Spiel zu) zaehlen nicht
+    if (gap > 0) u.playMs = (u.playMs || 0) + Math.min(gap, 2 * 60 * 1000); // fuer die Bestenliste
     let earned = 0;
     while (u.onlineMs >= ONLINE_STEP_MS) {
       u.onlineMs -= ONLINE_STEP_MS;
@@ -364,9 +367,201 @@ function create(ctx) {
   }
 
   // ---------- Routen ----------
+
+  // ---------- Eigene Capes (PNG hochladen, Team prueft vorher) ----------
+  if (!Array.isArray(data.capeUploads)) data.capeUploads = [];
+  const UPLOAD_DIR = path.join(process.env.CAPES_DIR || path.join(__dirname, 'capes'), 'uploads');
+  const MAX_OWN_CAPES = 5;
+  function ownsUpload(uuid, id) {
+    return data.capeUploads.some((x) => x.id === id && x.uuid === uuid && x.status === 'approved');
+  }
+  function pngInfo(buf) {
+    if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47 || buf.toString('ascii', 12, 16) !== 'IHDR') return null;
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  function readRaw(req, limit) {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks = [];
+      req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('zu groß')); req.destroy(); return; } chunks.push(c); });
+      req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('ungültiges JSON')); } });
+      req.on('error', reject);
+    });
+  }
+  function uploadView(x, withImage) {
+    const v = { id: x.id, title: x.title, status: x.status, reason: x.reason || null, at: x.at, uuid: x.uuid, name: x.name, w: x.w, h: x.h };
+    if (withImage) { try { v.image = 'data:image/png;base64,' + fs.readFileSync(path.join(UPLOAD_DIR, x.id + '.png')).toString('base64'); } catch { v.image = null; } }
+    return v;
+  }
+
+
+  // ---------- Discord-Verknuepfung per /verify-Code ----------
+  // Der Bot laeuft auf demselben Rechner und liest den Schluessel aus .bot_key (wird hier automatisch erzeugt).
+  const BOT_KEY_FILE = process.env.BOT_KEY_FILE || path.join(path.dirname(process.env.DATA_FILE || path.join(__dirname, 'data.json')), '.bot_key');
+  let BOT_KEY = process.env.BOT_KEY || '';
+  if (!BOT_KEY) {
+    try { BOT_KEY = fs.readFileSync(BOT_KEY_FILE, 'utf8').trim(); } catch { /* neu */ }
+    if (!BOT_KEY) { BOT_KEY = crypto.randomBytes(24).toString('hex'); try { fs.writeFileSync(BOT_KEY_FILE, BOT_KEY, { mode: 0o600 }); } catch { /* egal */ } }
+  }
+  const verifyCodes = new Map(); // code -> { discordId, discordName, at, uuid }
+  const CODE_TTL = 10 * 60 * 1000;
+  function isBot(req) {
+    const h = String(req.headers['x-granit-bot'] || '');
+    return !!BOT_KEY && h.length === BOT_KEY.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(BOT_KEY));
+  }
+  function discordRoles(id) {
+    const u = user(id);
+    if (!u) return [];
+    const r = [];
+    const role = roleOf(id);
+    if (role) r.push(role);
+    if (vipActive(u)) r.push('vip');
+    if (data.creators.some((c) => c.uuid === id && c.active !== false)) r.push('creator');
+    return r;
+  }
+  function newVerifyCode() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let c;
+    do { c = Array.from(crypto.randomBytes(6), (b) => A[b % A.length]).join(''); } while (verifyCodes.has(c));
+    return c;
+  }
+
   async function route(req, res, p) {
     const M = req.method;
     const needUser = () => { const id = auth(req); return id && data.users[id] ? id : null; };
+
+
+    // Freigegebene eigene Capes ausliefern (Mod laedt /capes/<id>.png)
+    const upm = p.match(/^\/capes\/(u-[a-z0-9]+)\.png$/);
+    if (M === 'GET' && upm) {
+      const up = data.capeUploads.find((x) => x.id === upm[1] && x.status === 'approved');
+      if (!up) return send(res, 404, { error: 'Nicht gefunden' }), true;
+      try { return send(res, 200, fs.readFileSync(path.join(UPLOAD_DIR, up.id + '.png')), { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }), true; }
+      catch { return send(res, 404, { error: 'Nicht gefunden' }), true; }
+    }
+    if (p === '/api/me/capes' || p.startsWith('/api/me/capes/')) {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const mine = () => data.capeUploads.filter((x) => x.uuid === id);
+      if (M === 'GET' && p === '/api/me/capes') return send(res, 200, { uploads: mine().map((x) => uploadView(x, true)), max: MAX_OWN_CAPES }), true;
+      if (M === 'POST' && p === '/api/me/capes') {
+        let b;
+        try { b = await readRaw(req, 1.5 * 1024 * 1024); } catch (e) { return send(res, 413, { error: 'Bild ist zu groß (max. 1 MB)' }), true; }
+        const title = String(b.title || '').replace(/[^\p{L}\p{N} _\-!.]/gu, '').trim().slice(0, 24);
+        if (title.length < 2) return send(res, 400, { error: 'Gib dem Cape einen Namen (mind. 2 Zeichen)' }), true;
+        const b64 = String(b.png || '').replace(/^data:image\/png;base64,/, '');
+        const buf = Buffer.from(b64, 'base64');
+        if (buf.length > 1024 * 1024) return send(res, 413, { error: 'Bild ist zu groß (max. 1 MB)' }), true;
+        const info = pngInfo(buf);
+        if (!info) return send(res, 400, { error: 'Das ist kein PNG-Bild' }), true;
+        if (![64, 128, 256, 512, 1024].includes(info.w) || info.h !== info.w / 2) return send(res, 400, { error: `Cape-Bilder müssen 64×32, 128×64, 256×128, 512×256 oder 1024×512 groß sein (deins: ${info.w}×${info.h})` }), true;
+        if (mine().some((x) => x.status === 'pending')) return send(res, 400, { error: 'Du hast schon ein Cape in Prüfung – warte bitte, bis das Team es angesehen hat' }), true;
+        if (mine().filter((x) => x.status === 'approved').length >= MAX_OWN_CAPES) return send(res, 400, { error: `Du hast schon ${MAX_OWN_CAPES} eigene Capes – lösche erst eins` }), true;
+        fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+        const up = { id: 'u-' + crypto.randomBytes(5).toString('hex'), uuid: id, name: user(id).name || '?', title, status: 'pending', at: Date.now(), w: info.w, h: info.h };
+        fs.writeFileSync(path.join(UPLOAD_DIR, up.id + '.png'), buf);
+        data.capeUploads.push(up); save();
+        return send(res, 200, { ok: true, upload: uploadView(up, false), message: 'Hochgeladen! Das Team prüft dein Cape – danach findest du es bei deinen Capes.' }), true;
+      }
+      const dm = p.match(/^\/api\/me\/capes\/(u-[a-z0-9]+)$/);
+      if (M === 'DELETE' && dm) {
+        const up = data.capeUploads.find((x) => x.id === dm[1] && x.uuid === id);
+        if (!up) return send(res, 404, { error: 'Nicht gefunden' }), true;
+        data.capeUploads = data.capeUploads.filter((x) => x !== up);
+        try { fs.unlinkSync(path.join(UPLOAD_DIR, up.id + '.png')); } catch {}
+        if (user(id).cape === up.id) user(id).cape = null;
+        save();
+        return send(res, 200, { ok: true }), true;
+      }
+    }
+    if (p === '/api/admin/capes' || p.startsWith('/api/admin/capes/')) {
+      if (!can(req, 'capes')) return send(res, 403, { error: 'Kein Zugriff auf Cape-Prüfung' }), true;
+      if (M === 'GET' && p === '/api/admin/capes') {
+        const pending = data.capeUploads.filter((x) => x.status === 'pending').map((x) => uploadView(x, true));
+        const recent = data.capeUploads.filter((x) => x.status !== 'pending').sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0)).slice(0, 20).map((x) => ({ ...uploadView(x, false), by: x.by || null }));
+        return send(res, 200, { pending, recent }), true;
+      }
+      const am = p.match(/^\/api\/admin\/capes\/(u-[a-z0-9]+)$/);
+      if (M === 'POST' && am) {
+        const b = await readBody(req);
+        const up = data.capeUploads.find((x) => x.id === am[1]);
+        if (!up) return send(res, 404, { error: 'Nicht gefunden' }), true;
+        if (b.action !== 'approve' && b.action !== 'reject') return send(res, 400, { error: 'action: approve oder reject' }), true;
+        const reviewer = auth(req);
+        up.status = b.action === 'approve' ? 'approved' : 'rejected';
+        up.reason = b.action === 'reject' ? String(b.reason || '').slice(0, 120) || 'Passt nicht zu den Regeln' : null;
+        up.decidedAt = Date.now(); up.by = reviewer ? (user(reviewer) && user(reviewer).name) || '?' : 'Admin-Key';
+        if (up.status === 'rejected') { try { fs.unlinkSync(path.join(UPLOAD_DIR, up.id + '.png')); } catch {} const o = user(up.uuid); if (o && o.cape === up.id) o.cape = null; }
+        save();
+        return send(res, 200, { ok: true, upload: uploadView(up, false) }), true;
+      }
+    }
+
+
+
+    // --- Discord-Bot ---
+    if (p.startsWith('/api/discord/bot/')) {
+      if (!isBot(req)) return send(res, 403, { error: 'Kein Zugriff' }), true;
+      const now = Date.now();
+      for (const [k, v] of verifyCodes) if (now - v.at > CODE_TTL) verifyCodes.delete(k);
+      if (M === 'POST' && p === '/api/discord/bot/code') {
+        const b = await readBody(req);
+        const did = String(b.discordId || '');
+        if (!/^\d{5,25}$/.test(did)) return send(res, 400, { error: 'discordId fehlt' }), true;
+        for (const [k, v] of verifyCodes) if (v.discordId === did) verifyCodes.delete(k);
+        const code = newVerifyCode();
+        verifyCodes.set(code, { discordId: did, discordName: String(b.discordName || '').slice(0, 40), at: now });
+        const already = Object.keys(data.users).find((k) => data.users[k].discord && data.users[k].discord.id === did);
+        return send(res, 200, { code, expiresIn: CODE_TTL / 1000, linkedTo: already ? data.users[already].name || null : null }), true;
+      }
+      const cm = p.match(/^\/api\/discord\/bot\/code\/([A-Z0-9]{6})$/);
+      if (M === 'GET' && cm) {
+        const v = verifyCodes.get(cm[1]);
+        if (!v) return send(res, 200, { status: 'expired' }), true;
+        if (!v.uuid) return send(res, 200, { status: 'waiting' }), true;
+        verifyCodes.delete(cm[1]);
+        return send(res, 200, { status: 'linked', name: user(v.uuid) ? user(v.uuid).name : null, roles: discordRoles(v.uuid) }), true;
+      }
+      if (M === 'GET' && p === '/api/discord/bot/links') {
+        const links = Object.entries(data.users).filter(([, u]) => u.discord && u.discord.id && u.discord.verified)
+          .map(([id, u]) => ({ discordId: u.discord.id, name: u.name || null, roles: discordRoles(id) }));
+        return send(res, 200, { links }), true;
+      }
+      return send(res, 404, { error: 'Nicht gefunden' }), true;
+    }
+    if (p === '/api/me/discord') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = data.users[id];
+      if (M === 'GET') return send(res, 200, { discord: u.discord && u.discord.verified ? { name: u.discord.name } : null, roles: discordRoles(id) }), true;
+      if (M === 'POST') {
+        const b = await readBody(req);
+        const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const v = verifyCodes.get(code);
+        if (!v || Date.now() - v.at > CODE_TTL || v.uuid) return send(res, 400, { error: 'Code ungültig oder abgelaufen – schreib im Discord nochmal /verify' }), true;
+        for (const other of Object.values(data.users)) if (other !== u && other.discord && other.discord.id === v.discordId) other.discord = null;
+        u.discord = { id: v.discordId, name: v.discordName || 'Discord', verified: true, at: Date.now() };
+        v.uuid = id; save();
+        console.log(`[discord] ${u.name} verifiziert -> ${v.discordName}`);
+        return send(res, 200, { ok: true, discord: { name: u.discord.name }, roles: discordRoles(id) }), true;
+      }
+      if (M === 'DELETE') { u.discord = null; save(); return send(res, 200, { ok: true }), true; }
+    }
+
+    // Bestenliste (Coins, Spielzeit, Login-Serie)
+    if (M === 'GET' && p === '/api/leaderboard') {
+      const me = auth(req);
+      const y = today(Date.now() - DAY), t = today();
+      const run = (u) => (u.daily && (u.daily.last === t || u.daily.last === y) ? u.daily.run || u.daily.streak || 0 : 0);
+      const all = Object.entries(data.users).filter(([, u]) => u.name && !u.hideLeaderboard).map(([id, raw]) => {
+        const u = econ(raw);
+        return { uuid: id, name: u.name, coins: u.coins || 0, playMs: u.playMs || 0, streak: run(u), icon: iconGlyph(u), vip: vipActive(u), role: roleOf(id) };
+      });
+      const board = (key) => {
+        const sorted = all.filter((x) => x[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name));
+        const top = sorted.slice(0, 25).map((x, i) => ({ rank: i + 1, ...x }));
+        const mi = me ? sorted.findIndex((x) => x.uuid === me) : -1;
+        return { top, me: mi >= 0 ? { rank: mi + 1, ...sorted[mi] } : null, total: sorted.length };
+      };
+      return send(res, 200, { coins: board('coins'), playtime: board('playMs'), streak: board('streak'), at: Date.now() }), true;
+    }
 
     if (M === 'GET' && p === '/api/exclusive-mods') {
       const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
@@ -397,7 +592,7 @@ function create(ctx) {
       const u = user(id);
       const cats = ['emotes', 'capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons'].map((cat) => ({
         id: cat, name: CAT_NAMES[cat],
-        items: itemsOf(cat, id).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
+        items: itemsOf(cat, id).filter((it) => !it.own).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
       }));
       const r = roleOf(id);
       return send(res, 200, {
@@ -474,7 +669,8 @@ function create(ctx) {
       else if (extra === 'mystery') bonus = mysteryBox(u, id, day === 7);
       if (bonus) items.push(bonus);
       const text = items.map(describe).join(' · ');
-      u.daily = { streak: day, last: today(), lastReward: { day, text, items } };
+      const prevRun = u.daily.last === today(Date.now() - DAY) ? (u.daily.run || u.daily.streak || 0) : 0;
+      u.daily = { streak: day, run: prevRun + 1, best: Math.max(u.daily.best || 0, prevRun + 1), last: today(), lastReward: { day, text, items } };
       save();
       return send(res, 200, { ok: true, day, amount, coins: u.coins, items, text, vip: vipActive(u), daily: dailyState(u) }), true;
     }
@@ -797,7 +993,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

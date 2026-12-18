@@ -39,6 +39,8 @@ public final class ModuleManager {
         add(new LightHud());
         add(new SaturationHud());
         add(new PlayersHud());
+        add(new de.flutlup.novara.hud.impl.ScoreboardHud());
+        add(new de.flutlup.novara.hud.impl.VoiceHud());
         add(new CountHud("Pfeile", "Anzahl Pfeile im Inventar", 0.005, 0.68, Items.ARROW, Items.SPECTRAL_ARROW, Items.TIPPED_ARROW));
         add(new CountHud("Totems", "Anzahl Totems der Unsterblichkeit", 0.005, 0.72, Items.TOTEM_OF_UNDYING));
         add(new CountHud("Goldäpfel", "Goldene Äpfel im Inventar", 0.005, 0.76, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE));
@@ -52,6 +54,7 @@ public final class ModuleManager {
         add(new FreelookModule());
         add(new CrosshairModule());
         add(new HitboxModule());
+        add(new PlayerHighlightModule());
         add(new NoHurtCamModule());
         add(new LowFireModule());
         add(new LowHealthModule());

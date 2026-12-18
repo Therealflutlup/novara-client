@@ -535,3 +535,45 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .cf-note { background: rgba(255, 201, 74, .08); border-left: 2px solid #ffc94a; color: var(--text); font-size: 12.5px; line-height: 1.45; padding: 8px 12px; border-radius: 4px; margin: 0 0 12px; }
 #page-packs.drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
 #pack-file { white-space: nowrap; }
+
+/* Eigene Capes */
+.cosm-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.own-capes{padding:14px}
+.oc-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.oc-head>div{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}
+.oc-head .field{width:180px}
+.oc-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.oc-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;min-width:200px}
+.oc-row canvas.cape,.oc-row .cape{width:20px;height:32px;image-rendering:pixelated}
+.oc-main{display:flex;flex-direction:column;flex:1}
+.oc-st{font-size:12px;color:var(--dim)}
+.oc-row.approved .oc-st{color:#4ade80}.oc-row.rejected .oc-st{color:#f87171}.oc-row.pending .oc-st{color:#fbbf24}
+.tc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tc-item{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.tc-imgs{display:flex;gap:10px;align-items:center}
+.tc-imgs canvas.big{width:50px;height:80px;image-rendering:pixelated}
+.tc-full{max-width:150px;image-rendering:pixelated;background:#0003;border-radius:4px}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#000;font-size:11px;margin-left:4px}
+
+/* Bestenliste */
+.lb-podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:18px 0 10px}
+.lb-pod{display:flex;flex-direction:column;align-items:center;gap:4px;width:150px}
+.lb-pod img{width:56px;height:56px;image-rendering:pixelated;border-radius:6px}
+.lb-pod span{font-size:12px;color:var(--dim)}
+.lb-step{width:100%;display:grid;place-items:center;font-size:22px;font-weight:700;border-radius:8px 8px 0 0;background:var(--panel2,#ffffff10);border:1px solid var(--line)}
+.lb-pod.p1 .lb-step{height:84px;color:#facc15}.lb-pod.p2 .lb-step{height:62px;color:#cbd5e1}.lb-pod.p3 .lb-step{height:46px;color:#d97706}
+.lb-pod.me b,.lb-row.me b{color:var(--accent)}
+.lb-list,.lb-me{display:flex;flex-direction:column;gap:4px;max-width:640px;margin:0 auto}
+.lb-me{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.lb-row{display:flex;align-items:center;gap:10px;padding:7px 12px;border:1px solid var(--line);border-radius:8px}
+.lb-row img{width:24px;height:24px;image-rendering:pixelated}
+.lb-rank{width:26px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.lb-val{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.lb-role,.lb-vip{font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;border:1px solid var(--line)}
+.lb-vip{color:#facc15}.lb-role{color:var(--accent)}
+
+.dc-verify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.dc-ok{display:flex;flex-direction:column;gap:2px;flex:1 1 240px}
+.dc-verify code{background:#0004;padding:1px 5px;border-radius:4px}
+.tc-rec{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tc-rec.approved b{color:#4ade80}.tc-rec.rejected b{color:#f87171}

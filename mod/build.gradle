@@ -41,3 +41,6 @@ loom {
         }
     }
 }
+
+// Simple-Voice-Chat-Schnittstellen nur zum Kompilieren – die echten liefert die Voice-Chat-Mod
+tasks.withType(Jar).configureEach { exclude 'de/maxhenkel/**' }

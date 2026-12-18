@@ -103,12 +103,13 @@ function showPage(name) {
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
   moveNavInd();
-  if (name === 'settings') stagger('#page-settings .card');
+  if (name === 'settings') { stagger('#page-settings .card'); renderDcVerify(); }
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
   if (name === 'packs' && !$('#pack-results').children.length) searchPacks(true);
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'granit') loadGranit(true);
+  if (name === 'leaders') loadLeaders();
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
@@ -292,6 +293,7 @@ async function openProfileEditor(p) {
   $('#pm-loader').value = editing.loader;
   $('#pm-novara').checked = !!editing.novara;
   $('#pm-performance').checked = !!editing.performance;
+  $('#pm-voice').checked = editing.voiceChat !== false;
   $('#pm-delete').classList.toggle('hidden', !p);
   $('#pm-duplicate').classList.toggle('hidden', !p);
   renderSwatches();
@@ -343,8 +345,10 @@ function updateNovaraRow() {
   const novaraOk = fabric && (state.novaraVersions || [state.novaraVersion]).includes($('#pm-version').value);
   $('#pm-novara-row').classList.toggle('hidden', !novaraOk);
   $('#pm-perf-row').classList.toggle('hidden', !fabric);
+  $('#pm-voice-row').classList.toggle('hidden', !novaraOk || !$('#pm-novara').checked);
 }
 $('#pm-loader').addEventListener('change', updateNovaraRow);
+$('#pm-novara').addEventListener('change', updateNovaraRow);
 $('#pm-version').addEventListener('change', updateNovaraRow);
 $('#pm-ram').addEventListener('input', () => ($('#pm-ram-value').textContent = $('#pm-ram').value + ' GB'));
 $('#pm-cancel').onclick = () => $('#profile-modal').classList.add('hidden');
@@ -354,7 +358,7 @@ $('#pm-save').onclick = () => guard(async () => {
   const old = state.profiles.profiles.find((p) => p.id === editing.id);
   const next = {
     ...editing, name: $('#pm-name').value.trim() || 'Profil', version: $('#pm-version').value, loader: $('#pm-loader').value,
-    novara: $('#pm-novara').checked, performance: $('#pm-performance').checked, ram: Number($('#pm-ram').value), jvmArgs: $('#pm-jvm').value.trim(),
+    novara: $('#pm-novara').checked, performance: $('#pm-performance').checked, voiceChat: $('#pm-voice').checked, ram: Number($('#pm-ram').value), jvmArgs: $('#pm-jvm').value.trim(),
   };
   if (old && (old.version !== next.version || old.loader !== next.loader) && (old.mods || []).length) {
     if (!await ask('Durch den Versionswechsel werden die eigenen Mods dieses Profils entfernt. Fortfahren?')) return;
@@ -546,6 +550,7 @@ function renderInstalled() {
   const typeName = { mod: 'Mod', resourcepack: 'Ressourcenpaket', shader: 'Shader' };
   let html = '';
   if (p.novara) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Granit Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="tag acc">Automatisch</span></div>`;
+  if (p.novara && p.voiceChat !== false) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Simple Voice Chat</b><p>Sprachchat – Taste V. Granit zeigt an, wer gerade spricht.</p></div><span class="tag acc">Automatisch</span></div>`;
   if (p.performance) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>FPS-Paket</b><p>Fabric API, Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu</p></div><span class="tag acc">Automatisch</span></div>`;
   html += mods.map((m) => `
     <div class="item">
@@ -836,17 +841,26 @@ async function renderCosmetics() {
     return;
   }
   const canSelect = !!state.account || !!granitData;
+  const slotAtStart = cosmSlot;
   $('#cosm-hint').textContent = canSelect
     ? 'Klick zum Anprobieren, dann anlegen oder mit Coins kaufen – alle Granit-Spieler sehen deine Auswahl.'
     : 'Klick zum Anprobieren. Zum Kaufen und Anlegen melde dich an oder starte einmal das Spiel mit Granit.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
+  if (cosmSlot !== slotAtStart) return; // inzwischen anderer Reiter
   const own = wornCosmetics(false)[cosmSlot] || '';
   const key = SLOT_KEY[cosmSlot];
   $('#cosm-count').textContent = `${(overview.catalog[key] || []).length} verfügbar`;
   const shopCat = granitData && granitData.shop.categories ? granitData.shop.categories.find((c) => c.id === key) : null;
   const shopInfo = {};
   if (shopCat) for (const it of shopCat.items) shopInfo[it.id] = it;
-  const items = cosmSlot === 'emote' ? emoteItems() : [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
+  let items = cosmSlot === 'emote' ? emoteItems() : [{ id: '', name: 'Nichts' }, ...(overview.catalog[key] || [])];
+  $('#own-capes').classList.toggle('hidden', cosmSlot !== 'cape' || !canSelect);
+  if (cosmSlot === 'cape' && canSelect) {
+    if (myCapes === null) await loadMyCapes();
+    if (cosmSlot !== slotAtStart) return; // inzwischen anderer Reiter
+    const approved = (myCapes || []).filter((x) => x.status === 'approved' && !items.some((i) => i.id === x.id));
+    items = [items[0], ...approved.map((x) => ({ id: x.id, name: x.title, own: true })), ...items.slice(1)];
+  }
   if (cosmSlot === 'emote') $('#cosm-count').textContent = `${items.length} Emotes`;
   const prev = cosmPreview && cosmPreview.slot === cosmSlot ? cosmPreview.id || '' : null;
   $('#cosm-grid').innerHTML = items.map((it) => {
@@ -860,7 +874,7 @@ async function renderCosmetics() {
     const price = locked ? (info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
     const cls = [it.id === own && canSelect && cosmSlot !== 'emote' ? 'selected' : '', locked ? 'locked' : '', prev !== null && prev === it.id ? 'previewing' : ''].join(' ');
     return `<button class="citem ${cls}" data-id="${esc(it.id)}" title="Anprobieren">
-      ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}</button>`;
+      ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}${it.own ? '<small>Eigenes</small>' : ''}</button>`;
   }).join('');
   $$('#cosm-grid canvas[data-cape]').forEach(drawCapePreview);
   if (!renderCosmetics._quiet) stagger('#cosm-grid .citem');
@@ -1208,7 +1222,7 @@ $('#bg-change').onclick = () => guard(pickBackground);
 function renderDiscord() {
   const d = state.settings.discord;
   $('#discord-box').innerHTML = d
-    ? `<div class="acc-row"><img src="${esc(d.avatar || 'icon.png')}" alt="" style="border-radius:50%;image-rendering:auto"><div><b>${esc(d.name)}</b><div class="muted">@${esc(d.username || '')}${d.linked ? ' • mit Novara verknüpft' : ''}</div></div></div><button class="btn" id="dc-logout">Discord trennen</button>`
+    ? `<div class="acc-row"><img src="${esc(d.avatar || 'icon.png')}" alt="" style="border-radius:50%;image-rendering:auto"><div><b>${esc(d.name)}</b><div class="muted">@${esc(d.username || '')}${d.linked ? ' • mit Granit verknüpft' : ''}</div></div></div><button class="btn" id="dc-logout">Discord trennen</button>`
     : `<p class="muted">Verbinde dein Discord-Konto, damit Freunde sehen, dass du Granit spielst.</p><div class="row"><button class="btn discord" id="dc-login"><svg><use href="#i-discord"/></svg>Mit Discord anmelden</button></div>`;
   const li = $('#dc-login');
   if (li) li.onclick = () => guard(async () => {
@@ -1224,6 +1238,40 @@ function renderDiscord() {
   if (lo) lo.onclick = () => guard(async () => { await api.discord.logout(); state.settings.discord = null; renderDiscord(); renderAccount(); });
 }
 $('#set-discordRpc').addEventListener('change', async () => { await saveSettingsFromForm(); api.discord.presence(); });
+
+// Discord-Server: /verify-Code eingeben -> Rollen werden verknuepft
+const DC_ROLE = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter', vip: 'VIP', creator: 'Creator' };
+async function renderDcVerify() {
+  const box = $('#dc-verify');
+  if (!box) return;
+  let st = null;
+  try { st = await api.granit('GET', '/api/me/discord'); } catch { st = null; }
+  if (!st) { box.innerHTML = '<p class="muted small">Melde dich an, um deinen Discord-Server-Rang zu verknüpfen.</p>'; return; }
+  const roles = ['Verifiziert', ...(st.roles || []).map((r) => DC_ROLE[r]).filter(Boolean)];
+  box.innerHTML = st.discord
+    ? `<div class="dc-ok"><b>Granit-Discord verknüpft</b><span class="muted small">als ${esc(st.discord.name)} · Rollen: ${roles.map(esc).join(', ')}</span></div><button class="btn ghost" id="dcv-unlink">Trennen</button>`
+    : `<div class="dc-ok"><b>Rollen auf dem Granit-Discord</b><span class="muted small">Schreib im Discord <code>/verify</code> und gib den Code hier ein – dann bekommst du automatisch deine Rollen.</span></div>
+       <input id="dcv-code" class="field" maxlength="7" placeholder="CODE" spellcheck="false" style="text-transform:uppercase;width:120px;letter-spacing:2px">
+       <button class="btn primary" id="dcv-go">Verknüpfen</button>`;
+  const go = $('#dcv-go');
+  if (go) {
+    const send = () => guard(async () => {
+      const code = $('#dcv-code').value.trim();
+      if (code.length < 6) { toast('Der Code hat 6 Zeichen', true); return; }
+      const r = await api.granit('POST', '/api/me/discord', { code });
+      toast(`Discord verknüpft (${r.discord.name}) – deine Rollen kommen gleich.`);
+      renderDcVerify();
+    });
+    go.onclick = send;
+    $('#dcv-code').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+  }
+  const un = $('#dcv-unlink');
+  if (un) un.onclick = () => guard(async () => {
+    if (!(await ask('Discord-Verknüpfung trennen? Deine Rollen auf dem Server werden entfernt.', 'Trennen', 'Trennen?'))) return;
+    await api.granit('DELETE', '/api/me/discord');
+    toast('Getrennt.'); renderDcVerify();
+  });
+}
 
 // ---------------- Einstellungen ----------------
 function fillSettings() {
@@ -1495,7 +1543,9 @@ async function renderAdmin() {
   $('#team-news').classList.toggle('hidden', teamTab !== 'news');
   $('#team-mods').classList.toggle('hidden', teamTab !== 'mods');
   $('#team-creators').classList.toggle('hidden', teamTab !== 'creators');
+  $('#team-capes').classList.toggle('hidden', teamTab !== 'capes');
   if (teamTab === 'players') return loadTeamUsers();
+  if (teamTab === 'capes') return loadTeamCapes();
   if (teamTab === 'news') return renderNewsAdmin();
   if (teamTab === 'creators') return loadCreators();
   return loadTeamMods();
@@ -1792,3 +1842,122 @@ $('#cr-save').onclick = () => guard(async () => {
   toast(crEditing ? 'Gespeichert.' : `Creator-Code ${body.code} angelegt.`);
   resetCreatorForm(); loadCreators();
 });
+
+
+// ---------------- Eigene Capes (Upload) ----------------
+let myCapes = null;
+const CAPE_STATUS = { pending: 'Wird geprüft', approved: 'Freigegeben', rejected: 'Abgelehnt' };
+async function loadMyCapes() {
+  try { myCapes = (await api.granit('GET', '/api/me/capes')).uploads || []; } catch { myCapes = []; }
+  renderMyCapes();
+}
+function renderMyCapes() {
+  const list = myCapes || [];
+  $('#oc-list').innerHTML = list.length ? list.map((x) => `
+    <div class="oc-row ${x.status}">
+      ${x.image ? `<canvas class="cape" width="10" height="16" data-cape="${x.image}"></canvas>` : '<div class="cape"></div>'}
+      <div class="oc-main"><b>${esc(x.title)}</b><span class="oc-st">${CAPE_STATUS[x.status] || x.status}${x.status === 'rejected' && x.reason ? ': ' + esc(x.reason) : ''}</span></div>
+      <button class="btn ghost" data-oc-del="${esc(x.id)}" title="Löschen"><svg><use href="#i-trash"/></svg></button>
+    </div>`).join('') : '<p class="muted small">Noch keine eigenen Capes.</p>';
+  $$('#oc-list canvas[data-cape]').forEach(drawCapePreview);
+  $$('[data-oc-del]').forEach((b) => { b.onclick = () => guard(async () => {
+    if (!(await ask('Dieses Cape löschen?', 'Löschen', 'Cape löschen?'))) return;
+    await api.granit('DELETE', '/api/me/capes/' + b.dataset.ocDel);
+    toast('Gelöscht.'); myCapes = null; ownCosmetics = null; renderCosmetics();
+  }); });
+}
+function readPng(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || file.type !== 'image/png') return reject(new Error('Bitte eine PNG-Datei wählen'));
+    if (file.size > 1024 * 1024) return reject(new Error('Die Datei ist zu groß (max. 1 MB)'));
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const ok = [64, 128, 256, 512, 1024].includes(img.width) && img.height === img.width / 2;
+        if (!ok) return reject(new Error(`Falsche Größe ${img.width}×${img.height} – erlaubt: 64×32, 128×64, 256×128, 512×256, 1024×512`));
+        resolve(fr.result);
+      };
+      img.onerror = () => reject(new Error('Das Bild lässt sich nicht öffnen'));
+      img.src = fr.result;
+    };
+    fr.onerror = () => reject(new Error('Datei konnte nicht gelesen werden'));
+    fr.readAsDataURL(file);
+  });
+}
+$('#oc-upload').onclick = () => {
+  if ($('#oc-title').value.trim().length < 2) { toast('Gib dem Cape zuerst einen Namen', true); $('#oc-title').focus(); return; }
+  $('#oc-file').value = ''; $('#oc-file').click();
+};
+$('#oc-file').onchange = () => guard(async () => {
+  const png = await readPng($('#oc-file').files[0]);
+  const r = await api.granit('POST', '/api/me/capes', { title: $('#oc-title').value.trim(), png });
+  $('#oc-title').value = '';
+  toast(r.message || 'Hochgeladen – das Team prüft es.');
+  await loadMyCapes();
+});
+
+// ---------------- Team: Capes pruefen ----------------
+async function loadTeamCapes() {
+  const r = await guard(() => api.team('GET', '/api/admin/capes'));
+  if (!r) return;
+  const pending = r.pending || [];
+  $('#tc-badge').textContent = pending.length; $('#tc-badge').classList.toggle('hidden', !pending.length);
+  $('#tc-pending').innerHTML = pending.length ? pending.map((x) => `
+    <div class="tc-item">
+      <div class="tc-imgs"><canvas class="cape big" width="10" height="16" data-cape="${x.image}"></canvas><img class="tc-full" src="${x.image}" alt=""></div>
+      <b>${esc(x.title)}</b><span class="muted small">von ${esc(x.name)} · ${x.w}×${x.h} · ${new Date(x.at).toLocaleString('de-DE')}</span>
+      <input class="field" data-tc-reason="${esc(x.id)}" maxlength="120" placeholder="Grund bei Ablehnung (optional)">
+      <div class="row"><button class="btn" data-tc-no="${esc(x.id)}">Ablehnen</button><button class="btn primary" data-tc-ok="${esc(x.id)}">Freigeben</button></div>
+    </div>`).join('') : '<p class="muted">Nichts zu prüfen.</p>';
+  $$('#tc-pending canvas[data-cape]').forEach(drawCapePreview);
+  $('#tc-recent').innerHTML = (r.recent || []).map((x) => `<div class="tc-rec ${x.status}"><b>${esc(x.title)}</b><span class="muted small">${esc(x.name)} · ${CAPE_STATUS[x.status]}${x.by ? ' von ' + esc(x.by) : ''}${x.reason ? ' – ' + esc(x.reason) : ''}</span></div>`).join('') || '<p class="muted small">Noch nichts.</p>';
+  const decide = (id, action) => guard(async () => {
+    const reason = ($(`[data-tc-reason="${id}"]`) || {}).value || '';
+    await api.team('POST', '/api/admin/capes/' + id, { action, reason });
+    toast(action === 'approve' ? 'Freigegeben.' : 'Abgelehnt.'); loadTeamCapes();
+  });
+  $$('[data-tc-ok]').forEach((b) => { b.onclick = () => decide(b.dataset.tcOk, 'approve'); });
+  $$('[data-tc-no]').forEach((b) => { b.onclick = () => decide(b.dataset.tcNo, 'reject'); });
+}
+
+
+// ---------------- Bestenliste ----------------
+let lbTab = 'coins', lbData = null;
+const LB_UNIT = {
+  coins: (x) => `${fmtNum(x.coins)} Coins`,
+  playtime: (x) => { const h = Math.floor(x.playMs / 3600000), m = Math.floor((x.playMs % 3600000) / 60000); return h ? `${fmtNum(h)} Std ${m} Min` : `${m} Min`; },
+  streak: (x) => `${x.streak} ${x.streak === 1 ? 'Tag' : 'Tage'} am Stück`,
+};
+$$('#lb-tabs .tab').forEach((t) => t.addEventListener('click', () => {
+  lbTab = t.dataset.lb;
+  $$('#lb-tabs .tab').forEach((x) => x.classList.toggle('active', x === t));
+  renderLeaders();
+}));
+async function loadLeaders() {
+  try { lbData = await api.granit('GET', '/api/leaderboard'); }
+  catch (e) { lbData = null; $('#lb-list').innerHTML = `<p class="muted">${esc(e.message || 'Bestenliste gerade nicht erreichbar')}</p>`; $('#lb-podium').innerHTML = ''; return; }
+  renderLeaders();
+}
+function renderLeaders() {
+  if (!lbData) return;
+  const b = lbData[lbTab] || { top: [] };
+  const val = LB_UNIT[lbTab];
+  const myId = state.account && state.account.uuid ? state.account.uuid.replace(/-/g, '') : '';
+  const isMe = (x) => myId && x.uuid.replace(/-/g, '') === myId;
+  const tag = (x) => `${x.role ? '<span class="lb-role">Team</span>' : ''}${x.vip ? '<span class="lb-vip">VIP</span>' : ''}`;
+  $('#lb-sub').textContent = b.total ? `${b.total} Spieler in dieser Wertung` : 'Noch niemand in dieser Wertung.';
+  const podium = b.top.slice(0, 3);
+  const order = [podium[1], podium[0], podium[2]].filter(Boolean);
+  $('#lb-podium').innerHTML = order.map((x) => `
+    <div class="lb-pod p${x.rank} ${isMe(x) ? 'me' : ''}">
+      <img src="https://mc-heads.net/avatar/${esc(x.uuid)}/56" alt="">
+      <b>${esc(x.name)}</b>${tag(x)}<span>${val(x)}</span><div class="lb-step">${x.rank}</div>
+    </div>`).join('');
+  $('#lb-list').innerHTML = b.top.slice(3).map((x) => `
+    <div class="lb-row ${isMe(x) ? 'me' : ''}"><span class="lb-rank">${x.rank}</span><img src="https://mc-heads.net/avatar/${esc(x.uuid)}/24" alt=""><b>${esc(x.name)}</b>${tag(x)}<span class="lb-val">${val(x)}</span></div>`).join('');
+  const me = b.me;
+  $('#lb-me').classList.toggle('hidden', !me || me.rank <= 25);
+  if (me && me.rank > 25) $('#lb-me').innerHTML = `<div class="lb-row me"><span class="lb-rank">${me.rank}</span><img src="https://mc-heads.net/avatar/${esc(me.uuid)}/24" alt=""><b>${esc(me.name)} (du)</b><span class="lb-val">${val(me)}</span></div>`;
+  stagger('#lb-list .lb-row');
+}

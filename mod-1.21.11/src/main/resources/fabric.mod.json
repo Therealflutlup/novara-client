@@ -10,9 +10,11 @@
   "icon": "assets/novara/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["de.flutlup.novara.NovaraClient"]
+    "client": ["de.flutlup.novara.NovaraClient"],
+    "voicechat": ["de.flutlup.novara.voice.GranitVoicePlugin"]
   },
   "mixins": ["novara.mixins.json"],
+  "suggests": { "voicechat": "*" },
   "depends": {
     "fabricloader": ">=0.17.0",
     "minecraft": "~1.21.11",

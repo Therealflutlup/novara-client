@@ -45,3 +45,6 @@ tasks.register('dumpCp') {
     def files = sourceSets.main.compileClasspath
     doLast { file('cp.txt').text = files.files.join('\n') }
 }
+
+// Simple-Voice-Chat-Schnittstellen nur zum Kompilieren – die echten liefert die Voice-Chat-Mod
+tasks.withType(Jar).configureEach { exclude 'de/maxhenkel/**' }

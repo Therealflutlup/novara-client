@@ -65,6 +65,18 @@ async function ensure(profile, backendUrl, progress = () => {}, opts = {}) {
         problems.push(`Granit Client: ${e.message}`);
       }
     }
+    // Simple Voice Chat (Granit zeigt an, wer spricht) – abschaltbar im Profil
+    if (profile.voiceChat !== false && !(profile.mods || []).some((m) => m.slug === 'simple-voice-chat')) {
+      progress('Voice-Chat wird geprüft …');
+      try {
+        const info = await modrinth.resolveVersion('simple-voice-chat', profile.version, 'fabric');
+        await download(info.url, path.join(modsDir, info.filename), info.sha1);
+        next.files.__voice = info.filename;
+      } catch (e) {
+        if (manifest.files.__voice && fs.existsSync(path.join(modsDir, manifest.files.__voice))) next.files.__voice = manifest.files.__voice;
+        else console.warn('[voice] Simple Voice Chat nicht verfügbar:', e.message);
+      }
+    }
     // Backend-Adresse fuer die Mod hinterlegen (wird nirgends angezeigt)
     const cfgFile = path.join(dir, 'config', 'novara', 'config.json');
     const cfg = await readJson(cfgFile, {});

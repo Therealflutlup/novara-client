@@ -20,6 +20,9 @@
     "PlayerEntityModelMixin",
     "OwnNametagMixin",
     "CapeMixin",
+    "HighlightMixin",
+    "HighlightColorMixin",
+    "ScoreboardMixin",
     "ArmorStandRendererMixin",
     "ArmorStandModelMixin",
     "ArmorStandStateMixin"

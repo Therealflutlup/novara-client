@@ -5,6 +5,7 @@
 //   GUILD_ID=...           ID deines Discord-Servers (Rechtsklick auf den Server -> ID kopieren)
 //   BACKEND_URL=http://127.0.0.1:8787
 //   WEBSITE_URL=https://granit-client.de
+//   BOT_KEY_FILE=~/novara-backend/.bot_key   (optional, wird sonst automatisch gefunden)
 const fs = require('fs');
 const path = require('path');
 const {
@@ -44,19 +45,45 @@ async function backend(p) {
   return r.json();
 }
 
+// Schluessel fuer /verify und Rollen – legt das Backend in ~/novara-backend/.bot_key ab
+function botKey() {
+  if (process.env.BOT_KEY) return process.env.BOT_KEY;
+  const files = [process.env.BOT_KEY_FILE, path.join(require('os').homedir(), 'novara-backend', '.bot_key')].filter(Boolean);
+  for (const f of files) { try { const k = fs.readFileSync(f, 'utf8').trim(); if (k) return k; } catch { /* weiter */ } }
+  return '';
+}
+async function botApi(method, p, body) {
+  const key = botKey();
+  if (!key) throw new Error('Kein Bot-Schlüssel gefunden (~/novara-backend/.bot_key) – Backend neu einrichten');
+  const r = await fetch(BACKEND + p, { method, headers: { 'X-Granit-Bot': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Backend ${r.status}`);
+  return j;
+}
+
 // ---------- Server-Aufbau ----------
+// Reihenfolge = Rangfolge (oben = hoechste Rolle)
 const ROLES = [
-  { name: 'Team', color: 0xE5484D, hoist: true },
+  { name: 'Inhaber', color: 0xFF4D4D, hoist: true },
+  { name: 'Admin', color: 0xE5484D, hoist: true },
+  { name: 'Moderator', color: 0x3B82F6, hoist: true },
+  { name: 'Supporter', color: 0x22C55E, hoist: true },
+  { name: 'Team', color: 0xE8833A, hoist: false },
   { name: 'Creator', color: 0xC084FC, hoist: true },
   { name: 'VIP', color: 0xFFC94A, hoist: true },
+  { name: 'Verifiziert', color: 0x5EEAD4, hoist: false },
   { name: 'Spieler', color: 0x3DDC84, hoist: false },
 ];
+// Backend-Rolle -> Discord-Rollen
+const ROLE_MAP = { owner: ['Inhaber', 'Team'], admin: ['Admin', 'Team'], mod: ['Moderator', 'Team'], supporter: ['Supporter', 'Team'], vip: ['VIP'], creator: ['Creator'] };
+const MANAGED = ['Inhaber', 'Admin', 'Moderator', 'Supporter', 'Team', 'Creator', 'VIP', 'Verifiziert'];
 const LAYOUT = [
   { category: 'Info', channels: [
     { name: 'willkommen', readOnly: true, topic: 'Schön, dass du da bist.' },
     { name: 'regeln', readOnly: true, topic: 'Bitte einmal lesen.' },
     { name: 'ankündigungen', readOnly: true, topic: 'Neue Versionen und News aus dem Launcher.' },
     { name: 'download', readOnly: true, topic: `Granit gibt es auf ${WEBSITE}` },
+    { name: 'verifizieren', topic: 'Schreib /verify und gib den Code im Launcher ein.' },
   ] },
   { category: 'Community', channels: [
     { name: 'chat' },
@@ -95,6 +122,11 @@ async function setupGuild(guild) {
     if (!role) { role = await guild.roles.create({ name: r.name, color: r.color, hoist: r.hoist, reason: 'Granit-Einrichtung' }); log.push(`Rolle ${r.name}`); }
     roles[r.name] = role;
   }
+  // Rollen sortieren (unter der Bot-Rolle, in der Reihenfolge von ROLES)
+  try {
+    const top = guild.members.me.roles.highest.position;
+    await guild.roles.setPositions(ROLES.map((r, i) => ({ role: roles[r.name].id, position: Math.max(1, top - 1 - i) })));
+  } catch (e) { log.push('(Rollen-Reihenfolge bitte von Hand: Bot-Rolle ganz nach oben ziehen)'); }
   await guild.channels.fetch();
   const everyone = guild.roles.everyone;
   for (const group of LAYOUT) {
@@ -126,6 +158,8 @@ async function setupGuild(guild) {
   await post('download', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Granit Client')
     .setDescription('Launcher für Windows mit Granit für 1.21.4, 1.21.11 und 26.3 – Module, Cosmetics, Emotes, Freunde und Welten teilen.')],
   components: [linkRow()] });
+  await post('verifizieren', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Discord mit Granit verknüpfen')
+    .setDescription('1. Schreib hier **/verify** – du bekommst einen Code, den nur du siehst.\n2. Öffne den Granit Launcher → **Einstellungen → Discord** und gib den Code ein.\n3. Fertig: Du bekommst automatisch deine Rollen (VIP, Creator, Team …).')] });
   await post('willkommen', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Willkommen bei Granit')
     .setDescription(`Hol dir den Launcher auf ${WEBSITE}, lies kurz #regeln und schau in #chat vorbei.`)], components: [linkRow()] });
   return log;
@@ -142,6 +176,7 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('news').setDescription('Die letzten Granit-News'),
   new SlashCommandBuilder().setName('creator').setDescription('Infos zu einem Creator-Code')
     .addStringOption((o) => o.setName('code').setDescription('Der Code').setRequired(true)),
+  new SlashCommandBuilder().setName('verify').setDescription('Discord mit deinem Granit-Konto verknüpfen'),
   new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 ].map((c) => c.toJSON());
@@ -156,6 +191,9 @@ client.once('clientReady', async () => {
   } catch (e) { console.error('[bot] Befehle:', e.message); }
   tick();
   setInterval(tick, 60_000);
+  if (!botKey()) console.warn('[bot] Kein Bot-Schlüssel gefunden – /verify geht erst nach dem Backend-Update (setup.sh)');
+  setTimeout(syncAll, 5000);
+  setInterval(syncAll, 120_000);
 });
 
 client.on('interactionCreate', async (it) => {
@@ -178,6 +216,14 @@ client.on('interactionCreate', async (it) => {
       if (!r || r.error) return it.reply({ content: `Den Code **${code}** gibt es nicht.`, ephemeral: true });
       return it.reply(`**${r.code}** gehört zu **${r.name}** – ${r.discount} % Rabatt auf alles im Shop. Eingeben: Launcher → Shop → Creator-Code.`);
     }
+    if (it.commandName === 'verify') {
+      await it.deferReply({ ephemeral: true });
+      const r = await botApi('POST', '/api/discord/bot/code', { discordId: it.user.id, discordName: it.user.globalName || it.user.username });
+      await it.editReply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`Dein Code: ${r.code}`)
+        .setDescription(`Öffne den **Granit Launcher → Einstellungen → Discord** und gib den Code dort ein.\nDer Code gilt 10 Minuten.${r.linkedTo ? `\n\nDieser Discord ist schon mit **${r.linkedTo}** verknüpft – mit dem neuen Code wechselst du das Konto.` : ''}`)] });
+      waitForLink(it, r.code);
+      return;
+    }
     if (it.commandName === 'einrichten') {
       if (!it.memberPermissions.has(PermissionFlagsBits.Administrator)) return it.reply({ content: 'Nur für Admins.', ephemeral: true });
       await it.deferReply({ ephemeral: true });
@@ -191,13 +237,71 @@ client.on('interactionCreate', async (it) => {
   }
 });
 
+// Nach /verify alle 4 s nachsehen, ob der Code im Launcher eingegeben wurde
+function waitForLink(it, code) {
+  const started = Date.now();
+  const t = setInterval(async () => {
+    if (Date.now() - started > 10 * 60 * 1000) { clearInterval(t); return; }
+    const r = await botApi('GET', '/api/discord/bot/code/' + code).catch(() => null);
+    if (!r || r.status === 'waiting') return;
+    clearInterval(t);
+    if (r.status !== 'linked') return;
+    const member = await it.guild.members.fetch(it.user.id).catch(() => null);
+    if (member) await applyRoles(member, r.roles || [], true).catch((e) => console.error('[bot] Rollen:', e.message));
+    it.followUp({ content: `Verknüpft mit **${r.name || 'deinem Granit-Konto'}**. Deine Rollen sind gesetzt.`, ephemeral: true }).catch(() => {});
+  }, 4000);
+}
+
+// Rollen eines Mitglieds an das Granit-Konto anpassen (nur die Rollen, die der Bot verwaltet)
+async function applyRoles(member, backendRoles, linked) {
+  const want = new Set(linked ? ['Verifiziert'] : []);
+  for (const r of backendRoles) for (const n of ROLE_MAP[r] || []) want.add(n);
+  const add = [], remove = [];
+  for (const name of MANAGED) {
+    const role = member.guild.roles.cache.find((x) => x.name === name);
+    if (!role || !role.editable) continue;
+    const has = member.roles.cache.has(role.id);
+    if (want.has(name) && !has) add.push(role);
+    if (!want.has(name) && has) remove.push(role);
+  }
+  if (add.length) await member.roles.add(add, 'Granit-Konto');
+  if (remove.length) await member.roles.remove(remove, 'Granit-Konto');
+  return add.length + remove.length;
+}
+
+// Alle 2 Minuten: Rollen aller Mitglieder mit dem Backend abgleichen
+let syncing = false;
+async function syncAll() {
+  if (syncing) return;
+  syncing = true;
+  try {
+    const guild = client.guilds.cache.get(GUILD_ID);
+    if (!guild) return;
+    const { links } = await botApi('GET', '/api/discord/bot/links');
+    const byId = new Map(links.map((l) => [l.discordId, l]));
+    const members = await guild.members.fetch();
+    let changed = 0;
+    for (const m of members.values()) {
+      if (m.user.bot) continue;
+      const l = byId.get(m.id);
+      const managedHas = m.roles.cache.some((r) => MANAGED.includes(r.name));
+      if (!l && !managedHas) continue;
+      // Team-Rollen, die jemand von Hand bekommen hat und der kein Granit-Konto verknuepft hat, nicht anfassen
+      if (!l && !m.roles.cache.some((r) => r.name === 'Verifiziert')) continue;
+      changed += await applyRoles(m, l ? l.roles : [], !!l).catch(() => 0);
+    }
+    if (changed) console.log(`[bot] Rollen abgeglichen (${changed} Änderungen)`);
+  } catch (e) { console.error('[bot] Rollen-Abgleich:', e.message); }
+  finally { syncing = false; }
+}
+
 // Neue Mitglieder: Rolle "Spieler" und Begrüßung
 client.on('guildMemberAdd', async (m) => {
   if (m.guild.id !== GUILD_ID) return;
   const role = m.guild.roles.cache.find((r) => r.name === 'Spieler');
   if (role) m.roles.add(role).catch(() => {});
   const ch = m.guild.channels.cache.find((c) => c.name === 'willkommen' && c.type === ChannelType.GuildText);
-  if (ch) ch.send(`Willkommen, ${m}! Den Launcher gibt es auf ${WEBSITE}.`).catch(() => {});
+  if (ch) ch.send(`Willkommen, ${m}! Den Launcher gibt es auf ${WEBSITE}. Verknüpfe dein Granit-Konto mit /verify.`).catch(() => {});
 });
 
 // Jede Minute: Status mit Online-Zahl, neue News und Versionen posten

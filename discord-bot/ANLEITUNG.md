@@ -28,3 +28,13 @@ Auf deinem Discord-Server `/einrichten` schreiben. Der Bot legt an:
 - Status „X Spieler online“ (Spiel und Launcher)
 - Neue News aus dem Launcher landen automatisch in #ankündigungen
 - Befehle: `/online`, `/download`, `/news`, `/creator CODE`
+
+## Neu in 1.1: /verify und Rollen
+
+1. Bot neu einrichten: `bash setup.sh` (die `.env` bleibt erhalten).
+2. Im Discord **/einrichten** einmal ausführen – legt die Rollen **Inhaber, Admin, Moderator, Supporter, Team, Creator, VIP, Verifiziert** und den Kanal **#verifizieren** an.
+3. Server-Einstellungen → Rollen: die **Bot-Rolle ganz nach oben** ziehen (sonst darf der Bot die Rollen nicht vergeben). Der Bot braucht die Berechtigung **Rollen verwalten**.
+4. Spieler schreiben **/verify**, bekommen einen Code und geben ihn im Launcher unter **Einstellungen → Discord** ein.
+
+Die Rollen kommen aus dem Granit-Konto: Team-Rang (Launcher → Team → Rolle), VIP und Creator-Code. Der Bot gleicht sie alle 2 Minuten ab – wer im Launcher trennt, verliert die Rollen wieder.
+Der Schlüssel zwischen Bot und Backend liegt automatisch in `~/novara-backend/.bot_key` – du musst nichts eintippen.

@@ -370,7 +370,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods)$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord)$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -710,7 +710,7 @@ async function teamHeaders() {
   if (key) return { Authorization: `Bearer ${key}` };
   return { Authorization: `Bearer ${await granitToken()}` };
 }
-const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|creators(\/[A-Z0-9_-]+)?|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
+const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|creators(\/[A-Z0-9_-]+)?|capes(\/u-[a-z0-9]+)?|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
 handle('team:call', async (method, p, body) => {
   if (!TEAM_PATHS.test(p) || !['GET', 'POST', 'DELETE'].includes(method)) throw new Error('Nicht erlaubt: ' + p);
   const opts = { method, headers: { ...(await teamHeaders()), 'Content-Type': 'application/json' } };
