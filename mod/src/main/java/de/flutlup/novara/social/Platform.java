@@ -27,13 +27,35 @@ public final class Platform {
         return d == null ? null : d.address;
     }
 
+    private static volatile String pendingJoin;
+    private static long pendingSince;
+
+    /** Einem Server beitreten. Laeuft gerade eine (Einzelspieler-)Welt, wird sie erst sauber gespeichert und geschlossen. */
     public static void joinServer(String address) {
         MinecraftClient m = mc();
         m.execute(() -> {
+            if (m.world == null && !m.isIntegratedServerRunning()) { connect(address); return; }
+            pendingJoin = address;
+            pendingSince = System.currentTimeMillis();
             if (m.world != null) m.disconnect(new TitleScreen());
-            TitleScreen title = new TitleScreen();
-            ConnectScreen.connect(title, m, ServerAddress.parse(address), new ServerInfo(address, address, ServerInfo.ServerType.OTHER), false, null);
         });
+    }
+
+    /** Jeden Tick: wartet, bis die alte Welt komplett zu ist, und verbindet dann. */
+    public static void tick() {
+        String a = pendingJoin;
+        if (a == null) return;
+        MinecraftClient m = mc();
+        boolean closed = m.world == null && (m.getServer() == null || m.getServer().isStopped());
+        if (closed || System.currentTimeMillis() - pendingSince > 30_000) {
+            pendingJoin = null;
+            connect(a);
+        }
+    }
+
+    private static void connect(String address) {
+        MinecraftClient m = mc();
+        ConnectScreen.connect(new TitleScreen(), m, ServerAddress.parse(address), new ServerInfo(address, address, ServerInfo.ServerType.OTHER), false, null);
     }
 
     // ---- Welt fuer Freunde oeffnen ----

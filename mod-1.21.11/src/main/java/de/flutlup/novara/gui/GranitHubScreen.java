@@ -18,7 +18,8 @@ public class GranitHubScreen extends GranitScreen {
 
     @Override
     protected void init() {
-        layout(400, Math.max(244, 32 + (tiles().size() + 2) / 3 * 50 + 26));
+        int n = tiles().size(), cols = n > 9 ? 4 : 3;
+        layout(n > 9 ? 440 : 400, 32 + (n + cols - 1) / cols * 50 + 26);
         Granit.refreshMe(null);
         Granit.refreshFriends(null);
     }
@@ -49,7 +50,7 @@ public class GranitHubScreen extends GranitScreen {
     protected void drawPanel(DrawContext ctx, int mx, int my) {
         header(ctx, mx, my);
         List<Tile> list = tiles();
-        int cols = 3, gap = 6;
+        int cols = list.size() > 9 ? 4 : 3, gap = 6;
         int x0 = px + 14, y0 = py + 32;
         int cw = (pw - 28 - gap * (cols - 1)) / cols, ch = 44;
         for (int i = 0; i < list.size(); i++) {
@@ -64,7 +65,8 @@ public class GranitHubScreen extends GranitScreen {
             regions.add(new Region(x, y, cw, ch, t.open()));
         }
         String hint = "Rechte Shift öffnet direkt die Module";
-        txt(ctx, hint, px + (pw - tw(hint)) / 2, py + ph - 16, 0xFF5A5C63);
+        int rows = (list.size() + cols - 1) / cols;
+        if (y0 + rows * (ch + gap) + 2 <= py + ph - 16) txt(ctx, hint, px + (pw - tw(hint)) / 2, py + ph - 16, 0xFF5A5C63);
     }
 
     private void openVoice() {

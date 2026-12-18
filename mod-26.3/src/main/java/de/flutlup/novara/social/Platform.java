@@ -29,14 +29,35 @@ public final class Platform {
         return d == null ? null : d.ip;
     }
 
-    /** Einem Server beitreten (verlaesst vorher die aktuelle Welt). */
+    private static volatile String pendingJoin;
+    private static long pendingSince;
+
+    /** Einem Server beitreten. Laeuft gerade eine (Einzelspieler-)Welt, wird sie erst sauber gespeichert und geschlossen. */
     public static void joinServer(String address) {
         Minecraft m = mc();
         m.execute(() -> {
-            if (m.level != null) m.disconnectFromWorld(Component.literal("Wechsle Server …"));
-            TitleScreen title = new TitleScreen();
-            ConnectScreen.startConnecting(title, m, ServerAddress.parseString(address), new ServerData(address, address, ServerData.Type.OTHER), false, null);
+            if (m.level == null && !m.hasSingleplayerServer()) { connect(address); return; }
+            pendingJoin = address;
+            pendingSince = System.currentTimeMillis();
+            if (m.level != null) m.disconnectFromWorld(Component.literal("Wechsle in die Welt deines Freundes …"));
         });
+    }
+
+    /** Jeden Tick: wartet, bis die alte Welt komplett zu ist, und verbindet dann. */
+    public static void tick() {
+        String a = pendingJoin;
+        if (a == null) return;
+        Minecraft m = mc();
+        boolean closed = m.level == null && (m.getSingleplayerServer() == null || m.getSingleplayerServer().isStopped());
+        if (closed || System.currentTimeMillis() - pendingSince > 30_000) {
+            pendingJoin = null;
+            connect(a);
+        }
+    }
+
+    private static void connect(String address) {
+        Minecraft m = mc();
+        ConnectScreen.startConnecting(new TitleScreen(), m, ServerAddress.parseString(address), new ServerData(address, address, ServerData.Type.OTHER), false, null);
     }
 
     // ---- Welt fuer Freunde oeffnen ----

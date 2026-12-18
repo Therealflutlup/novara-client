@@ -121,6 +121,12 @@ public class NovaraClient implements ClientModInitializer {
         });
 
         // ESC-Menü: Knopf zum Granit-Menü
+        // Hauptmenue: Knopf zum Granit-Menue
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screen.TitleScreen)) return;
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(net.minecraft.client.gui.widget.ButtonWidget.builder(net.minecraft.text.Text.literal("Granit Client"),
+                    b -> client.setScreen(new de.flutlup.novara.gui.GranitHubScreen(screen))).dimensions(6, 6, 100, 20).build());
+        });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof net.minecraft.client.gui.screen.GameMenuScreen gm) || !gm.shouldShowMenu()) return;
             var widgets = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
@@ -156,6 +162,7 @@ public class NovaraClient implements ClientModInitializer {
         if (!started) return;
         if (mc.world != null && ++standTicks % 20 == 0) de.flutlup.novara.cosmetics.StandManager.tick();
         de.flutlup.novara.util.CombatTracker.tick();
+        de.flutlup.novara.social.Platform.tick();
 
         while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) mc.setScreen(new ClickGuiScreen());
