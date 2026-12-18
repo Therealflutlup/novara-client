@@ -36,7 +36,7 @@ public class RewardsScreen extends GranitScreen {
             card(ctx, cx, y, cw, ch, current && Theme.inside(mx, my, cx, y, cw, ch), border);
             String dl = "Tag " + d;
             txt(ctx, dl, cx + (cw - tw(dl)) / 2, y + 6, done ? Theme.MUTED : Theme.TEXT);
-            String amount = "+" + rewards[d - 1];
+            String amount = ("Zufall".equals(Granit.extra(d)) ? "~" : "+") + rewards[d - 1];
             txtS(ctx, amount, cx + (cw - tw(amount)) / 2, y + 22, done ? Theme.MUTED : d == n ? 0xFFFFD45A : Theme.ACCENT_2);
             String ex = Granit.extra(d);
             if (ex != null) {

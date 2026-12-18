@@ -12,6 +12,7 @@ fi
 
 mkdir -p "$TARGET"
 cp "$DIR/bot.js" "$DIR/package.json" "$TARGET/"
+cp "$DIR"/avatar-*.png "$TARGET/" 2>/dev/null || true
 cd "$TARGET"
 
 if [ ! -f .env ]; then

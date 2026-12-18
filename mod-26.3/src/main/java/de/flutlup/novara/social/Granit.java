@@ -181,6 +181,7 @@ public final class Granit {
                     case "cosmetic" -> "Cosmetic";
                     case "vip" -> "VIP";
                     case "mystery" -> "Box";
+                    case "random" -> "Zufall";
                     default -> "Extra";
                 };
             }

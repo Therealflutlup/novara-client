@@ -215,7 +215,8 @@ function create(ctx) {
     const streak = continues ? u.daily.streak : 0;
     const nextDay = claimedToday ? streak : (streak % DAILY.length) + 1; // 1..7
     const rewards = DAILY.map((c) => (vipActive(u) ? c * 2 : c));
-    const plan = rewards.map((coins, i) => ({ day: i + 1, coins, extra: DAILY_EXTRA[i], extraName: DAILY_EXTRA[i] ? EXTRA_NAMES[DAILY_EXTRA[i]] : null }));
+    // Seit 2.6 zufaellig: Coins schwanken, das Extra wird beim Abholen ausgelost (Tag 7: immer grosse Mystery-Box)
+    const plan = rewards.map((coins, i) => ({ day: i + 1, coins, random: true, extra: i === 6 ? 'mystery' : 'random', extraName: i === 6 ? 'Große Mystery-Box' : 'Überraschung' }));
     return { claimedToday, streak, nextDay, rewards, plan, last: u.daily.lastReward || null };
   }
 
@@ -425,6 +426,43 @@ function create(ctx) {
     return c;
   }
 
+
+  // ---------- Adventskalender (1.–24. Dezember, Zeitzone Berlin) ----------
+  const berlinDate = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); // JJJJ-MM-TT
+  function adventToday() {
+    const [y, m, d] = berlinDate().split('-').map(Number);
+    return { year: y, day: m === 12 && d <= 24 ? d : m === 12 ? 25 : 0 };
+  }
+  const ADVENT_SPECIAL = { 6: 'Nikolaus', 24: 'Heiligabend' };
+  function adventGift(u, uuid, day) {
+    const items = [];
+    if (day === 24) {
+      items.push(giveCoins(u, 2000));
+      items.push(giveCosmetic(u, uuid) || giveCoins(u, 1000));
+      items.push(mysteryBox(u, uuid, true));
+      return items;
+    }
+    if (day === 6) { items.push(giveCoins(u, 600)); items.push(giveEmote(u) || giveCosmetic(u, uuid) || giveCoins(u, 300)); return items; }
+    const r = Math.random();
+    if (day % 6 === 0) items.push(mysteryBox(u, uuid, true));
+    else if (r < 0.35) items.push(giveCoins(u, 150 + Math.floor(Math.random() * 8) * 50));
+    else if (r < 0.55) items.push(mysteryBox(u, uuid, false));
+    else if (r < 0.72) items.push(giveEmote(u) || giveCoins(u, 250));
+    else if (r < 0.92) items.push(giveCosmetic(u, uuid) || giveCoins(u, 400));
+    else items.push(giveVip(u, 1) || giveCoins(u, 400));
+    return items;
+  }
+  function adventState(u) {
+    const { year, day } = adventToday();
+    if (!u.advent || u.advent.year !== year) u.advent = { year, opened: {} };
+    const doors = [];
+    for (let d = 1; d <= 24; d++) {
+      const o = u.advent.opened[d];
+      doors.push({ day: d, opened: !!o, text: o ? o.text : null, open: !o && day >= d && day <= 24, locked: day < d, special: ADVENT_SPECIAL[d] || null });
+    }
+    return { active: day >= 1 && day <= 24, today: day, year, doors, openable: doors.filter((x) => x.open).length };
+  }
+
   async function route(req, res, p) {
     const M = req.method;
     const needUser = () => { const id = auth(req); return id && data.users[id] ? id : null; };
@@ -496,6 +534,28 @@ function create(ctx) {
     }
 
 
+
+
+    if (p === '/api/advent' || p === '/api/advent/open') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      if (M === 'GET' && p === '/api/advent') return send(res, 200, adventState(u)), true;
+      if (M === 'POST' && p === '/api/advent/open') {
+        const b = await readBody(req);
+        const st = adventState(u);
+        const d = Math.round(Number(b.day) || st.today);
+        const door = st.doors.find((x) => x.day === d);
+        if (!st.active || !door) return send(res, 400, { error: 'Der Adventskalender ist nur vom 1. bis 24. Dezember offen' }), true;
+        if (door.opened) return send(res, 400, { error: 'Dieses Türchen ist schon offen' }), true;
+        if (door.locked) return send(res, 400, { error: `Türchen ${d} geht erst am ${d}. Dezember auf` }), true;
+        const items = adventGift(u, id, d);
+        const text = items.map(describe).join(' · ');
+        u.advent.opened[d] = { at: Date.now(), text, items };
+        save();
+        console.log(`[advent] ${u.name} öffnet Türchen ${d}: ${text}`);
+        return send(res, 200, { ok: true, day: d, items, text, coins: u.coins, advent: adventState(u) }), true;
+      }
+    }
 
     // --- Discord-Bot ---
     if (p.startsWith('/api/discord/bot/')) {
@@ -659,14 +719,18 @@ function create(ctx) {
       const st = dailyState(u);
       if (st.claimedToday) return send(res, 400, { error: 'Heute schon abgeholt – morgen gibt es mehr!' }), true;
       const day = st.nextDay;
-      const amount = st.rewards[day - 1];
+      // Zufaellige Tagesbelohnung: 50 % bis 180 % der Coins des Tages, dazu ein ausgelostes Extra
+      const amount = Math.max(50, Math.round((st.rewards[day - 1] * (0.5 + Math.random() * 1.3)) / 10) * 10);
       const items = [giveCoins(u, amount)];
-      const extra = DAILY_EXTRA[day - 1];
       let bonus = null;
-      if (extra === 'emote') bonus = giveEmote(u) || giveCoins(u, 150);
-      else if (extra === 'cosmetic') bonus = giveCosmetic(u, id) || giveCoins(u, 300);
-      else if (extra === 'vip') bonus = giveVip(u, 1) || giveCoins(u, 300);
-      else if (extra === 'mystery') bonus = mysteryBox(u, id, day === 7);
+      const roll = Math.random();
+      if (day === 7) bonus = mysteryBox(u, id, true);
+      else if (roll < 0.40) bonus = null;
+      else if (roll < 0.58) bonus = mysteryBox(u, id, false);
+      else if (roll < 0.74) bonus = giveEmote(u) || giveCoins(u, 150);
+      else if (roll < 0.88) bonus = giveCosmetic(u, id) || giveCoins(u, 300);
+      else if (roll < 0.94) bonus = giveVip(u, 1) || giveCoins(u, 300);
+      else bonus = giveCoins(u, 500 + Math.floor(Math.random() * 6) * 100); // Glückstreffer
       if (bonus) items.push(bonus);
       const text = items.map(describe).join(' · ');
       const prevRun = u.daily.last === today(Date.now() - DAY) ? (u.daily.run || u.daily.streak || 0) : 0;

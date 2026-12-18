@@ -971,18 +971,18 @@ $('#cb-clear').onclick = () => saveCreator('');
 
 // ---------------- Granit-Konto (Coins, Belohnungen, VIP, Freunde) ----------------
 let granitData = null;
-const DAILY_EXTRA_ICON = { emote: '☺', cosmetic: '✦', vip: '★', mystery: '?' };
-const DAILY_EXTRA_SHORT = { emote: 'Emote', cosmetic: 'Cosmetic', vip: 'VIP', mystery: 'Box' };
+const DAILY_EXTRA_ICON = { emote: '☺', cosmetic: '✦', vip: '★', mystery: '?', random: '?' };
+const DAILY_EXTRA_SHORT = { emote: 'Emote', cosmetic: 'Cosmetic', vip: 'VIP', mystery: 'Box', random: 'Zufall' };
 
 /** Kleines Fenster mit dem, was es heute gab (Mystery-Box wird aufgedeckt). */
 function showDailyReward(r) {
-  const bonus = r.items[r.items.length - 1];
+  const bonus = r.items[r.items.length - 1] || { type: 'coins', amount: r.amount };
   const inner = bonus.type === 'mystery' ? bonus.inner : bonus;
   let pic = '';
   if (inner.type === 'emote') pic = `<img src="cosm/emote/${esc(inner.id)}.png" alt="">`;
   else if (inner.type === 'cosmetic' && inner.category !== 'capes') pic = `<img src="cosm/${esc({ hats: 'hat', wings: 'wings', pets: 'pet', auras: 'aura', trails: 'trail' }[inner.category] || '')}/${esc(inner.id)}.png" alt="">`;
   else pic = `<div class="dr-glyph">${inner.type === 'vip' ? '★' : inner.type === 'coins' ? '●' : '✦'}</div>`;
-  const title = bonus.type === 'mystery' ? (bonus.big ? 'Große Mystery-Box!' : 'Mystery-Box!') : `Tag ${r.day}`;
+  const title = r.title || (bonus.type === 'mystery' ? (bonus.big ? 'Große Mystery-Box!' : 'Mystery-Box!') : `Tag ${r.day}`);
   const what = inner.type === 'coins' ? `+${fmtNum(inner.amount)} Coins` : inner.type === 'vip' ? `${inner.days} ${inner.days === 1 ? 'Tag' : 'Tage'} VIP` : inner.type === 'emote' ? `Emote „${inner.name}“` : `${inner.categoryName}: „${inner.name}“`;
   const el = document.createElement('div');
   el.className = 'daily-reward' + (bonus.type === 'mystery' ? ' mystery' : '');
@@ -1000,6 +1000,7 @@ async function loadGranit(render) {
     ]);
     granitData = { me, shop, friends };
     granitError = null;
+    granitData.advent = await api.granit('GET', '/api/advent').catch(() => null);
   } catch (e) {
     granitError = e.message;
   }
@@ -1011,7 +1012,7 @@ async function loadGranit(render) {
 function updateGranitBadge() {
   const b = $('#granit-badge');
   if (!granitData) { b.classList.add('hidden'); return; }
-  const n = (granitData.me.daily && !granitData.me.daily.claimedToday ? 1 : 0) + ((granitData.friends.incoming || []).length);
+  const n = (granitData.me.daily && !granitData.me.daily.claimedToday ? 1 : 0) + ((granitData.friends.incoming || []).length) + (granitData.advent && granitData.advent.active ? granitData.advent.openable : 0);
   b.textContent = n ? String(n) : '';
   b.classList.toggle('hidden', !n);
 }
@@ -1035,6 +1036,7 @@ function renderGranit() {
       <div><b>${me.daily.streak}</b><span class="muted">Tage in Folge</span></div>
       <div><b>${(friends.friends || []).filter((f) => f.online).length}/${(friends.friends || []).length}</b><span class="muted">Freunde online</span></div></div>
     <p class="muted" style="margin-top:12px">Im Spiel: <b>ESC → Granit Client</b> (Freunde, Shop, Welt teilen). Hier im Launcher: Shop und Cosmetics.</p>`;
+  renderAdvent();
   // Tagesbelohnung + Online-Coins
   const d = me.daily;
   const days = d.rewards.map((c, i) => {
@@ -1043,20 +1045,21 @@ function renderGranit() {
     const today = day === d.nextDay && !d.claimedToday;
     const ex = d.plan && d.plan[i] ? d.plan[i].extra : null;
     const exHtml = ex ? `<span class="dex dex-${ex}" title="${esc(d.plan[i].extraName)}">${DAILY_EXTRA_ICON[ex] || '+'}<small>${esc(DAILY_EXTRA_SHORT[ex] || '')}</small></span>` : '';
-    return `<div class="day ${done ? 'done' : ''} ${today ? 'today' : ''} ${day === d.rewards.length ? 'big' : ''}">Tag ${day}<b>+${c}</b>${exHtml}</div>`;
+    const rnd = d.plan && d.plan[i] && d.plan[i].random;
+    return `<div class="day ${done ? 'done' : ''} ${today ? 'today' : ''} ${day === d.rewards.length ? 'big' : ''}" ${rnd ? 'title="Zufällig: etwa die Hälfte bis fast das Doppelte"' : ''}>Tag ${day}<b>${rnd ? '~' : '+'}${c}</b>${exHtml}</div>`;
   }).join('');
   const lastHtml = d.claimedToday && d.last && d.last.text ? `<p class="daily-last">Heute bekommen: <b>${esc(d.last.text)}</b></p>` : '';
   const left = Math.max(0, me.online.stepMs - me.online.progressMs);
   const pct = Math.round(100 * me.online.progressMs / me.online.stepMs);
   $('#g-daily').innerHTML = `<h2>Belohnungen</h2><div class="days">${days}</div>${lastHtml}
-    <button class="btn ${d.claimedToday ? '' : 'primary'}" id="g-claim" ${d.claimedToday ? 'disabled' : ''}>${d.claimedToday ? '✔ Heute abgeholt' : `Tag ${d.nextDay} abholen: +${d.rewards[d.nextDay - 1]} Coins`}</button>
+    <button class="btn ${d.claimedToday ? '' : 'primary'}" id="g-claim" ${d.claimedToday ? 'disabled' : ''}>${d.claimedToday ? '✔ Heute abgeholt' : d.plan && d.plan[0] && d.plan[0].random ? `Tag ${d.nextDay}: Zufallsbelohnung abholen` : `Tag ${d.nextDay} abholen: +${d.rewards[d.nextDay - 1]} Coins`}</button>
     <p class="muted" style="margin-top:12px">Online-Belohnung: alle 30 Minuten im Spiel +${me.online.reward} Coins</p>
     <div class="gbar"><i style="width:${pct}%"></i></div><small class="muted">noch ${Math.ceil(left / 60000)} Minuten Spielzeit bis zu den nächsten Coins</small>`;
   const claim = $('#g-claim');
   if (claim && !d.claimedToday) claim.onclick = () => guard(async () => {
     const r = await api.granit('POST', '/api/daily/claim');
     toast(r.text ? `Tag ${r.day}: ${r.text}` : `+${r.amount} Coins – Tag ${r.day}`);
-    if (r.items && r.items.length > 1) showDailyReward(r);
+    showDailyReward(r);
     ownCosmetics = null;
     await loadGranit(true);
   });
@@ -1960,4 +1963,41 @@ function renderLeaders() {
   $('#lb-me').classList.toggle('hidden', !me || me.rank <= 25);
   if (me && me.rank > 25) $('#lb-me').innerHTML = `<div class="lb-row me"><span class="lb-rank">${me.rank}</span><img src="https://mc-heads.net/avatar/${esc(me.uuid)}/24" alt=""><b>${esc(me.name)} (du)</b><span class="lb-val">${val(me)}</span></div>`;
   stagger('#lb-list .lb-row');
+}
+
+
+// Weihnachtszeit: Logo oben links mit Mütze
+(() => {
+  const d = new Date();
+  if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
+  const img = document.querySelector('.brand img');
+  if (img) img.src = 'icon-xmas.png';
+  document.documentElement.classList.add('xmas');
+})();
+
+
+// ---------------- Adventskalender ----------------
+function renderAdvent() {
+  const box = $('#g-advent');
+  if (!box) return;
+  const a = granitData && granitData.advent;
+  box.classList.toggle('hidden', !a || !a.active);
+  if (!a || !a.active) return;
+  // feste, "zufaellige" Reihenfolge der Tuerchen wie bei einem echten Kalender
+  const order = [7, 19, 3, 14, 22, 1, 10, 17, 5, 24, 12, 8, 20, 2, 15, 9, 23, 4, 13, 18, 6, 11, 21, 16];
+  box.innerHTML = `<h2>🎄 Adventskalender</h2><p class="muted small">${a.openable ? `${a.openable} ${a.openable === 1 ? 'Türchen wartet' : 'Türchen warten'} auf dich` : 'Heute schon geöffnet – morgen geht das nächste auf.'}</p>
+    <div class="advent">${order.map((n) => { const dr = a.doors[n - 1]; return `<button class="adoor ${dr.opened ? 'opened' : ''} ${dr.open ? 'ready' : ''} ${dr.locked ? 'locked' : ''} ${n === 24 ? 'big' : ''}" data-door="${n}" title="${dr.opened ? esc(dr.text || '') : dr.locked ? `Geht am ${n}. Dezember auf` : 'Öffnen!'}">${dr.opened ? '<span class="aopen">✓</span>' : ''}<b>${n}</b>${dr.special && !dr.opened ? `<small>${esc(dr.special)}</small>` : ''}</button>`; }).join('')}</div>`;
+  $$('#g-advent [data-door]').forEach((b) => { b.onclick = () => {
+    const dr = a.doors[Number(b.dataset.door) - 1];
+    if (dr.opened) { toast(`Türchen ${dr.day}: ${dr.text}`); return; }
+    if (dr.locked) { toast(`Türchen ${dr.day} geht erst am ${dr.day}. Dezember auf`, true); return; }
+    guard(async () => {
+      b.classList.add('opening');
+      const r = await api.granit('POST', '/api/advent/open', { day: dr.day });
+      granitData.advent = r.advent;
+      showDailyReward({ day: r.day, amount: (r.items.find((x) => x.type === 'coins') || { amount: 0 }).amount, items: r.items, title: `Türchen ${r.day}` });
+      ownCosmetics = null;
+      await loadGranit(true);
+    });
+  }; });
 }

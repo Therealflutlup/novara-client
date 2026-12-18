@@ -130,14 +130,17 @@ async function getAccount() {
 function send(channel, data) { if (win && !win.isDestroyed()) win.webContents.send(channel, data); }
 function progress(text, fraction) { send('progress', { text, percent: fraction == null ? null : Math.round(fraction * 100) }); }
 
+// Weihnachtszeit (1. Dezember bis 6. Januar): Logo mit Mütze und Schnee
+const XMAS = (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); })();
+const ICON_FILE = XMAS && fs.existsSync(path.join(__dirname, 'icon-xmas.png')) ? 'icon-xmas.png' : 'icon.png';
 function iconDataUrl() {
-  try { return 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); } catch { return null; }
+  try { return 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, ICON_FILE)).toString('base64'); } catch { return null; }
 }
 
 function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 720, minWidth: 960, minHeight: 600, frame: false, backgroundColor: '#0b0b10',
-    icon: path.join(__dirname, 'icon.png'),
+    icon: path.join(__dirname, ICON_FILE),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -370,7 +373,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord)$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open)$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();

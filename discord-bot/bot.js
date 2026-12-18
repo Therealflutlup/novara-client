@@ -191,9 +191,11 @@ client.once('clientReady', async () => {
   } catch (e) { console.error('[bot] Befehle:', e.message); }
   tick();
   setInterval(tick, 60_000);
+  seasonAvatar();
   if (!botKey()) console.warn('[bot] Kein Bot-Schlüssel gefunden – /verify geht erst nach dem Backend-Update (setup.sh)');
   setTimeout(syncAll, 5000);
   setInterval(syncAll, 120_000);
+  setInterval(seasonAvatar, 6 * 60 * 60 * 1000);
 });
 
 client.on('interactionCreate', async (it) => {
@@ -293,6 +295,21 @@ async function syncAll() {
     if (changed) console.log(`[bot] Rollen abgeglichen (${changed} Änderungen)`);
   } catch (e) { console.error('[bot] Rollen-Abgleich:', e.message); }
   finally { syncing = false; }
+}
+
+// Weihnachtszeit (1.12.–6.1.): Bot-Profilbild mit Mütze, danach wieder das normale Logo
+async function seasonAvatar() {
+  const d = new Date();
+  const xmas = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+  const want = xmas ? 'weihnachten' : 'normal';
+  if ((state.avatar || 'normal') === want) return;
+  const file = path.join(__dirname, `avatar-${want}.png`);
+  if (!fs.existsSync(file)) return;
+  try {
+    await client.user.setAvatar(fs.readFileSync(file));
+    state.avatar = want; saveState();
+    console.log(`[bot] Profilbild: ${want}`);
+  } catch (e) { console.warn('[bot] Profilbild ändern ging nicht:', e.message); }
 }
 
 // Neue Mitglieder: Rolle "Spieler" und Begrüßung
