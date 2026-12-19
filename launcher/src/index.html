@@ -83,7 +83,6 @@
         <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
         <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
         <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
-        <button class="nav" data-page="plush"><svg><use href="#i-plush"/></svg>Plüschis &amp; Gürtel</button>
         <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
         <button class="nav" data-page="chat"><svg><use href="#i-chat"/></svg>Chat <span class="nav-badge hidden" id="chat-badge"></span></button>
@@ -284,6 +283,7 @@
           <button class="tab" data-slot="pet"><svg><use href="#i-pet"/></svg>Haustiere</button>
           <button class="tab" data-slot="aura"><svg><use href="#i-aura"/></svg>Auren</button>
           <button class="tab" data-slot="trail"><svg><use href="#i-trail"/></svg>Spuren</button>
+          <button class="tab" data-slot="plush"><svg><use href="#i-plush"/></svg>Plüschis &amp; Gürtel</button>
         </div>
         <div class="cosm-wrap">
           <div class="cosm-stage">
@@ -314,6 +314,20 @@
             <div id="cosm-grid" class="cosm-grid"></div>
           </div>
         </div>
+        <div class="cosm-plush hidden" id="cosm-plush">
+        <div class="page-head pl-head">
+          <div><h2>Plüschis &amp; Gürtel</h2><p class="muted">Kleine Figuren mit jedem Minecraft-Skin – als Haustier neben dir oder auf Schulter, Rücken, Kopf oder Gürtel. Alle Granit-Spieler sehen sie.</p></div>
+          <span class="tag acc" id="pl-coins"></span>
+        </div>
+        <h3 class="sec-title">Deine Plüschis <span class="muted small" id="pl-slots"></span></h3>
+        <div id="pl-slots-list" class="pl-slots"></div>
+        <div class="row" style="margin:10px 0 22px"><button class="btn" id="pl-add"><svg><use href="#i-plus"/></svg>Plüschi hinzufügen</button><button class="btn primary" id="pl-save">Speichern</button></div>
+        <h3 class="sec-title">Stile</h3>
+        <div id="pl-styles" class="pl-styles"></div>
+        <h3 class="sec-title" style="margin-top:26px">Gürtel-Items <span class="muted small">– Farbe und Platz frei wählbar, alle Granit-Spieler sehen sie</span></h3>
+        <div id="pl-belts" class="pl-styles"></div>
+        <div id="pl-belt-custom" class="pl-belt-custom hidden"></div>
+              </div>
       </section>
 
       <!-- GRANIT -->
@@ -328,21 +342,6 @@
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
       </section>
-      <section class="page pad" id="page-plush">
-        <div class="page-head">
-          <div><h1>Plüschis &amp; Gürtel</h1><p class="muted">Kleine Figuren mit jedem Minecraft-Skin – als Haustier neben dir oder auf Schulter, Rücken, Kopf oder Gürtel. Alle Granit-Spieler sehen sie.</p></div>
-          <span class="tag acc" id="pl-coins"></span>
-        </div>
-        <h3 class="sec-title">Deine Plüschis <span class="muted small" id="pl-slots"></span></h3>
-        <div id="pl-slots-list" class="pl-slots"></div>
-        <div class="row" style="margin:10px 0 22px"><button class="btn" id="pl-add"><svg><use href="#i-plus"/></svg>Plüschi hinzufügen</button><button class="btn primary" id="pl-save">Speichern</button></div>
-        <h3 class="sec-title">Stile</h3>
-        <div id="pl-styles" class="pl-styles"></div>
-        <h3 class="sec-title" style="margin-top:26px">Gürtel-Items <span class="muted small">– hängen an deiner linken Hüfte, alle Granit-Spieler sehen sie</span></h3>
-        <div id="pl-belts" class="pl-styles"></div>
-        <div id="pl-belt-custom" class="pl-belt-custom hidden"></div>
-      </section>
-
       <section class="page" id="page-lobby">
         <div class="lobby">
           <div class="lob-stage" id="lob-stage">

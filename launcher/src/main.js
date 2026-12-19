@@ -626,6 +626,13 @@ function gamePresence(profile, server) {
   });
 }
 app.whenReady().then(() => setTimeout(launcherPresence, 1500));
+
+// Musik-Overlay fuer die Mod (Spotify & Co. ueber die Windows-Mediensteuerung)
+let media = null;
+app.whenReady().then(() => {
+  try { media = require('./core/media').create({ nativeImage: require('electron').nativeImage, log: (m) => console.log(m) }); } catch (e) { console.log('[media]', e.message); }
+});
+app.on('will-quit', () => { if (media) media.close(); });
 handle('discord:presence', () => launcherPresence());
 
 // ---- Discord-Anmeldung (nur Name & Avatar, Scope "identify") ----

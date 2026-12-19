@@ -14,6 +14,8 @@
       sparks: ['spark', ['#fef08a', '#ffffff', '#93c5fd']], portal: ['square', ['#7e22ce', '#a21caf', '#3b0764']],
       totem: ['square', ['#facc15', '#4ade80', '#84cc16']], glow: ['spark', ['#5eead4', '#99f6e4']],
       happy: ['square', ['#4ade80', '#22c55e']], sculk: ['square', ['#0e7490', '#22d3ee', '#164e63']],
+      nautilus: ['ring', ['#38bdf8', '#7dd3fc', '#0ea5e9']], crits: ['spark', ['#a78bfa', '#c4b5fd', '#ffffff']],
+      spores: ['square', ['#86efac', '#f9a8d4']], ash: ['square', ['#e5e7eb', '#9ca3af']], wax: ['spark', ['#fbbf24', '#fde68a']],
     },
     trail: {
       flame: ['square', ['#ffb020', '#ff7a1a', '#ffe066']], soul: ['square', ['#22d3ee', '#67e8f9']],
@@ -21,6 +23,7 @@
       stars: ['star', ['#ffffff', '#fff6c8']], cherry: ['square', ['#f9a8d4', '#fbcfe8']],
       notes: ['note', ['#4ade80', '#60a5fa', '#f472b6', '#facc15']], cloud: ['square', ['#f1f5f9', '#e2e8f0']],
       enchant: ['spark', ['#c4b5fd', '#a78bfa']], bubbles: ['ring', ['#93c5fd', '#bfdbfe']],
+      honey: ['square', ['#f59e0b', '#fbbf24']], crit: ['spark', ['#e5e7eb', '#ffffff']], leaf: ['square', ['#4ade80', '#16a34a']],
     },
   };
   const SHAPES = {

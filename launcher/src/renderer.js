@@ -112,7 +112,7 @@ function showPage(name) {
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'ext') { renderExt(); loadExt(); }
-  if (name === 'plush') loadPlush();
+  if (name === 'plush') { showPage('cosmetics'); const t = $('#cosm-tabs [data-slot="plush"]'); if (t) t.click(); return; }
   if (name === 'lobby') { lbLoadFriends().then(() => lbRender()); lbLoad(); lbRender(); }
   if (name === 'donate') { if (!teamMe) api.team('GET', '/api/admin/users').then((r) => { teamMe = { role: r.myRole, perms: r.perms || [] }; loadDonate(); }).catch(() => {}); loadDonate(); }
   if (name === 'support') { loadTickets(); renderTicketList(); }
@@ -652,8 +652,12 @@ let viewerCosm = null;
 const SLOT_KEY = { emote: 'emotes', cape: 'capes', hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
 
 $$('#cosm-tabs .tab').forEach((t) => t.addEventListener('click', () => {
-  cosmSlot = t.dataset.slot;
   $$('#cosm-tabs .tab').forEach((x) => x.classList.toggle('active', x === t));
+  const plush = t.dataset.slot === 'plush';
+  $('#cosm-plush').classList.toggle('hidden', !plush);
+  $('#page-cosmetics .cosm-wrap').classList.toggle('hidden', plush);
+  if (plush) { loadPlush(); return; }
+  cosmSlot = t.dataset.slot;
   renderCosmetics();
 }));
 

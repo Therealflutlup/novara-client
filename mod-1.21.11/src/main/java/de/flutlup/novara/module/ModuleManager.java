@@ -35,6 +35,7 @@ public final class ModuleManager {
         add(new ReachHud());
         add(new TargetHud());
         add(new SessionHud());
+        add(new de.flutlup.novara.hud.impl.MusicHud());
         add(new DayHud());
         add(new LightHud());
         add(new SaturationHud());
