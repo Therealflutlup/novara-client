@@ -110,7 +110,7 @@ function showPage(name) {
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
-  if (name === 'servers') loadServers();
+  if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
@@ -2350,3 +2350,38 @@ $('#team-web').onclick = () => guard(async () => {
   api.openUrl('https://granit-client.de/team.html#code=' + encodeURIComponent(code));
   toast(`Web-Panel geöffnet – dein Code: ${code} (5 Minuten gültig)`, false, 9000);
 });
+
+// ---------------- Granit-Adresse (name.granit-client.de) ----------------
+let myAddr = null;
+function renderAddr() {
+  const a = myAddr;
+  if (!a) { $('#sd-addr').classList.add('hidden'); return; }
+  $('#sd-addr').classList.remove('hidden');
+  if (document.activeElement !== $('#sa-name')) $('#sa-name').value = a.name || '';
+  $('#sa-domain').textContent = '.' + (a.domain || 'granit-client.de');
+  $('#sa-save').textContent = a.name ? 'Ändern' : 'Sichern';
+  $('#sa-copy').classList.toggle('hidden', !a.name);
+  $('#sa-friends').classList.toggle('on', !a.public);
+  $('#sa-all').classList.toggle('on', !!a.public);
+}
+async function loadAddr() {
+  try { myAddr = await api.granit('GET', '/api/me/address'); } catch { myAddr = null; }
+  renderAddr();
+}
+$('#sa-save').onclick = () => guard(async () => {
+  const name = $('#sa-name').value.trim().toLowerCase();
+  if (!name) return;
+  if (myAddr && myAddr.name && myAddr.name !== name && !(await ask(`Adresse zu ${name}.${myAddr.domain} ändern? Die alte (${myAddr.address}) wird frei.`, 'Ändern', 'Adresse ändern?'))) return;
+  myAddr = await api.granit('POST', '/api/me/address', { name });
+  renderAddr();
+  toast(`Deine Adresse: ${myAddr.address}`);
+});
+$('#sa-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#sa-save').click(); });
+$('#sa-copy').onclick = () => { if (myAddr && myAddr.address) { navigator.clipboard.writeText(myAddr.address).catch(() => {}); toast('Kopiert: ' + myAddr.address); } };
+$$('#sd-addr [data-pub]').forEach((b) => (b.onclick = () => guard(async () => {
+  const pub = b.dataset.pub === '1';
+  if (pub && !(await ask('Dann kann jeder, der deine Adresse kennt, auf deinen Server – auch ohne Granit. Für Fremde am besten eine Whitelist oder ein Login-Plugin nutzen.', 'Für alle öffnen', 'Server für alle öffnen?'))) return;
+  myAddr = await api.granit('POST', '/api/me/address/public', { public: pub });
+  renderAddr();
+  toast(pub ? 'Jeder mit der Adresse kann jetzt joinen' : 'Nur noch deine Granit-Freunde können joinen');
+})));

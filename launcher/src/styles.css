@@ -668,3 +668,14 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .chat-empty { margin: auto; color: var(--muted); text-align: center; }
 .role-chip { font-size: 9px; padding: 1px 4px; border-radius: 2px; background: #3a2a12; color: #ffcf6b; text-transform: uppercase; margin-left: 4px; }
 .tag.danger-tag { background: #3d1518; color: #ff8a8a; }
+
+/* ---------- Granit-Adresse ---------- */
+.srv-addr { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; background: var(--panel); border-radius: 6px; padding: 12px 14px; margin: 10px 0 4px; }
+.srv-addr .sa-main { display: flex; flex-direction: column; gap: 6px; }
+.sa-input { display: flex; align-items: center; background: var(--panel2); border-radius: 4px; padding-right: 10px; }
+.sa-input input { background: transparent; border: 0; width: 150px; text-align: right; padding-right: 0; }
+.sa-input span { color: var(--muted); font-weight: 600; }
+.sa-who { display: flex; flex-direction: column; gap: 6px; }
+.seg { display: inline-flex; background: var(--panel2); border-radius: 4px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 3px; cursor: pointer; font: inherit; font-weight: 600; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }

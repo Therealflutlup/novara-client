@@ -210,6 +210,7 @@ function create(ctx) {
           ban: banInfo(u) ? { ...u.ban, untilText: untilText(u.ban.until) } : null,
           mute: muteInfo(u) ? { ...u.mute, untilText: untilText(u.mute.until) } : null,
           owned, equipped: { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null },
+          address: u.address && data.addresses && data.addresses[u.address] === tid ? `${u.address}.${process.env.GRANIT_DOMAIN || 'granit-client.de'}` : null, addressPublic: !!u.addressPublic,
           creator: u.creator || null, onlineHours: Math.round((u.onlineMs || 0) / 360000) / 10,
           messages: C.global.filter((m) => m.from === tid).slice(-20).map((m) => view(m)),
         }), true;

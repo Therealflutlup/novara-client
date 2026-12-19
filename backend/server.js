@@ -383,6 +383,12 @@ const CHAT = require('./chat').create({
   kick: (id) => { const r = relay.rooms.get(id); if (r) try { r.ws.close(); } catch { /* egal */ } lastSeen.delete(id); },
 });
 
+const GATEWAY = require('./gateway').create({
+  data, save, send, readBody, auth, relay, G, domain: process.env.GRANIT_DOMAIN || 'granit-client.de',
+  isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}`,
+});
+GATEWAY.listen(Number(process.env.MC_GATEWAY_PORT || 25565));
+
 // ---------- Routen ----------
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -390,6 +396,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const ipKey = clientIp(req);
   if (ipKey && limited(ipKey)) return send(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten' });
+  if (await GATEWAY.route(req, res, p)) return;
   if (await CHAT.route(req, res, p)) return;
   if (await G.route(req, res, p)) return;
 

@@ -333,7 +333,7 @@ async function startBridge(id) {
         pushLog(id, '[Granit] Freunde können jetzt beitreten: ESC → Granit Client → Freunde → Beitreten');
         hooks.state(id, status(id));
         b.sendPlayers(); b.sendInfo();
-      } else if (m.type === 'conn') accept(id, b, tok, m.id, m.guest);
+      } else if (m.type === 'conn') accept(id, b, tok, m.id, m.guest, m.kind, m.via);
     };
     let gone = false;
     // Node meldet einen abgelehnten Handshake (z. B. 401) nur per onerror, ohne onclose
@@ -353,7 +353,7 @@ async function startBridge(id) {
   };
   connect();
 }
-function accept(id, b, token, cid, guest) {
+function accept(id, b, token, cid, guest, kind, via) {
   const r = running.get(id);
   if (!r) return;
   const sock = net.connect(r.port, '127.0.0.1');
@@ -363,7 +363,7 @@ function accept(id, b, token, cid, guest) {
   let done = false;
   const end = () => { if (done) return; done = true; b.conns.delete(end); try { sock.destroy(); } catch { /* egal */ } try { ws.close(); } catch { /* egal */ } };
   b.conns.add(end);
-  pushLog(id, `[Granit] ${guest} verbindet sich über Granit …`);
+  if (kind !== 'status') pushLog(id, `[Granit] ${guest || 'Jemand'} verbindet sich ${via === 'adresse' ? 'über deine Granit-Adresse' : 'über Granit'} …`);
   sock.setNoDelay(true);
   sock.on('data', (d) => {
     if (ws.readyState === 1) { ws.send(d); if (ws.bufferedAmount > 4 * 1024 * 1024) { sock.pause(); const t = setInterval(() => { if (ws.bufferedAmount < 1024 * 1024 || ws.readyState !== 1) { clearInterval(t); sock.resume(); } }, 20); } }

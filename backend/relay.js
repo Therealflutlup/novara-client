@@ -93,6 +93,20 @@ class Ws {
   }
 }
 
+/** Rohe TCP-Verbindung (Minecraft ueber die Granit-Adresse), sieht fuer pipe() aus wie ein Ws. */
+class TcpSide {
+  constructor(socket) {
+    this.socket = socket; this.closed = false; this.onmessage = null; this.onclose = null;
+    socket.on('data', (d) => { if (this.onmessage) this.onmessage(d, true); });
+    socket.on('close', () => this.finish());
+    socket.on('error', () => this.finish());
+  }
+  parse() {}
+  sendBinary(buf) { if (this.closed) return false; return this.socket.write(buf); }
+  close() { if (this.closed) return; this.finish(); try { this.socket.end(); } catch { /* egal */ } setTimeout(() => { try { this.socket.destroy(); } catch { /* egal */ } }, 1000).unref(); }
+  finish() { if (this.closed) return; this.closed = true; if (this.onclose) this.onclose(); }
+}
+
 function accept(req, socket, head) {
   const key = req.headers['sec-websocket-key'];
   if (!key || String(req.headers.upgrade || '').toLowerCase() !== 'websocket') { socket.destroy(); return null; }
@@ -130,6 +144,21 @@ function create({ auth, data, onChange }) {
     if (!r || r.ws.closed) return null;
     if (viewer !== host && !friendsOf(host).includes(viewer)) return null;
     return { world: r.world, version: r.version, since: r.since, players: r.players, desc: r.desc || null, icon: r.icon || null, server: !!r.server };
+  }
+
+  /** Minecraft-Verbindung von der Granit-Adresse an den Gastgeber weiterreichen. first = schon gelesene Bytes. */
+  function openTcp(host, socket, first, kind, label) {
+    const room = rooms.get(host);
+    if (!room || room.ws.closed) return false;
+    const side = new TcpSide(socket);
+    const cid = crypto.randomBytes(12).toString('hex');
+    const queue = [Buffer.from(first)];
+    pending.set(cid, { ws: side, host, guest: null, label, kind, at: Date.now(), queue });
+    side.onmessage = (d) => { queue.push(d); if (queue.length > 64) socket.pause(); };
+    side.onclose = () => pending.delete(cid);
+    room.ws.send({ type: 'conn', id: cid, guest: label || '', kind, via: 'adresse' });
+    setTimeout(() => { const x = pending.get(cid); if (x) { pending.delete(cid); x.ws.close(); } }, PENDING_MS).unref();
+    return true;
   }
 
   function upgrade(req, socket, head) {
@@ -202,13 +231,13 @@ function create({ auth, data, onChange }) {
       pending.delete(cid);
       const ws = accept(req, socket, head);
       if (!ws) { x.ws.close(); return true; }
-      console.log(`[welt] ${nameOf(x.guest)} betritt die Welt von ${nameOf(id)}`);
+      if (x.kind !== 'status') console.log(`[welt] ${x.guest ? nameOf(x.guest) : x.label} betritt die Welt von ${nameOf(id)}${x.kind ? ' (über die Adresse)' : ''}`);
       for (const d of x.queue) ws.sendBinary(d);
       pipe(x.ws, ws);
       x.ws.socket.resume();
       x.ws.parse();
       const room = rooms.get(id);
-      if (room) room.players++;
+      if (room && x.kind !== 'status') room.players++;
       return true;
     }
 
@@ -216,7 +245,7 @@ function create({ auth, data, onChange }) {
     return true;
   }
 
-  return { upgrade, roomFor, rooms };
+  return { upgrade, roomFor, rooms, openTcp };
 }
 
 module.exports = { create, Ws };

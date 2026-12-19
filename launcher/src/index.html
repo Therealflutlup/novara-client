@@ -385,6 +385,20 @@
                   <button class="btn primary" id="sd-start">Starten</button>
                 </div>
               </div>
+              <div class="srv-addr" id="sd-addr">
+                <div class="sa-main">
+                  <span class="muted small">Deine Adresse – damit kann jeder in Minecraft joinen, auch ohne Granit</span>
+                  <div class="row">
+                    <div class="sa-input"><input class="field" id="sa-name" maxlength="20" placeholder="dein-name" spellcheck="false"><span id="sa-domain">.granit-client.de</span></div>
+                    <button class="btn" id="sa-save">Sichern</button>
+                    <button class="btn ghost" id="sa-copy" title="Adresse kopieren">Kopieren</button>
+                  </div>
+                </div>
+                <div class="sa-who">
+                  <span class="muted small">Wer darf joinen?</span>
+                  <div class="seg"><button data-pub="0" id="sa-friends">Nur Freunde</button><button data-pub="1" id="sa-all">Alle</button></div>
+                </div>
+              </div>
               <div class="tabs" id="sd-tabs">
                 <button class="tab active" data-st="console">Konsole</button>
                 <button class="tab" data-st="plugins">Plugins</button>
