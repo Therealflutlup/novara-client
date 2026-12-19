@@ -205,7 +205,7 @@ function create(ctx) {
     return {
       icon: iconGlyph(u), role: r, roleName: r ? ROLE_NAMES[r] : null, vip: vipActive(u),
       hatColor: u.custom.hatColor || null, wingsColor: u.custom.wingsColor || null, petName: u.custom.petName || null,
-      supporter: !!u.supporter, plushes: plushOf ? plushOf(id) : [],
+      supporter: !!u.supporter, plushes: plushOf ? plushOf(id) : [], belt: beltOf ? beltOf(id) : null,
     };
   }
 
@@ -310,7 +310,7 @@ function create(ctx) {
       supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length } : null;
   }
 
-  let meExtra = null, plushOf = null;
+  let meExtra = null, plushOf = null, beltOf = null;
   function me(id) {
     const u = user(id);
     const extra = meExtra ? meExtra(id) : {};
@@ -1058,7 +1058,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; }, setPlushOf: (fn) => { plushOf = fn; } };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; }, setPlushOf: (fn) => { plushOf = fn; }, setBeltOf: (fn) => { beltOf = fn; } };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

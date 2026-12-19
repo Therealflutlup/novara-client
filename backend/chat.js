@@ -43,6 +43,7 @@ function create(ctx) {
   }
   function banMessage(id) {
     const b = banInfo(user(id));
+    if (b && b.timeout) return `Du hast einen Timeout (${untilText(b.until)})${b.reason ? ': ' + b.reason : ''}`;
     return b ? `Du bist von Granit gebannt (${untilText(b.until)})${b.reason ? ': ' + b.reason : ''}` : null;
   }
   function log(actor, action, target, extra) {
@@ -175,8 +176,20 @@ function create(ctx) {
       return send(res, 404, { error: 'Unbekannt' }), true;
     }
 
+    // ---- Discord-Bot holt Strafen ab (Timeout) ----
+    if (p === '/api/bot/actions' || p === '/api/bot/actions/done') {
+      if (!G.isBot(req)) return send(res, 403, { error: 'Nur für den Bot' }), true;
+      if (!Array.isArray(data.discordActions)) data.discordActions = [];
+      if (M === 'GET') return send(res, 200, { actions: data.discordActions.slice(0, 20) }), true;
+      const b = await readBody(req).catch(() => ({}));
+      const ids = new Set(Array.isArray(b.ids) ? b.ids : []);
+      data.discordActions = data.discordActions.filter((a) => !ids.has(a.id));
+      save();
+      return send(res, 200, { ok: true }), true;
+    }
+
     // ---- Team: Web-Login-Code, Bann, Mute, Chat-Moderation, Protokoll ----
-    if (p.startsWith('/api/admin/') && /^\/api\/admin\/(weblogin|ban|unban|mute|unmute|chat|chat\/delete|chat\/clear|modlog|user)$/.test(p)) {
+    if (p.startsWith('/api/admin/') && /^\/api\/admin\/(weblogin|ban|unban|timeout|mute|unmute|chat|chat\/delete|chat\/clear|modlog|user)$/.test(p)) {
       const actor = auth(req);
       const isKey = ctx.isAdminKey(req);
       const role = actor ? G.roleOf(actor) : (isKey ? 'owner' : null);
@@ -274,6 +287,25 @@ function create(ctx) {
         save();
         console.log(`[team] ${t.name} ${isBan ? 'gebannt' : 'gemutet'} (${untilText(until)}) von ${entry.by}`);
         return send(res, 200, { ok: true, name: t.name, until, untilText: untilText(until) }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/timeout') {
+        if (!need('mute')) return send(res, 403, { error: 'Kein Zugriff' }), true;
+        const min = Math.max(1, Math.min(10080, Math.round(Number(b.minutes) || 0)));
+        if (!b.minutes) return send(res, 400, { error: 'Dauer fehlt' }), true;
+        const until = Date.now() + min * 60000;
+        const entry = { until, reason: reason || 'Timeout', by: actor ? nameOf(actor) : 'Admin-Key', at: Date.now(), timeout: true };
+        t.ban = entry;
+        ctx.kick(tid);
+        let discord = false;
+        if (t.discord && t.discord.id && t.discord.verified) {
+          if (!Array.isArray(data.discordActions)) data.discordActions = [];
+          data.discordActions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'timeout', discordId: t.discord.id, minutes: Math.min(min, 40320), reason: reason || 'Granit-Timeout' });
+          discord = true;
+        }
+        log(actor, 'Timeout', tid, { detail: `${min} min${reason ? ' – ' + reason : ''}${discord ? ' (+ Discord)' : ''}` });
+        save();
+        console.log(`[team] Timeout für ${t.name}: ${min} min von ${entry.by}`);
+        return send(res, 200, { ok: true, name: t.name, minutes: min, discord }), true;
       }
       if (M === 'POST' && (p === '/api/admin/unban' || p === '/api/admin/unmute')) {
         const isBan = p === '/api/admin/unban';

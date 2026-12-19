@@ -60,14 +60,22 @@ oder
     if (msgs.length === 1) msgs.push({ role: 'user', content: '(Der Spieler hat das Ticket gerade geöffnet und noch nichts geschrieben.)' });
     const body = { model: groqModel(), messages: msgs, temperature: 0.4, max_completion_tokens: 700, response_format: { type: 'json_object' } };
     if (/gpt-oss/.test(groqModel())) body.reasoning_effort = 'low';
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST', headers: { Authorization: `Bearer ${groqKey()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
-    });
-    const j = await r.json().catch(() => ({}));
+    const call = async (b) => {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', headers: { Authorization: `Bearer ${groqKey()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(b), signal: AbortSignal.timeout(30000),
+      });
+      const j = await r.json().catch(() => ({}));
+      return { r, j };
+    };
+    let { r, j } = await call(body);
+    // JSON-Modus kann bei Groq fehlschlagen -> nochmal ohne, Antwort selbst auslesen
+    if (!r.ok && r.status === 400) { const b2 = { ...body }; delete b2.response_format; b2.temperature = 0.2; ({ r, j } = await call(b2)); }
     if (!r.ok) throw new Error(`Groq ${r.status}: ${(j.error && j.error.message) || ''}`);
     const text = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '{}';
-    const out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    let out;
+    try { out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); }
+    catch { out = text.trim() && st.asked < MAX_QUESTIONS ? { done: false, question: text.trim().slice(0, 500) } : { done: true, subject: t.subject, summary: '(Zusammenfassung nicht möglich – bitte Verlauf lesen)' }; }
     if (!out.done && (!out.question || st.asked >= MAX_QUESTIONS)) out.done = true;
     return out;
   }

@@ -240,9 +240,11 @@ public final class CosmeticsManager {
                             str(u, "name"), str(u, "icon"), str(u, "role"), str(u, "roleName"), u.has("vip") && u.get("vip").getAsBoolean(),
                             str(u, "hatColor"), str(u, "wingsColor"), str(u, "petName")));
                     PlushManager.put(id, u.get("plushes"));
+                    PlushManager.putBelt(id, u.get("belt"));
                 } else {
                     USERS.put(id, UserInfo.empty(false, t));
                     PlushManager.put(id, null);
+                    PlushManager.putBelt(id, null);
                 }
             }
             if (res.has("online")) onlineCount = res.get("online").getAsInt();

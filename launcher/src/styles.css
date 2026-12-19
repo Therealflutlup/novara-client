@@ -734,3 +734,4 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .dn-list span { background: var(--panel2); border-radius: 4px; padding: 5px 10px; display: inline-flex; align-items: center; gap: 6px; }
 .dn-list img { width: 18px; height: 18px; image-rendering: pixelated; border-radius: 2px; }
 .sec-title { margin: 6px 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pl-style.on { outline: 1px solid var(--accent); }

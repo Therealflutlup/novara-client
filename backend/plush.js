@@ -11,6 +11,15 @@ const STYLES = [
   { id: 'crown', name: 'König-Plüschi', price: 1000 },
   { id: 'angel', name: 'Engel-Plüschi', price: 1200 },
 ];
+const BELTS = [
+  { id: 'wood_sword', name: 'Holzschwert', price: 0 },
+  { id: 'pouch', name: 'Beutel', price: 300 },
+  { id: 'pickaxe', name: 'Spitzhacke', price: 400 },
+  { id: 'axe', name: 'Axt', price: 500 },
+  { id: 'diamond_sword', name: 'Diamantschwert', price: 600 },
+  { id: 'lantern', name: 'Laterne', price: 700 },
+  { id: 'neon_sword', name: 'Neon-Schatten-Schwert', price: 1500 },
+];
 const POSITIONS = { pet: 'Haustier (neben dir)', shoulder: 'Schulter', back: 'Rücken', head: 'Kopf', belt: 'Gürtel / Hand' };
 
 function create(ctx) {
@@ -22,21 +31,41 @@ function create(ctx) {
   const ownsStyle = (u, s) => { const st = STYLES.find((x) => x.id === s); return !!st && (st.price === 0 || owned(u).includes(s)); };
   const list = (u) => (Array.isArray(u.plushes) ? u.plushes : []).filter((p) => ownsStyle(u, p.style)).slice(0, slots(u));
   const publicPlushes = (id) => { const u = user(id); return u ? list(u).map((p) => ({ style: p.style, skin: p.skin, pos: p.pos })) : []; };
+  const beltOwned = (u) => { if (!Array.isArray(u.beltOwned)) u.beltOwned = []; return u.beltOwned; };
+  const ownsBelt = (u, b) => { const it = BELTS.find((x) => x.id === b); return !!it && (it.price === 0 || beltOwned(u).includes(b)); };
+  const publicBelt = (id) => { const u = user(id); return u && u.belt && ownsBelt(u, u.belt) ? u.belt : null; };
   function view(id) {
     const u = G.econ(user(id));
     return { coins: u.coins, slots: slots(u), vip: G.vipActive(u), positions: POSITIONS,
-      styles: STYLES.map((s) => ({ ...s, owned: ownsStyle(u, s.id) })), plushes: list(u) };
+      styles: STYLES.map((s) => ({ ...s, owned: ownsStyle(u, s.id) })), plushes: list(u),
+      belts: BELTS.map((x) => ({ ...x, owned: ownsBelt(u, x.id) })), belt: publicBelt(id) };
   }
   const okUrl = (s) => /^https:\/\/(www\.)?(paypal\.me|paypal\.com)\/[A-Za-z0-9_\-./?=&%]{1,200}$/.test(String(s || ''));
 
   async function route(req, res, p) {
     const M = req.method;
-    if (p === '/api/plushes' || p === '/api/plushes/buy' || p === '/api/plushes/set') {
+    if (p === '/api/plushes' || p === '/api/plushes/buy' || p === '/api/plushes/set' || p === '/api/belt/buy' || p === '/api/belt/set') {
       const id = auth(req);
       if (!id || !user(id)) return send(res, 401, { error: 'Nicht angemeldet' }), true;
       if (M === 'GET' && p === '/api/plushes') return send(res, 200, view(id)), true;
       const b = await readBody(req).catch(() => ({}));
       const u = G.econ(user(id));
+      if (M === 'POST' && p === '/api/belt/buy') {
+        const it = BELTS.find((x) => x.id === b.item);
+        if (!it) return send(res, 404, { error: 'Gibt es nicht' }), true;
+        if (ownsBelt(u, it.id)) return send(res, 400, { error: 'Hast du schon' }), true;
+        if (u.coins < it.price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${it.price})` }), true;
+        u.coins -= it.price; beltOwned(u).push(it.id); u.belt = it.id;
+        save();
+        console.log(`[shop] ${u.name} kauft ${it.name}`);
+        return send(res, 200, view(id)), true;
+      }
+      if (M === 'POST' && p === '/api/belt/set') {
+        if (b.item && !ownsBelt(u, b.item)) return send(res, 400, { error: 'Das hast du nicht' }), true;
+        u.belt = b.item || null;
+        save();
+        return send(res, 200, view(id)), true;
+      }
       if (M === 'POST' && p === '/api/plushes/buy') {
         const st = STYLES.find((x) => x.id === b.style);
         if (!st) return send(res, 404, { error: 'Gibt es nicht' }), true;
@@ -102,7 +131,7 @@ function create(ctx) {
     }
     return false;
   }
-  return { route, publicPlushes, STYLES };
+  return { route, publicPlushes, publicBelt, STYLES, BELTS };
 }
 
 module.exports = { create };

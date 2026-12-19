@@ -22,6 +22,12 @@ public final class PlushManager {
 
     public static List<Plush> get(UUID id) { return PLUSHES.get(id); }
 
+    private static final Map<UUID, String> BELT = new ConcurrentHashMap<>();
+    public static String belt(UUID id) { return BELT.get(id); }
+    public static void putBelt(UUID id, JsonElement e) {
+        if (e == null || e.isJsonNull() || !e.isJsonPrimitive()) BELT.remove(id); else BELT.put(id, e.getAsString());
+    }
+
     public static void put(UUID id, JsonElement arr) {
         if (arr == null || !arr.isJsonArray() || arr.getAsJsonArray().isEmpty()) { PLUSHES.remove(id); return; }
         List<Plush> l = new ArrayList<>();

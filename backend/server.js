@@ -402,6 +402,7 @@ const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, a
 const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
 const PLUSH = require('./plush').create({ data, save, send, readBody, auth, G, isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}` });
 G.setPlushOf(PLUSH.publicPlushes);
+G.setBeltOf(PLUSH.publicBelt);
 G.setMeExtra((id) => ({ extensions: EXT.view(id) }));
 
 // ---------- Routen ----------

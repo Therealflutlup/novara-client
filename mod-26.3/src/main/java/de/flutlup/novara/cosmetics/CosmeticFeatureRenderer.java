@@ -81,6 +81,16 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
             }
         }
 
+        // Guertel-Item
+        String beltId = PlushManager.belt(id);
+        if (beltId != null) {
+            final List<CosmeticRegistry.Box> belt = BeltItems.get(beltId);
+            matrices.pushPose();
+            getParentModel().body.translateAndRotate(matrices);
+            queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : belt) box(vc, entry, b, light, -1); });
+            matrices.popPose();
+        }
+
         // Hut
         List<CosmeticRegistry.Box> hat = info.hat() == null ? null : CosmeticRegistry.HATS.get(info.hat());
         if (hat != null) {

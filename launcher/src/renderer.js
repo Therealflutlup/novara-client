@@ -1600,7 +1600,8 @@ function renderTeamDetail() {
       <div class="row" style="margin-top:6px">
         ${can('mute') ? (u.muted ? '<button class="btn small" id="tm-unmute">Stummschaltung aufheben</button>' : '<button class="btn small" id="tm-mute">Im Chat stummschalten</button>') : ''}
         ${can('ban') ? (u.banned ? '<button class="btn small" id="tm-unban">Entbannen</button>' : '<button class="btn small danger" id="tm-ban">Bannen</button>') : ''}
-      </div></div>` : ''}
+      </div>
+      ${can('mute') && !u.banned ? `<div class="row" style="margin-top:8px"><span class="muted small">Timeout (Granit + Discord):</span>${[5, 10, 30, 60].map((m) => `<button class="btn small" data-tmo="${m}">${m} Min</button>`).join('')}</div>` : ''}</div>` : ''}
     <div class="tm-sec"><div class="row"><button class="btn small" id="tm-copy">UUID kopieren</button></div></div>`;
   const reload = async (msg) => { toast(msg); await loadTeamUsers(); };
   const punish = (path, verb) => guard(async () => {
@@ -1610,6 +1611,10 @@ function renderTeamDetail() {
     reload(`${u.name} ${verb}`);
   });
   if ($('#tm-supp')) $('#tm-supp').onclick = () => guard(async () => { await api.team('POST', '/api/admin/supporter', { target: u.uuid, on: !u.supporter }); reload(u.supporter ? 'Abzeichen entfernt' : `${u.name} ist jetzt Unterstützer ♥`); });
+  $$('#team-detail [data-tmo], [data-tmo]').forEach((b) => (b.onclick = () => guard(async () => {
+    const r = await api.team('POST', '/api/admin/timeout', { target: u.uuid, minutes: Number(b.dataset.tmo), reason: $('#tm-reason') ? $('#tm-reason').value.trim() : '' });
+    reload(`${u.name}: ${r.minutes} Min Timeout${r.discord ? ' (auch auf Discord)' : ''}`);
+  })));
   if ($('#tm-ban')) $('#tm-ban').onclick = () => punish('/api/admin/ban', 'gebannt');
   if ($('#tm-mute')) $('#tm-mute').onclick = () => punish('/api/admin/mute', 'stummgeschaltet');
   if ($('#tm-unban')) $('#tm-unban').onclick = () => guard(async () => { await api.team('POST', '/api/admin/unban', { target: u.uuid }); reload(`${u.name} entbannt`); });
@@ -2648,6 +2653,21 @@ function renderPlush() {
   $('#pl-styles').innerHTML = d.styles.map((s) => `<div class="pl-style"><b>${esc(s.name)}</b>
     <span class="muted small">${s.price ? `● ${fmtNum(s.price)}` : 'Gratis'}</span>
     ${s.owned ? '<span class="tag acc">Gehört dir</span>' : `<button class="btn small primary" data-pbuy="${s.id}">Kaufen</button>`}</div>`).join('');
+  $('#pl-belts').innerHTML = (d.belts || []).map((it) => `<div class="pl-style ${d.belt === it.id ? 'on' : ''}"><b>${esc(it.name)}${it.id === 'neon_sword' ? ' <span class="beta-chip" style="background:#1e1433;color:#00e5ff">Neon</span>' : ''}</b>
+    <span class="muted small">${it.price ? `● ${fmtNum(it.price)}` : 'Gratis'}</span>
+    ${!it.owned ? `<button class="btn small primary" data-bbuy="${it.id}">Kaufen</button>` : d.belt === it.id ? '<button class="btn small" data-bset="">Ablegen</button>' : `<button class="btn small" data-bset="${it.id}">Anlegen</button>`}</div>`).join('');
+  $$('#pl-belts [data-bbuy]').forEach((b) => (b.onclick = () => guard(async () => {
+    const it = d.belts.find((x) => x.id === b.dataset.bbuy);
+    if (!(await ask(`${it.name} für ${fmtNum(it.price)} Coins kaufen?`, 'Kaufen', 'Gürtel-Item kaufen'))) return;
+    plData = await api.granit('POST', '/api/belt/buy', { item: it.id });
+    toast(`${it.name} gekauft und angelegt`);
+    renderPlush();
+  })));
+  $$('#pl-belts [data-bset]').forEach((b) => (b.onclick = () => guard(async () => {
+    plData = await api.granit('POST', '/api/belt/set', { item: b.dataset.bset || null });
+    toast(b.dataset.bset ? 'Angelegt' : 'Abgelegt');
+    renderPlush();
+  })));
   $$('#pl-styles [data-pbuy]').forEach((b) => (b.onclick = () => guard(async () => {
     const st = d.styles.find((x) => x.id === b.dataset.pbuy);
     if (!(await ask(`${st.name} für ${fmtNum(st.price)} Coins kaufen?`, 'Kaufen', 'Plüschi kaufen'))) return;

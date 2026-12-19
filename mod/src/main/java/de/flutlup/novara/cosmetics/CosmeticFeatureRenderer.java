@@ -78,6 +78,16 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
             }
         }
 
+        // Guertel-Item
+        String beltId = PlushManager.belt(id);
+        if (beltId != null) {
+            VertexConsumer bv = consumers.getBuffer(RenderLayer.getEntityTranslucent(WHITE));
+            matrices.push();
+            getContextModel().body.rotate(matrices);
+            for (CosmeticRegistry.Box b : BeltItems.get(beltId)) box(bv, matrices, b, light, -1);
+            matrices.pop();
+        }
+
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(WHITE));
 
         // Hut

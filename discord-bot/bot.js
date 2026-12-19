@@ -186,12 +186,14 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('verify').setDescription('Discord mit deinem Granit-Konto verknüpfen'),
   new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS);
+].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS, require('./voice').COMMANDS);
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.GuildMember] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates], partials: [Partials.GuildMember] });
 const TICKETS = require('./tickets').setup({ client, GUILD_ID, botApi, state, saveState,
   groqKey: () => process.env.GROQ_API_KEY || '', groqModel: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b' });
 client.on('messageCreate', (m) => TICKETS.onMessage(m));
+const VOICE = require('./voice').setup({ client, GUILD_ID, state, saveState });
+client.on('voiceStateUpdate', (o, n) => VOICE.onVoice(o, n).catch((e) => console.error('[voice]', e.message)));
 
 client.once('clientReady', async () => {
   console.log(`[bot] angemeldet als ${client.user.tag}`);
@@ -204,12 +206,14 @@ client.once('clientReady', async () => {
   seasonAvatar();
   if (!botKey()) console.warn('[bot] Kein Bot-Schlüssel gefunden – /verify geht erst nach dem Backend-Update (setup.sh)');
   setTimeout(syncAll, 5000);
+  setTimeout(() => VOICE.cleanup().catch(() => {}), 8000);
+  setInterval(discordActions, 5000);
   setInterval(syncAll, 120_000);
   setInterval(seasonAvatar, 6 * 60 * 60 * 1000);
 });
 
 client.on('interactionCreate', async (it) => {
-  try { if (await TICKETS.onInteraction(it)) return; } catch (e) {
+  try { if (await TICKETS.onInteraction(it) || await VOICE.onInteraction(it)) return; } catch (e) {
     console.error('[ticket]', e);
     const msg = 'Da ist etwas schiefgegangen.';
     if (it.deferred || it.replied) it.editReply(msg).catch(() => {}); else if (it.isRepliable()) it.reply({ content: msg, ephemeral: true }).catch(() => {});
@@ -267,8 +271,32 @@ function waitForLink(it, code) {
     if (r.status !== 'linked') return;
     const member = await it.guild.members.fetch(it.user.id).catch(() => null);
     if (member) await applyRoles(member, r.roles || [], true).catch((e) => console.error('[bot] Rollen:', e.message));
+    if (member && r.name) await setNick(member, r.name);
     it.followUp({ content: `Verknüpft mit **${r.name || 'deinem Granit-Konto'}**. Deine Rollen sind gesetzt.`, ephemeral: true }).catch(() => {});
   }, 4000);
+}
+
+// Discord-Nickname = Minecraft-Name (geht nicht beim Server-Besitzer oder bei hoeheren Rollen als der Bot)
+async function setNick(member, name) {
+  if (!name || member.displayName === name || !member.manageable) return;
+  await member.setNickname(name, 'Granit: Minecraft-Name').catch(() => {});
+}
+
+// Strafen aus dem Launcher/Team-Panel auf Discord umsetzen (z. B. Timeout)
+async function discordActions() {
+  const guild = client.guilds.cache.get(GUILD_ID);
+  if (!guild || !botKey()) return;
+  const r = await botApi('GET', '/api/bot/actions').catch(() => null);
+  if (!r || !r.actions || !r.actions.length) return;
+  for (const a of r.actions) {
+    try {
+      const m = await guild.members.fetch(a.discordId).catch(() => null);
+      if (!m) continue;
+      if (a.type === 'timeout') await m.timeout(a.minutes ? a.minutes * 60 * 1000 : null, a.reason || 'Granit-Timeout');
+      console.log(`[bot] ${a.type} für ${m.user.tag}: ${a.minutes || 0} min`);
+    } catch (e) { console.error('[bot] Aktion:', e.message); }
+  }
+  await botApi('POST', '/api/bot/actions/done', { ids: r.actions.map((a) => a.id) }).catch(() => {});
 }
 
 // Rollen eines Mitglieds an das Granit-Konto anpassen (nur die Rollen, die der Bot verwaltet)
@@ -308,6 +336,7 @@ async function syncAll() {
       // Team-Rollen, die jemand von Hand bekommen hat und der kein Granit-Konto verknuepft hat, nicht anfassen
       if (!l && !m.roles.cache.some((r) => r.name === 'Verifiziert')) continue;
       changed += await applyRoles(m, l ? l.roles : [], !!l).catch(() => 0);
+      if (l && l.name) await setNick(m, l.name);
     }
     if (changed) console.log(`[bot] Rollen abgeglichen (${changed} Änderungen)`);
   } catch (e) { console.error('[bot] Rollen-Abgleich:', e.message); }
