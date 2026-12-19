@@ -17,6 +17,7 @@ const { getJson, postJson } = require('./core/http');
 const serverping = require('./core/serverping');
 const serversdat = require('./core/serversdat');
 const updater = require('./core/updater');
+const servers = require('./core/servers');
 // Einstellungen bleiben nach der Umbenennung (Novara -> Granit) im alten Ordner erhalten
 app.setPath('userData', path.join(app.getPath('appData'), 'Novara Launcher'));
 const { DiscordRpc } = require('./core/discordrpc');
@@ -834,6 +835,56 @@ function startBridge() {
   });
 }
 app.whenReady().then(startBridge);
+
+// ---------- Eigene Server (Paper) ----------
+servers.setHooks({
+  log: (id, line) => send('server:log', { id, line }),
+  state: (id, st) => send('server:state', { id, status: st }),
+  token: () => granitToken().catch(() => null),
+  backend: BACKEND,
+  java: (component) => game.ensureJava(component, (text) => send('server:progress', { text })),
+});
+const srvProgress = (text) => send('server:progress', { text });
+handle('servers:list', () => servers.list());
+handle('servers:paperVersions', () => servers.paperVersions());
+handle('servers:create', (o) => servers.create(o, srvProgress));
+handle('servers:import', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Server-Ordner wählen (mit server.jar)', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return servers.importFolder(r.filePaths[0]);
+});
+handle('servers:remove', (id, del) => servers.remove(id, del));
+handle('servers:start', (id) => servers.start(id, srvProgress));
+handle('servers:stop', (id) => servers.stop(id));
+handle('servers:command', (id, c) => servers.command(id, c));
+handle('servers:logs', (id) => servers.logs(id));
+handle('servers:settings', (id) => servers.settings(id));
+handle('servers:saveSettings', (id, v) => servers.saveSettings(id, v));
+handle('servers:setIcon', (id, d) => servers.setIcon(id, d));
+handle('servers:setGranit', (id, on) => servers.setGranit(id, on));
+handle('servers:pluginSearch', (id, q, o) => servers.pluginSearch(id, q, o));
+handle('servers:pluginInstall', (id, pid) => servers.pluginInstall(id, pid));
+handle('servers:plugins', (id) => servers.plugins(id));
+handle('servers:pluginToggle', (id, f, on) => servers.pluginToggle(id, f, on));
+handle('servers:pluginRemove', (id, f) => servers.pluginRemove(id, f));
+handle('servers:addFiles', async (id, target, files) => {
+  if (!files || !files.length) {
+    const r = await dialog.showOpenDialog(win, { title: 'Dateien hinzufügen', properties: ['openFile', 'multiSelections'] });
+    if (r.canceled) return null;
+    files = r.filePaths;
+  }
+  return servers.addFiles(id, target, files);
+});
+handle('servers:browse', (id, rel) => servers.browse(id, rel));
+handle('servers:openFolder', async (id, rel) => { const s = await servers.get(id); return shell.openPath(path.join(s.dir, rel || '.')); });
+let serversStopped = false;
+app.on('before-quit', (e) => {
+  if (serversStopped || !servers.runningCount()) return;
+  e.preventDefault(); // laufende Server erst sauber speichern und stoppen
+  serversStopped = true;
+  servers.stopAll().finally(() => app.quit());
+});
+
 app.on('will-quit', () => { try { fs.rmSync(bridgeFile(), { force: true }); } catch { /* egal */ } });
 
 app.whenReady().then(createWindow);

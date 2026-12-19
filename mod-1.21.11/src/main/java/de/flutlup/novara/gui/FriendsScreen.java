@@ -121,7 +121,7 @@ public class FriendsScreen extends GranitScreen {
             }
             txt(ctx, f.name(), nx, y + 5, f.vip() ? Tags.VIP_NAME : Theme.TEXT);
             String sub;
-            if (f.hostsWorld()) sub = "Welt „" + f.worldName() + "“" + (f.worldPlayers() > 0 ? " · " + f.worldPlayers() + " Freunde drin" : "") + (f.worldVersion() != null ? " · " + f.worldVersion() : "");
+            if (f.hostsWorld()) sub = (f.worldServer() ? "Server „" : "Welt „") + f.worldName() + "“" + (f.worldDesc() != null && !f.worldDesc().isEmpty() ? " – " + f.worldDesc() : "") + (f.worldPlayers() > 0 ? " · " + f.worldPlayers() + " Freunde drin" : "") + (f.worldVersion() != null ? " · " + f.worldVersion() : "");
             else if (!f.online()) sub = lastSeen(f.lastSeen());
             else if (f.inLauncher()) sub = "Im Launcher";
             else sub = f.server() != null ? "Spielt auf " + f.server() : "Im Spiel";
@@ -136,7 +136,7 @@ public class FriendsScreen extends GranitScreen {
                     button(ctx, bx, y + 5, 54, 16, rm ? "Sicher?" : "Entfernen", mx, my, rm ? 0xFF7A1F1F : 0, () -> remove(f));
                 }
                 if (f.hostsWorld()) {
-                    boolean same = f.worldVersion() == null || f.worldVersion().equals(myVersion);
+                    boolean same = f.worldServer() || f.worldVersion() == null || f.worldVersion().equals(myVersion);
                     bx -= 70;
                     button(ctx, bx, y + 5, 66, 16, same ? "Beitreten" : "Andere Version", mx, my, same ? 0xFF3A3110 : 0, same ? () -> joinWorld(f) : () -> say(f.name() + " spielt " + f.worldVersion() + ", du " + myVersion, true));
                 } else if (f.online() && f.server() != null && !f.server().equalsIgnoreCase(here == null ? "" : here)) {

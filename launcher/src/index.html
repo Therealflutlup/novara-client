@@ -38,6 +38,7 @@
     <symbol id="i-team" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 7h4v4H3zM17 7h4v4h-4zM7 11h10v9H7zM2 13h4v7H2zM18 13h4v7h-4z" fill="currentColor"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><path d="M8 3h8v2h2v5h2v11H4V10h2V5h2zm2 2v5h4V5zm1 9v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v2h3v4h-1v2h-2v1h-2v2h-2v3h3v2H7v-2h3v-3H8v-2H6v-1H4V9H3V5h3zm0 4H5v2h1zm12 0v2h1V7z" fill="currentColor"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path d="M3 3h18v7H3zm2 2v3h14V5zm1 1h2v1H6zM3 14h18v7H3zm2 2v3h14v-3zm1 1h2v1H6z" fill="currentColor"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 2h6v2h5v3H4V4h5zM5 8h14v14H5z" fill="currentColor"/></symbol>
   </defs>
 </svg>
@@ -80,6 +81,7 @@
       </div>
       <div class="nav-label">Mehr</div>
       <div class="nav-group">
+        <button class="nav" data-page="servers"><svg><use href="#i-server"/></svg>Server <span class="nav-badge hidden" id="srv-badge"></span></button>
         <button class="nav" data-page="shots"><svg><use href="#i-shots"/></svg>Screenshots</button>
         <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
         <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
@@ -338,6 +340,93 @@
       </section>
 
       <!-- SCREENSHOTS -->
+      <section class="page pad" id="page-servers">
+        <div class="page-head"><div><h1>Eigener Server</h1><p class="muted">Paper-Server auf deinem PC – deine Granit-Freunde treten ohne Portfreigabe bei.</p></div>
+          <div class="row"><button class="btn" id="srv-import"><svg><use href="#i-folder"/></svg>Vorhandenen Ordner</button><button class="btn primary" id="srv-new"><svg><use href="#i-plus"/></svg>Neuer Server</button></div></div>
+        <div class="srv-layout">
+          <div class="srv-list" id="srv-list"></div>
+          <div class="srv-main" id="srv-main">
+            <div class="card srv-create hidden" id="srv-create">
+              <h2>Neuer Paper-Server</h2>
+              <div class="grid2">
+                <label>Name<input class="field" id="sc-name" maxlength="40" value="Mein Server"></label>
+                <label>Minecraft-Version<select class="field" id="sc-version"><option>Lade …</option></select></label>
+                <label>Arbeitsspeicher<select class="field" id="sc-ram"><option value="2">2 GB</option><option value="3">3 GB</option><option value="4" selected>4 GB</option><option value="6">6 GB</option><option value="8">8 GB</option></select></label>
+              </div>
+              <label class="check"><input type="checkbox" id="sc-eula"><span></span>Ich akzeptiere die <a href="#" id="sc-eula-link">Minecraft-EULA</a></label>
+              <div class="row"><button class="btn" id="sc-cancel">Abbrechen</button><button class="btn primary" id="sc-go">Server erstellen</button><span class="muted small" id="sc-progress"></span></div>
+            </div>
+            <div class="srv-empty" id="srv-empty"><p class="muted">Lege einen neuen Server an oder wähle einen vorhandenen Server-Ordner (mit server.jar).</p></div>
+            <div class="srv-detail hidden" id="srv-detail">
+              <div class="srv-head card">
+                <img id="sd-icon" class="srv-icon" alt="">
+                <div class="srv-title"><h2 id="sd-name"></h2><span class="muted small" id="sd-sub"></span></div>
+                <div class="srv-actions">
+                  <label class="check small" title="Freunde können über ESC → Granit Client → Freunde beitreten"><input type="checkbox" id="sd-granit"><span></span>Über Granit beitretbar</label>
+                  <button class="btn primary" id="sd-start">Starten</button>
+                </div>
+              </div>
+              <div class="tabs" id="sd-tabs">
+                <button class="tab active" data-st="console">Konsole</button>
+                <button class="tab" data-st="plugins">Plugins</button>
+                <button class="tab" data-st="files">Dateien</button>
+                <button class="tab" data-st="look">Text &amp; Bild</button>
+                <button class="tab" data-st="settings">Einstellungen</button>
+              </div>
+              <div class="st-pane" id="st-console">
+                <pre class="srv-console" id="sd-log"></pre>
+                <div class="row"><input class="field grow" id="sd-cmd" placeholder="Befehl eingeben, z. B. op DeinName oder say Hallo" spellcheck="false"><button class="btn" id="sd-send">Senden</button></div>
+              </div>
+              <div class="st-pane hidden" id="st-plugins">
+                <div class="row"><input class="field grow" id="sp-q" placeholder="Plugins auf Modrinth suchen (z. B. EssentialsX, LuckPerms)"><button class="btn" id="sp-search">Suchen</button><button class="btn" id="sp-upload">Eigene .jar hochladen</button></div>
+                <h3 class="small muted">Installiert</h3>
+                <div class="list" id="sp-installed"></div>
+                <h3 class="small muted">Gefunden</h3>
+                <div class="list" id="sp-results"></div>
+              </div>
+              <div class="st-pane hidden" id="st-files">
+                <div class="drop" id="sf-drop">
+                  <b>Dateien hierher ziehen</b>
+                  <span class="muted small">oder</span>
+                  <div class="row"><select class="field" id="sf-target"><option value="plugins">in plugins/</option><option value="datapacks">als Datapack (Welt)</option><option value="config">in config/</option><option value="root">in den Server-Ordner</option></select><button class="btn" id="sf-pick">Dateien wählen</button><button class="btn ghost" id="sf-open"><svg><use href="#i-folder"/></svg>Ordner öffnen</button></div>
+                </div>
+                <div class="sf-path"><button class="btn ghost small" id="sf-up">↑ Hoch</button><code id="sf-rel">.</code></div>
+                <div class="list" id="sf-list"></div>
+              </div>
+              <div class="st-pane hidden" id="st-look">
+                <div class="look-grid">
+                  <div class="card">
+                    <h3>Bild</h3>
+                    <p class="muted small">Erscheint in der Minecraft-Serverliste und bei deinen Freunden in Granit (wird auf 64×64 verkleinert).</p>
+                    <div class="look-icon"><img id="sl-icon" alt=""><div class="row"><button class="btn" id="sl-pick">Bild wählen</button></div></div>
+                  </div>
+                  <div class="card">
+                    <h3>Text</h3>
+                    <label>Beschreibung in der Serverliste (MOTD) – Farben mit &amp;6, &amp;a …<input class="field" id="sl-motd" maxlength="120"></label>
+                    <label>Text für deine Granit-Freunde<textarea class="field" id="sl-desc" maxlength="140" rows="3" placeholder="z. B. Survival mit Shops – komm vorbei!"></textarea></label>
+                    <div class="mc-preview"><img id="sl-prev-icon" alt=""><div><b id="sl-prev-name"></b><span id="sl-prev-motd"></span></div></div>
+                    <button class="btn primary" id="sl-save">Speichern</button>
+                  </div>
+                </div>
+              </div>
+              <div class="st-pane hidden" id="st-settings">
+                <div class="card">
+                  <div class="grid2">
+                    <label>Name<input class="field" id="ss-name" maxlength="40"></label>
+                    <label>Arbeitsspeicher (GB)<input class="field" id="ss-ram" type="number" min="1" max="32"></label>
+                    <label>Port<input class="field" id="ss-port" type="number" min="1024" max="65535"></label>
+                    <label>Max. Spieler<input class="field" id="ss-max" type="number" min="1" max="500"></label>
+                  </div>
+                  <label class="check"><input type="checkbox" id="ss-wl"><span></span>Whitelist (nur eingetragene Spieler)</label>
+                  <p class="muted small" id="ss-info"></p>
+                  <div class="row"><button class="btn primary" id="ss-save">Speichern</button><button class="btn ghost danger" id="ss-remove"><svg><use href="#i-trash"/></svg>Aus Liste entfernen</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="page pad" id="page-shots">
         <div class="page-head">
           <div><h1>Screenshots</h1><p class="muted">Aus allen Profilen, neueste zuerst. Im Spiel mit F2 aufnehmen.</p></div>

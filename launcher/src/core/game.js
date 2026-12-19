@@ -329,4 +329,4 @@ async function launch(prep, profile, account, opts, onLog) {
   return child;
 }
 
-module.exports = { prepare, launch, buildArgs, ruleAllows, libPath, merge };
+module.exports = { prepare, launch, buildArgs, ruleAllows, libPath, merge, ensureJava };

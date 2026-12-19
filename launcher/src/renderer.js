@@ -110,6 +110,7 @@ function showPage(name) {
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
+  if (name === 'servers') loadServers();
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
@@ -1087,7 +1088,8 @@ function renderGranit() {
     <button class="btn primary" data-f="accept" data-u="${esc(p.uuid)}">Annehmen</button><button class="btn" data-f="decline" data-u="${esc(p.uuid)}">Nein</button></div>`).join('');
   const list = (friends.friends || []).map((f) => `<div class="friend"><span class="dot ${f.world ? 'world' : f.presence === 'launcher' ? 'launcher' : f.online ? 'on' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/24" alt="">
     <div class="grow"><b style="${f.vip ? 'color:#ffc94a' : ''}">${esc(f.icon || 'G')} ${esc(f.name)}</b>${f.roleName ? ` <span class="chip role">${esc(f.roleName)}</span>` : ''}
-    <small>${esc(f.status || (f.online ? (f.server ? 'Spielt auf ' + f.server : 'Online') : 'Offline'))}</small></div>
+    <small>${esc(f.status || (f.online ? (f.server ? 'Spielt auf ' + f.server : 'Online') : 'Offline'))}</small>
+    ${f.world ? `<div class="f-world">${f.world.icon ? `<img src="${esc(f.world.icon)}" alt="">` : ''}<div><b>${f.world.server ? 'Server' : 'Welt'}: ${esc(f.world.world)}</b>${f.world.desc ? `<span>${esc(f.world.desc)}</span>` : ''}<span class="muted">${esc(f.world.version || '')}${f.world.players ? ' · ' + f.world.players + ' online' : ''} · Beitreten im Spiel: ESC → Granit Client → Freunde</span></div></div>` : ''}</div>
     <button class="btn" data-f="remove" data-u="${esc(f.uuid)}" data-n="${esc(f.name)}">Entfernen</button></div>`).join('');
   const out = (friends.outgoing || []).map((p) => `<div class="friend"><span class="dot"></span><div class="grow"><b>${esc(p.name)}</b><small>Anfrage gesendet</small></div><button class="btn" data-f="cancel" data-u="${esc(p.uuid)}">Zurückziehen</button></div>`).join('');
   $('#g-friends').innerHTML = `<h2>Freunde</h2><div class="friend-add"><input class="field" id="f-name" placeholder="Minecraft-Name" maxlength="16"><button class="btn primary" id="f-add">Hinzufügen</button></div>
@@ -2001,3 +2003,212 @@ function renderAdvent() {
     });
   }; });
 }
+
+
+// ---------------- Eigener Server (Paper) ----------------
+let srvList = [], srvSel = null, srvTab = 'console', srvRel = '.';
+const MC_COLORS = { 0: '#000', 1: '#00a', 2: '#0a0', 3: '#0aa', 4: '#a00', 5: '#a0a', 6: '#fa0', 7: '#aaa', 8: '#555', 9: '#55f', a: '#5f5', b: '#5ff', c: '#f55', d: '#f5f', e: '#ff5', f: '#fff' };
+function motdHtml(t) {
+  let out = '', col = '#aaa';
+  const parts = String(t || '').split(/[§&]([0-9a-fk-or])/i);
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2) { const c = parts[i].toLowerCase(); if (MC_COLORS[c]) col = MC_COLORS[c]; else if (c === 'r') col = '#aaa'; continue; }
+    if (parts[i]) out += `<span style="color:${col}">${esc(parts[i])}</span>`;
+  }
+  return out || '<span style="color:#aaa">A Minecraft Server</span>';
+}
+const DEFAULT_ICON = 'icon.png';
+const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b > 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
+
+async function loadServers() {
+  srvList = (await guard(() => api.hosting.list())) || [];
+  if (srvSel && !srvList.some((s) => s.id === srvSel)) srvSel = null;
+  if (!srvSel && srvList.length) srvSel = srvList[0].id;
+  renderSrvList();
+  renderSrvDetail();
+}
+function srvBadge() {
+  const n = srvList.filter((s) => s.status && s.status.running).length;
+  $('#srv-badge').textContent = n ? '●' : ''; $('#srv-badge').classList.toggle('hidden', !n);
+}
+function renderSrvList() {
+  $('#srv-list').innerHTML = srvList.map((s) => {
+    const st = s.status || {};
+    const dot = st.running ? (st.ready ? 'on' : 'busy') : 'off';
+    return `<button class="srv-item ${s.id === srvSel ? 'active' : ''}" data-srv="${esc(s.id)}"><img src="${s.icon || DEFAULT_ICON}" alt=""><div><b>${esc(s.name)}</b><span>${esc(s.version || '?')} · ${st.running ? (st.ready ? `läuft · ${st.players} online` : 'startet …') : 'aus'}</span></div><i class="dot ${dot}"></i></button>`;
+  }).join('') || '<p class="muted small">Noch kein Server.</p>';
+  $$('[data-srv]').forEach((b) => { b.onclick = () => { srvSel = b.dataset.srv; srvRel = '.'; renderSrvList(); renderSrvDetail(); }; });
+  $('#srv-empty').classList.toggle('hidden', !!srvList.length || !$('#srv-create').classList.contains('hidden'));
+  srvBadge();
+}
+const curSrv = () => srvList.find((s) => s.id === srvSel);
+async function renderSrvDetail() {
+  const s = curSrv();
+  $('#srv-detail').classList.toggle('hidden', !s || !$('#srv-create').classList.contains('hidden'));
+  if (!s) return;
+  const st = s.status || {};
+  $('#sd-icon').src = s.icon || DEFAULT_ICON;
+  $('#sd-name').textContent = s.name;
+  $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit}` : 'startet …') : 'gestoppt'}${s.exists === false ? ' · Ordner fehlt!' : ''}`;
+  $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
+  $('#sd-start').classList.toggle('danger', !!st.running);
+  $('#sd-granit').checked = s.granit !== false;
+  $$('#sd-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.st === srvTab));
+  $$('.st-pane').forEach((p) => p.classList.toggle('hidden', p.id !== 'st-' + srvTab));
+  if (srvTab === 'console') { const l = (await api.hosting.logs(s.id)) || []; $('#sd-log').textContent = l.join('\n') || (st.running ? '' : 'Server ist aus. Klick auf „Starten“.'); $('#sd-log').scrollTop = 1e9; }
+  if (srvTab === 'plugins') loadPlugins();
+  if (srvTab === 'files') loadFiles();
+  if (srvTab === 'look' || srvTab === 'settings') loadSrvSettings();
+}
+$$('#sd-tabs .tab').forEach((t) => { t.onclick = () => { srvTab = t.dataset.st; renderSrvDetail(); }; });
+
+api.on('server:log', ({ id, line }) => {
+  if (id !== srvSel || srvTab !== 'console') return;
+  const el = $('#sd-log');
+  const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  el.textContent += (el.textContent ? '\n' : '') + line;
+  if (el.textContent.length > 200000) el.textContent = el.textContent.slice(-150000);
+  if (atEnd) el.scrollTop = 1e9;
+});
+api.on('server:state', ({ id, status }) => {
+  const s = srvList.find((x) => x.id === id);
+  if (!s) return;
+  s.status = status;
+  renderSrvList();
+  if (id === srvSel) {
+    const st = status;
+    $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit}` : 'startet …') : 'gestoppt'}`;
+    $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
+    $('#sd-start').classList.toggle('danger', !!st.running);
+  }
+});
+api.on('server:progress', ({ text }) => { $('#sc-progress').textContent = text; if (srvSel && srvTab === 'console') { const el = $('#sd-log'); if (!el.textContent.endsWith(text)) el.textContent += (el.textContent ? '\n' : '') + '[Granit] ' + text; } });
+
+$('#sd-start').onclick = () => guard(async () => {
+  const s = curSrv(); if (!s) return;
+  if (s.status && s.status.running) { await api.hosting.stop(s.id); toast('Server wird gespeichert und gestoppt …'); return; }
+  srvTab = 'console'; await renderSrvDetail();
+  $('#sd-log').textContent = '';
+  s.status = await api.hosting.start(s.id);
+  renderSrvList();
+});
+$('#sd-granit').onchange = () => guard(async () => { const s = curSrv(); if (!s) return; await api.hosting.setGranit(s.id, $('#sd-granit').checked); s.granit = $('#sd-granit').checked; toast(s.granit ? 'Freunde können über Granit beitreten.' : 'Granit-Beitritt aus.'); });
+const sendCmd = () => guard(async () => { const s = curSrv(); const c = $('#sd-cmd').value.trim(); if (!s || !c) return; await api.hosting.command(s.id, c); $('#sd-cmd').value = ''; });
+$('#sd-send').onclick = sendCmd;
+$('#sd-cmd').onkeydown = (e) => { if (e.key === 'Enter') sendCmd(); };
+
+// Neu / Import
+$('#srv-new').onclick = () => guard(async () => {
+  $('#srv-create').classList.remove('hidden'); $('#srv-detail').classList.add('hidden'); $('#srv-empty').classList.add('hidden');
+  const sel = $('#sc-version');
+  if (sel.options.length <= 1) {
+    const vs = await api.hosting.paperVersions();
+    sel.innerHTML = vs.slice(0, 40).map((v) => `<option>${esc(v)}</option>`).join('');
+  }
+});
+$('#sc-cancel').onclick = () => { $('#srv-create').classList.add('hidden'); renderSrvList(); renderSrvDetail(); };
+$('#sc-eula-link').onclick = (e) => { e.preventDefault(); api.openUrl('https://aka.ms/MinecraftEULA'); };
+$('#sc-go').onclick = () => guard(async () => {
+  if (!$('#sc-eula').checked) { toast('Bitte die Minecraft-EULA bestätigen', true); return; }
+  $('#sc-go').disabled = true;
+  try {
+    const s = await api.hosting.create({ name: $('#sc-name').value.trim() || 'Mein Server', version: $('#sc-version').value, ram: Number($('#sc-ram').value), eula: true });
+    $('#srv-create').classList.add('hidden'); srvSel = s.id; srvTab = 'console';
+    toast('Server erstellt! Klick auf „Starten“.');
+    await loadServers();
+  } finally { $('#sc-go').disabled = false; $('#sc-progress').textContent = ''; }
+});
+$('#srv-import').onclick = () => guard(async () => {
+  const s = await api.hosting.importFolder();
+  if (!s) return;
+  srvSel = s.id; toast(`„${s.name}“ hinzugefügt.`); await loadServers();
+});
+
+// Plugins
+async function loadPlugins() {
+  const s = curSrv(); if (!s) return;
+  const list = (await guard(() => api.hosting.plugins(s.id))) || [];
+  $('#sp-installed').innerHTML = list.map((p) => `<div class="pl-row ${p.enabled ? '' : 'off'}"><div class="pl-main"><b>${esc(p.name)}</b><span>${p.version ? esc(p.version) + ' · ' : ''}${fmtSize(p.size)}${p.enabled ? '' : ' · deaktiviert'}</span></div>
+    <label class="switch" title="An/Aus"><input type="checkbox" data-pt="${esc(p.file)}" ${p.enabled ? 'checked' : ''}><span></span></label>
+    <button class="btn ghost" data-pr="${esc(p.file)}" title="Löschen"><svg><use href="#i-trash"/></svg></button></div>`).join('') || '<p class="muted small">Noch keine Plugins.</p>';
+  $$('[data-pt]').forEach((c) => { c.onchange = () => guard(async () => { await api.hosting.pluginToggle(s.id, c.dataset.pt, c.checked); toast('Gilt nach dem nächsten Neustart.'); loadPlugins(); }); });
+  $$('[data-pr]').forEach((b) => { b.onclick = () => guard(async () => { if (!(await ask(`„${b.dataset.pr}“ löschen?`, 'Löschen', 'Plugin löschen?'))) return; await api.hosting.pluginRemove(s.id, b.dataset.pr); loadPlugins(); }); });
+  if (!$('#sp-results').innerHTML) searchPlugins();
+}
+async function searchPlugins() {
+  const s = curSrv(); if (!s) return;
+  $('#sp-results').innerHTML = '<p class="muted small">Suche …</p>';
+  const r = await guard(() => api.hosting.pluginSearch(s.id, $('#sp-q').value.trim()));
+  if (!r) { $('#sp-results').innerHTML = ''; return; }
+  $('#sp-results').innerHTML = r.hits.map((h) => `<div class="pl-row"><img src="${esc(h.icon || '')}" alt="" onerror="this.style.visibility='hidden'"><div class="pl-main"><b>${esc(h.title)}</b><span>${esc(h.description || '')}</span><span class="muted small">von ${esc(h.author)} · ${Number(h.downloads).toLocaleString('de-DE')} Downloads</span></div>
+    <button class="btn ${h.installed ? 'ghost' : 'primary'}" data-pi="${esc(h.id)}" ${h.installed ? 'disabled' : ''}>${h.installed ? 'Installiert' : 'Installieren'}</button></div>`).join('') || '<p class="muted small">Nichts gefunden – vielleicht gibt es das Plugin noch nicht für diese Version.</p>';
+  $$('[data-pi]').forEach((b) => { b.onclick = () => guard(async () => { b.disabled = true; b.textContent = 'Lädt …'; const f = await api.hosting.pluginInstall(s.id, b.dataset.pi); b.textContent = 'Installiert'; toast(`Installiert: ${f.join(', ')} – gilt nach dem nächsten Neustart.`); loadPlugins(); }); });
+}
+$('#sp-search').onclick = searchPlugins;
+$('#sp-q').onkeydown = (e) => { if (e.key === 'Enter') searchPlugins(); };
+$('#sp-upload').onclick = () => guard(async () => { const s = curSrv(); const r = await api.hosting.addFiles(s.id, 'plugins'); if (r) { toast(`Hinzugefügt: ${r.added.join(', ')}`); loadPlugins(); } });
+
+// Dateien
+async function loadFiles() {
+  const s = curSrv(); if (!s) return;
+  const r = await guard(() => api.hosting.browse(s.id, srvRel));
+  if (!r) return;
+  srvRel = r.rel;
+  $('#sf-rel').textContent = r.rel === '.' ? s.name + '/' : r.rel.replace(/\\/g, '/') + '/';
+  $('#sf-up').disabled = r.rel === '.';
+  $('#sf-list').innerHTML = r.entries.map((e) => `<div class="pl-row file ${e.dir ? 'dir' : ''}" ${e.dir ? `data-fd="${esc(e.name)}"` : ''}><svg><use href="#${e.dir ? 'i-folder' : 'i-pack'}"/></svg><div class="pl-main"><b>${esc(e.name)}</b><span>${e.dir ? 'Ordner' : fmtSize(e.size)}</span></div></div>`).join('') || '<p class="muted small">Leer.</p>';
+  $$('[data-fd]').forEach((d) => { d.onclick = () => { srvRel = (srvRel === '.' ? '' : srvRel + '/') + d.dataset.fd; loadFiles(); }; });
+}
+$('#sf-up').onclick = () => { srvRel = srvRel.split(/[\\/]/).slice(0, -1).join('/') || '.'; loadFiles(); };
+$('#sf-open').onclick = () => { const s = curSrv(); if (s) api.hosting.openFolder(s.id, srvRel); };
+$('#sf-pick').onclick = () => guard(async () => { const s = curSrv(); const r = await api.hosting.addFiles(s.id, $('#sf-target').value); if (r) { toast(`Hinzugefügt: ${r.added.join(', ')}`); loadFiles(); } });
+const sfDrop = $('#sf-drop');
+sfDrop.addEventListener('dragover', (e) => { e.preventDefault(); sfDrop.classList.add('over'); });
+sfDrop.addEventListener('dragleave', () => sfDrop.classList.remove('over'));
+sfDrop.addEventListener('drop', (e) => {
+  e.preventDefault(); sfDrop.classList.remove('over');
+  const files = [...e.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean);
+  if (!files.length) return;
+  guard(async () => { const s = curSrv(); const r = await api.hosting.addFiles(s.id, $('#sf-target').value, files); toast(`Hinzugefügt: ${r.added.join(', ')}`); loadFiles(); });
+});
+
+// Text & Bild + Einstellungen
+async function loadSrvSettings() {
+  const s = curSrv(); if (!s) return;
+  const v = await guard(() => api.hosting.settings(s.id));
+  if (!v) return;
+  $('#sl-icon').src = $('#sl-prev-icon').src = s.icon || DEFAULT_ICON;
+  $('#sl-motd').value = v.motd.replace(/§/g, '&'); $('#sl-desc').value = v.desc;
+  $('#sl-prev-name').textContent = v.name; $('#sl-prev-motd').innerHTML = motdHtml(v.motd);
+  $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist;
+  $('#ss-info').textContent = `Du selbst trittst bei über Multiplayer → Direkt verbinden → localhost${v.port !== 25565 ? ':' + v.port : ''}. Ordner: ${s.dir}`;
+}
+$('#sl-motd').oninput = () => { $('#sl-prev-motd').innerHTML = motdHtml($('#sl-motd').value); };
+$('#sl-save').onclick = () => guard(async () => { const s = curSrv(); await api.hosting.saveSettings(s.id, { motd: $('#sl-motd').value, desc: $('#sl-desc').value }); toast('Gespeichert. Die Serverliste zeigt den Text nach dem nächsten Neustart.'); loadServers(); });
+$('#sl-pick').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => guard(async () => {
+    const f = inp.files[0]; if (!f) return;
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild lässt sich nicht öffnen')); i.src = url; });
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const side = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 64, 64);
+    const png = c.toDataURL('image/png');
+    const s = curSrv(); await api.hosting.setIcon(s.id, png);
+    s.icon = png; $('#sl-icon').src = $('#sl-prev-icon').src = $('#sd-icon').src = png; renderSrvList();
+    toast('Bild gespeichert.');
+  });
+  inp.click();
+};
+$('#ss-save').onclick = () => guard(async () => {
+  const s = curSrv();
+  await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked });
+  toast('Gespeichert – Port und Spieler gelten nach dem nächsten Neustart.'); loadServers();
+});
+$('#ss-remove').onclick = () => guard(async () => {
+  const s = curSrv();
+  if (!(await ask(`„${s.name}“ aus der Liste entfernen? ${s.managed ? 'Der Server wurde im Launcher erstellt – seine Dateien werden gelöscht.' : 'Deine Dateien im Ordner bleiben erhalten.'}`, 'Entfernen', 'Server entfernen?'))) return;
+  await api.hosting.remove(s.id, !!s.managed); srvSel = null; loadServers();
+});

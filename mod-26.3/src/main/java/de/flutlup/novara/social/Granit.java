@@ -24,7 +24,7 @@ public final class Granit {
     public record Item(String category, String id, String name, String glyph, int price, boolean owned, boolean vipOnly, boolean equipped, boolean animated) {}
     public record Category(String id, String name, List<Item> items) {}
     public record Friend(String uuid, String name, boolean online, String server, String icon, String roleName, boolean vip, long lastSeen,
-                         String presence, String status, String worldName, String worldVersion, int worldPlayers) {
+                         String presence, String status, String worldName, String worldVersion, int worldPlayers, String worldDesc, boolean worldServer) {
         public boolean inLauncher() { return "launcher".equals(presence); }
         public boolean hostsWorld() { return worldName != null; }
     }
@@ -361,8 +361,10 @@ public final class Granit {
                 JsonObject w = f.has("world") && f.get("world").isJsonObject() ? f.getAsJsonObject("world") : null;
                 Friend fr = new Friend(str(f, "uuid"), str(f, "name"), bool(f, "online"), str(f, "server"), str(f, "icon"), str(f, "roleName"), bool(f, "vip"),
                         f.has("lastSeen") && !f.get("lastSeen").isJsonNull() ? f.get("lastSeen").getAsLong() : 0,
-                        str(f, "presence"), str(f, "status"), w == null ? null : str(w, "world"), w == null ? null : str(w, "version"),
-                        w != null && w.has("players") ? w.get("players").getAsInt() : 0);
+                        str(f, "presence"), str(f, "status"), w == null ? null : str(w, "world"),
+                        w == null || str(w, "version") == null || str(w, "version").isEmpty() ? null : str(w, "version"),
+                        w != null && w.has("players") ? w.get("players").getAsInt() : 0,
+                        w == null ? null : str(w, "desc"), w != null && bool(w, "server"));
                 list.add(fr);
                 if (fr.online()) nowOnline.add(fr.uuid());
             }

@@ -129,7 +129,7 @@ function create({ auth, data, onChange }) {
     const r = rooms.get(host);
     if (!r || r.ws.closed) return null;
     if (viewer !== host && !friendsOf(host).includes(viewer)) return null;
-    return { world: r.world, version: r.version, since: r.since, players: r.players };
+    return { world: r.world, version: r.version, since: r.since, players: r.players, desc: r.desc || null, icon: r.icon || null, server: !!r.server };
   }
 
   function upgrade(req, socket, head) {
@@ -155,7 +155,16 @@ function create({ auth, data, onChange }) {
       console.log(`[welt] ${nameOf(id)} öffnet „${room.world}“ (${room.version}) für Freunde`);
       ws.send({ type: 'ready' });
       ws.onmessage = (buf) => {
-        try { const m = JSON.parse(buf.toString()); if (m.type === 'players') room.players = Math.max(0, Math.min(99, m.count | 0)); } catch { /* egal */ }
+        try {
+          const m = JSON.parse(buf.toString());
+          if (m.type === 'players') room.players = Math.max(0, Math.min(999, m.count | 0));
+          if (m.type === 'info') {
+            room.desc = String(m.desc || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 140);
+            room.icon = typeof m.icon === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(m.icon) && m.icon.length < 60000 ? m.icon : null;
+            room.server = !!m.server;
+            if (onChange) onChange(id);
+          }
+        } catch { /* egal */ }
       };
       ws.onclose = () => {
         if (rooms.get(id) === room) rooms.delete(id);

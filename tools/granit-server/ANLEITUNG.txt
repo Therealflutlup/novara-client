@@ -1,0 +1,24 @@
+GRANIT SERVER – deinen Paper-Server über Granit beitretbar machen
+================================================================
+
+1. "Server starten.bat" und "GranitServer.jar" in deinen Server-Ordner kopieren
+   (dort, wo server.jar, server.properties und der Ordner world liegen).
+
+2. Einmal Minecraft mit dem Granit Client starten (über den Granit Launcher), damit dein
+   Granit-Konto auf dem PC hinterlegt ist. Danach kann das Spiel auch wieder zu.
+
+3. Doppelklick auf "Server starten.bat".
+   - Fenster 1: der Paper-Server (hier "stop" eingeben zum Beenden)
+   - Fenster 2: "Granit-Verbindung" – zeigt, wer gerade beitritt. Offen lassen!
+
+4. Deine Granit-Freunde treten so bei:
+   ESC > Granit Client > Freunde > bei dir auf "Beitreten".
+   Sie brauchen dieselbe Minecraft-Version wie der Server. Falls bei Freunden
+  "Andere Version" steht, leg eine Datei granit-version.txt mit z. B. 1.21.11 in den Ordner.
+
+Gut zu wissen
+- Keine Portfreigabe nötig. Nur Leute auf deiner Granit-Freundesliste kommen rein.
+- Du selbst trittst über "localhost" bei (Multiplayer > Direkt verbinden > localhost).
+- RAM ändern: "Server starten.bat" mit dem Editor öffnen, Zeile "set RAM=4G".
+- Solange der Server läuft, steht bei deinen Freunden statt deiner Welt dieser Server.
+  Wenn du nebenbei eine Einzelspielerwelt für Freunde öffnest, ersetzt sie den Server.

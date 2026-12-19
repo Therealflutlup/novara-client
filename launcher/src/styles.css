@@ -593,3 +593,49 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .adoor.opening{transform:rotateY(70deg)}
 @keyframes apulse{0%,100%{box-shadow:0 0 0 2px #ffb36a33}50%{box-shadow:0 0 0 5px #ffb36a22}}
 @media (max-width:980px){.advent{grid-template-columns:repeat(6,1fr)}}
+
+/* Eigener Server */
+.srv-layout{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:start}
+.srv-list{display:flex;flex-direction:column;gap:6px}
+.srv-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.srv-item.active{border-color:var(--accent);background:#ffffff08}
+.srv-item img{width:36px;height:36px;border-radius:6px;image-rendering:pixelated}
+.srv-item div{display:flex;flex-direction:column;flex:1;min-width:0}
+.srv-item span{font-size:12px;color:var(--dim)}
+.srv-item .dot{width:9px;height:9px;border-radius:50%;background:#555}
+.dot.on{background:#3ddc84}.dot.busy{background:#fbbf24}
+.srv-head{display:flex;align-items:center;gap:14px;padding:14px}
+.srv-icon{width:56px;height:56px;border-radius:8px;image-rendering:pixelated}
+.srv-title{flex:1;display:flex;flex-direction:column}.srv-title h2{margin:0}
+.srv-actions{display:flex;align-items:center;gap:12px}
+.btn.danger{background:#b4232f;border-color:#b4232f;color:#fff}
+.srv-console{height:360px;overflow:auto;background:#07080c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 Consolas,monospace;color:#cfd3dc;white-space:pre-wrap;word-break:break-word;margin:10px 0}
+.field.grow,.grow{flex:1}
+.pl-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.pl-row img{width:36px;height:36px;border-radius:6px}
+.pl-row.off{opacity:.55}
+.pl-row svg{width:18px;height:18px;color:var(--dim)}
+.pl-row.file.dir{cursor:pointer}.pl-row.file.dir:hover{border-color:var(--accent)}
+.pl-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.pl-main span{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#sp-installed,#sp-results,#sf-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:8px;margin:10px 0}
+.drop.over{border-color:var(--accent);background:#ffffff08}
+.sf-path{display:flex;align-items:center;gap:10px;margin:6px 0}
+.look-grid{display:grid;grid-template-columns:260px 1fr;gap:14px;margin-top:10px}
+.look-icon{display:flex;flex-direction:column;align-items:center;gap:10px}
+.look-icon img{width:128px;height:128px;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line)}
+.look-grid label{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:13px}
+.mc-preview{display:flex;gap:10px;align-items:center;background:#1b1b1b;border:1px solid #3a3a3a;padding:8px;margin:6px 0 12px;font-family:monospace}
+.mc-preview img{width:48px;height:48px;image-rendering:pixelated}
+.mc-preview div{display:flex;flex-direction:column;gap:3px}.mc-preview b{color:#fff}
+.srv-create .grid2,.st-pane .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.srv-create label,.st-pane .grid2 label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.switch{position:relative;display:inline-block;width:34px;height:18px}.switch input{display:none}
+.switch span{position:absolute;inset:0;background:#444;border-radius:9px;transition:.15s}
+.switch span:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
+.switch input:checked+span{background:var(--accent)}.switch input:checked+span:before{transform:translateX(16px)}
+@media (max-width:980px){.srv-layout{grid-template-columns:1fr}.look-grid{grid-template-columns:1fr}}
+.f-world{display:flex;gap:8px;align-items:center;margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#ffffff06}
+.f-world img{width:32px;height:32px;image-rendering:pixelated;border-radius:4px}
+.f-world div{display:flex;flex-direction:column;font-size:12px}
