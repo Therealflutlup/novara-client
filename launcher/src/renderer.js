@@ -112,6 +112,8 @@ function showPage(name) {
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'ext') { renderExt(); loadExt(); }
+  if (name === 'plush') loadPlush();
+  if (name === 'donate') { if (!teamMe) api.team('GET', '/api/admin/users').then((r) => { teamMe = { role: r.myRole, perms: r.perms || [] }; loadDonate(); }).catch(() => {}); loadDonate(); }
   if (name === 'support') { loadTickets(); renderTicketList(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
@@ -1561,7 +1563,7 @@ function renderTeamList() {
     <div class="tm-row ${teamSel === u.uuid ? 'sel' : ''}" data-uuid="${esc(u.uuid)}">
       <span class="dot ${u.online ? 'on' : ''}"></span>
       <img src="https://mc-heads.net/avatar/${esc(u.uuid)}/28" alt="">
-      <span class="nm">${esc(u.name)} ${u.role ? `<span class="tag role-tag r-${esc(u.role)}">${esc(u.roleName || u.role)}</span>` : ''} ${u.vip ? '<span class="tag lock">VIP</span>' : ''} ${u.banned ? '<span class="tag danger-tag">gebannt</span>' : ''}${u.muted ? '<span class="tag lock">stumm</span>' : ''}</span>
+      <span class="nm">${esc(u.name)} ${u.role ? `<span class="tag role-tag r-${esc(u.role)}">${esc(u.roleName || u.role)}</span>` : ''} ${u.vip ? '<span class="tag lock">VIP</span>' : ''} ${u.supporter ? '<span class="tag acc">♥</span>' : ''} ${u.banned ? '<span class="tag danger-tag">gebannt</span>' : ''}${u.muted ? '<span class="tag lock">stumm</span>' : ''}</span>
       <span class="coins">● ${fmtNum(u.coins)}</span>
       <span class="muted small">${u.online ? 'online' : u.lastSeen ? new Date(u.lastSeen).toLocaleDateString('de-DE') : ''}</span>
     </div>`).join('') || '<p class="muted">Keine Spieler gefunden.</p>';
@@ -1589,6 +1591,7 @@ function renderTeamDetail() {
       <button class="btn small primary" id="tm-role-save">Speichern</button></div></div>` : ''}
     ${can('vip') ? `<div class="tm-sec"><h3>VIP ${u.vip ? '· aktiv' + (u.vipLifetime ? ' (lebenslang)' : '') : ''}</h3><div class="row">
       <button class="btn small" data-vip="30d">+30 Tage</button><button class="btn small" data-vip="lifetime">Lebenslang</button>${u.vip ? '<button class="btn small danger" data-vip="remove">Entfernen</button>' : ''}</div></div>` : ''}
+    ${can('grant') || teamMe.role === 'mod' ? `<div class="tm-sec"><h3>Unterstützer</h3><div class="row"><button class="btn small" id="tm-supp">${u.supporter ? '♥ Abzeichen entfernen' : '♥ Unterstützer-Abzeichen geben'}</button><span class="muted small">nach geprüfter Spende</span></div></div>` : ''}
     ${can('grant') ? `<div class="tm-sec"><h3>Geschenke</h3><div class="row">
       <button class="btn small" data-grant="emotes">Alle Emotes</button><button class="btn small" data-grant="all">Alle Cosmetics</button></div></div>` : ''}
     ${(can('ban') || can('mute')) && !u.role ? `<div class="tm-sec"><h3>Strafen ${u.banned ? '<span class="tag danger-tag">gebannt</span>' : ''} ${u.muted ? '<span class="tag lock">stumm</span>' : ''}</h3>
@@ -1606,6 +1609,7 @@ function renderTeamDetail() {
     await api.team('POST', path, { target: u.uuid, duration: dur, reason });
     reload(`${u.name} ${verb}`);
   });
+  if ($('#tm-supp')) $('#tm-supp').onclick = () => guard(async () => { await api.team('POST', '/api/admin/supporter', { target: u.uuid, on: !u.supporter }); reload(u.supporter ? 'Abzeichen entfernt' : `${u.name} ist jetzt Unterstützer ♥`); });
   if ($('#tm-ban')) $('#tm-ban').onclick = () => punish('/api/admin/ban', 'gebannt');
   if ($('#tm-mute')) $('#tm-mute').onclick = () => punish('/api/admin/mute', 'stummgeschaltet');
   if ($('#tm-unban')) $('#tm-unban').onclick = () => guard(async () => { await api.team('POST', '/api/admin/unban', { target: u.uuid }); reload(`${u.name} entbannt`); });
@@ -2614,3 +2618,73 @@ setInterval(async () => {
 }, 4000);
 setInterval(() => loadTickets(true), 30000);
 setTimeout(() => { loadTickets(true); loadExt(); }, 2500);
+
+// ---------------- Plüschis ----------------
+let plData = null, plWork = [];
+async function loadPlush() {
+  try { plData = await api.granit('GET', '/api/plushes'); } catch (e) { $('#pl-slots-list').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  plWork = plData.plushes.map((p) => ({ ...p }));
+  renderPlush();
+}
+function renderPlush() {
+  const d = plData;
+  $('#pl-coins').textContent = `● ${fmtNum(d.coins)} Coins`;
+  $('#pl-slots').textContent = `${plWork.length}/${d.slots}${d.vip ? '' : ' · mit VIP 3 gleichzeitig'}`;
+  const owned = d.styles.filter((s) => s.owned);
+  $('#pl-slots-list').innerHTML = plWork.map((p, i) => `<div class="pl-slot">
+    <img src="https://mc-heads.net/body/${encodeURIComponent(p.skin || 'MHF_Steve')}/64" alt="">
+    <div class="pf">
+      <input class="field" data-pi="${i}" data-k="skin" value="${esc(p.skin || '')}" maxlength="16" placeholder="Minecraft-Name (Skin)">
+      <select class="field" data-pi="${i}" data-k="style">${owned.map((s) => `<option value="${s.id}" ${s.id === p.style ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <select class="field" data-pi="${i}" data-k="pos">${Object.entries(d.positions).map(([k, n]) => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <button class="btn small ghost danger" data-prm="${i}">Entfernen</button>
+    </div></div>`).join('') || '<p class="muted">Noch kein Plüschi. Klick auf „Plüschi hinzufügen“.</p>';
+  $$('#pl-slots-list [data-pi]').forEach((el) => (el.onchange = () => {
+    plWork[el.dataset.pi][el.dataset.k] = el.value.trim();
+    if (el.dataset.k === 'skin') renderPlush();
+  }));
+  $$('#pl-slots-list [data-prm]').forEach((b) => (b.onclick = () => { plWork.splice(Number(b.dataset.prm), 1); renderPlush(); }));
+  $('#pl-add').disabled = plWork.length >= d.slots;
+  $('#pl-styles').innerHTML = d.styles.map((s) => `<div class="pl-style"><b>${esc(s.name)}</b>
+    <span class="muted small">${s.price ? `● ${fmtNum(s.price)}` : 'Gratis'}</span>
+    ${s.owned ? '<span class="tag acc">Gehört dir</span>' : `<button class="btn small primary" data-pbuy="${s.id}">Kaufen</button>`}</div>`).join('');
+  $$('#pl-styles [data-pbuy]').forEach((b) => (b.onclick = () => guard(async () => {
+    const st = d.styles.find((x) => x.id === b.dataset.pbuy);
+    if (!(await ask(`${st.name} für ${fmtNum(st.price)} Coins kaufen?`, 'Kaufen', 'Plüschi kaufen'))) return;
+    plData = await api.granit('POST', '/api/plushes/buy', { style: st.id });
+    toast(`${st.name} gekauft`);
+    renderPlush();
+  })));
+}
+$('#pl-add').onclick = () => {
+  if (!plData || plWork.length >= plData.slots) return;
+  const free = Object.keys(plData.positions).find((k) => !plWork.some((p) => p.pos === k)) || 'shoulder';
+  plWork.push({ style: 'classic', skin: (state.account && state.account.name) || '', pos: free });
+  renderPlush();
+};
+$('#pl-save').onclick = () => guard(async () => {
+  plData = await api.granit('POST', '/api/plushes/set', { plushes: plWork });
+  plWork = plData.plushes.map((p) => ({ ...p }));
+  renderPlush();
+  toast('Plüschis gespeichert – im Spiel in ein paar Sekunden sichtbar');
+});
+
+// ---------------- Spenden ----------------
+let dnData = null;
+async function loadDonate() {
+  try { dnData = await api.granit('GET', '/api/donate'); } catch { dnData = { url: null, supporters: [] }; }
+  $('#dn-go').classList.toggle('hidden', !dnData.url);
+  $('#dn-none').classList.toggle('hidden', !!dnData.url);
+  $('#dn-none').textContent = 'Der Spenden-Link ist noch nicht eingerichtet.';
+  if (dnData.text) $('#dn-text').textContent = dnData.text;
+  $('#dn-list').innerHTML = (dnData.supporters || []).map((n) => `<span><img src="https://mc-heads.net/avatar/${encodeURIComponent(n)}/18" alt="">${esc(n)}</span>`).join('') || '<span class="muted small">Sei der Erste! ♥</span>';
+  const admin = teamMe && (teamMe.role === 'owner' || teamMe.role === 'admin');
+  $('#dn-admin').classList.toggle('hidden', !admin);
+  if (admin) { $('#dn-url').value = dnData.url || ''; $('#dn-msg').value = dnData.text || ''; }
+}
+$('#dn-go').onclick = () => { if (dnData && dnData.url) api.openUrl(dnData.url); };
+$('#dn-save').onclick = () => guard(async () => {
+  await api.team('POST', '/api/admin/donate', { url: $('#dn-url').value.trim(), text: $('#dn-msg').value.trim() });
+  toast('Spenden-Link gespeichert');
+  loadDonate();
+});

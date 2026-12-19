@@ -30,6 +30,7 @@ const PERMS = {
 
 // Nametag-Logos (Zeichen muessen in der Minecraft-Schrift vorhanden sein)
 const ICONS = [
+  { id: 'supporter', name: 'Unterstützer', glyph: '♥', price: null, grantOnly: true },
   { id: 'granit', name: 'Granit-G', glyph: 'G', price: 0 },
   { id: 'pickaxe', name: 'Spitzhacke', glyph: '⛏', price: 0 },
   { id: 'star', name: 'Stern', glyph: '★', price: 300 },
@@ -163,6 +164,7 @@ function create(ctx) {
     return !!(VIP_ITEMS[cat] && VIP_ITEMS[cat].includes(id));
   }
   function owns(u, cat, id, uuid) {
+    if (cat === 'icons' && id === 'supporter') return !!u.supporter;
     if (cat === 'emotes') return u.emotes.includes(id);
     if (cat === 'capes' && String(id).startsWith('u-')) return ownsUpload(uuid || u.uuid, id);
     if (vipOnly(cat, id)) return vipActive(u);
@@ -176,7 +178,7 @@ function create(ctx) {
   }
   function itemsOf(cat, uuid) {
     if (cat === 'emotes') return EMOTES.map((e) => ({ id: e.id, name: e.name }));
-    if (cat === 'icons') return ICONS.map((i) => ({ id: i.id, name: i.name, glyph: i.glyph }));
+    if (cat === 'icons') return ICONS.filter((i) => !i.grantOnly || (uuid && data.users[uuid] && data.users[uuid].supporter)).map((i) => ({ id: i.id, name: i.name, glyph: i.glyph }));
     if (cat === 'capes') {
       const list = listCapes().map((c) => ({ id: c.id, name: c.name, animated: c.animated }));
       for (const up of data.capeUploads) if (up.uuid === uuid && up.status === 'approved') list.push({ id: up.id, name: up.title + ' (eigenes)', animated: false, own: true });
@@ -203,6 +205,7 @@ function create(ctx) {
     return {
       icon: iconGlyph(u), role: r, roleName: r ? ROLE_NAMES[r] : null, vip: vipActive(u),
       hatColor: u.custom.hatColor || null, wingsColor: u.custom.wingsColor || null, petName: u.custom.petName || null,
+      supporter: !!u.supporter, plushes: plushOf ? plushOf(id) : [],
     };
   }
 
@@ -307,7 +310,7 @@ function create(ctx) {
       supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length } : null;
   }
 
-  let meExtra = null;
+  let meExtra = null, plushOf = null;
   function me(id) {
     const u = user(id);
     const extra = meExtra ? meExtra(id) : {};
@@ -888,7 +891,7 @@ function create(ctx) {
             uuid: uid, name: u.name || '?', coins: u.coins, emotes: u.emotes.length, online: isOnline(uid), presence: presence(uid),
             lastSeen: lastSeen.get(uid) || null, discord: u.discord ? u.discord.name : null,
             role: r, roleName: r ? ROLE_NAMES[r] : null, admin: r === 'owner' || r === 'admin', vip: vipActive(u), vipLifetime: !!(u.vip && u.vip.lifetime),
-            banned: !!(u.ban && (!u.ban.until || u.ban.until > now)), muted: !!(u.mute && (!u.mute.until || u.mute.until > now)),
+            supporter: !!u.supporter, banned: !!(u.ban && (!u.ban.until || u.ban.until > now)), muted: !!(u.mute && (!u.mute.until || u.mute.until > now)),
           };
         }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
         return send(res, 200, { users: list, online: list.filter((x) => x.online).length, total: list.length, myRole: actorRole, perms: PERMS[actorRole] }), true;
@@ -1055,7 +1058,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; } };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; }, setPlushOf: (fn) => { plushOf = fn; } };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

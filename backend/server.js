@@ -400,6 +400,8 @@ GATEWAY.listen(Number(process.env.MC_GATEWAY_PORT || 25565));
 
 const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, auth, G, dir: process.env.MODELS_DIR || path.join(path.dirname(DATA_FILE), 'models') });
 const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
+const PLUSH = require('./plush').create({ data, save, send, readBody, auth, G, isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}` });
+G.setPlushOf(PLUSH.publicPlushes);
 G.setMeExtra((id) => ({ extensions: EXT.view(id) }));
 
 // ---------- Routen ----------
@@ -412,6 +414,7 @@ async function handle(req, res) {
   if (await GATEWAY.route(req, res, p)) return;
   if (await EXT.route(req, res, p)) return;
   if (await TICKETS.route(req, res, p)) return;
+  if (await PLUSH.route(req, res, p)) return;
   if (await CHAT.route(req, res, p)) return;
   if (await G.route(req, res, p)) return;
 

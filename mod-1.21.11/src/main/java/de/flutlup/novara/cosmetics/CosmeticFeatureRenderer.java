@@ -59,6 +59,29 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
 
         RenderLayer layer = RenderLayers.entityTranslucent(WHITE);
 
+        // Plueschis (Chibi-Figuren mit beliebigem Skin)
+        java.util.List<PlushManager.Plush> plushes = PlushManager.get(id);
+        if (plushes != null) {
+            final float ptime = (System.currentTimeMillis() % 100000L) / 1000f + state.id * 0.37f;
+            for (PlushManager.Plush p : plushes) {
+                Identifier sk = CosmeticsManager.getSkinTexture(p.skin());
+                if (sk == null) sk = net.minecraft.client.util.DefaultSkinHelper.getTexture();
+                float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime);
+                matrices.push();
+                if (a[5] == 1) getContextModel().head.applyTransform(matrices);
+                else if (a[5] == 2) getContextModel().body.applyTransform(matrices);
+                matrices.translate(a[0] / 16f, a[1] / 16f, a[2] / 16f);
+                matrices.scale(a[3], a[3], a[3]);
+                if (a[4] == 1) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f));
+                final boolean slim = PlushManager.slim(p.skin());
+                final String style = p.style();
+                queue.submitCustom(matrices, RenderLayers.entityTranslucent(sk), (entry, vc) -> PlushMesh.body(skinEmit(vc, entry, light), style, slim, ptime));
+                final List<CosmeticRegistry.Box> ex = PlushMesh.extras(style);
+                if (!ex.isEmpty()) queue.submitCustom(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : ex) box(vc, entry, b, light, -1); });
+                matrices.pop();
+            }
+        }
+
         // Hut
         List<CosmeticRegistry.Box> hat = info.hat() == null ? null : CosmeticRegistry.HATS.get(info.hat());
         if (hat != null) {
@@ -97,6 +120,11 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
     }
 
     /** Quader in Pixel-Einheiten zeichnen, mit einfacher Schattierung je Seite. */
+    private static SkinMesh.Emit skinEmit(VertexConsumer vc, MatrixStack.Entry entry, int light) {
+        return (x, y, z, u, v, nx, ny, nz) -> vc.vertex(entry, x, y, z).color(0xFFFFFFFF).texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, nx, ny, nz);
+    }
+
     static void box(VertexConsumer vc, MatrixStack.Entry e, CosmeticRegistry.Box b, int light, int tint) {
         float x1 = b.x1() / 16f, y1 = b.y1() / 16f, z1 = b.z1() / 16f;
         float x2 = b.x2() / 16f, y2 = b.y2() / 16f, z2 = b.z2() / 16f;

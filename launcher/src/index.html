@@ -16,6 +16,8 @@
     <symbol id="i-skin" viewBox="0 0 24 24"><path d="M8 2h8v8H8zM6 11h12v7H6zM3 11h2v7H3zM19 11h2v7h-2zM7 19h4v3H7zM13 19h4v3h-4z" fill="currentColor"/></symbol>
     <symbol id="i-cosmetics" viewBox="0 0 24 24"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM9 9h6v6H9zM5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5zM17 17h2v2h-2z" fill="currentColor"/></symbol>
     <symbol id="i-shots" viewBox="0 0 24 24"><path d="M2 5h20v15H2zm2 2v9l5-5 4 4 3-3 4 4V7zM15 8h3v3h-3z" fill="currentColor" fill-rule="evenodd"/></symbol>
+    <symbol id="i-plush" viewBox="0 0 24 24"><path d="M7 3h10v8H7zM9 12h6v5H9zm-3 0h2v4H6zm10 0h2v4h-2zm-6 6h1.6v3H10zm2.4 0H14v3h-1.6z" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4h2C13.8 6.1 15.2 5 17.2 5c3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z" fill="currentColor"/></symbol>
     <symbol id="i-ext" viewBox="0 0 24 24"><path d="M10 3h4v3h3a1 1 0 0 1 1 1v3h3v4h-3v3a1 1 0 0 1-1 1h-3v3h-4v-3H7a1 1 0 0 1-1-1v-3H3v-4h3V7a1 1 0 0 1 1-1h3z" fill="currentColor"/></symbol>
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zm11 2v2h2V8zm0 3v2h2v-2zm0 3v2h2v-2z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-4 4v-4H3zm4 4v2h10V8zm0 4v2h7v-2z" fill="currentColor" fill-rule="evenodd"/></symbol>
@@ -79,6 +81,7 @@
         <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
         <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
         <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
+        <button class="nav" data-page="plush"><svg><use href="#i-plush"/></svg>Plüschis</button>
         <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
         <button class="nav" data-page="chat"><svg><use href="#i-chat"/></svg>Chat <span class="nav-badge hidden" id="chat-badge"></span></button>
@@ -89,6 +92,7 @@
         <button class="nav hidden" data-page="servers" id="nav-servers"><svg><use href="#i-server"/></svg>Server <span class="beta-chip">Beta</span><span class="nav-badge hidden" id="srv-badge"></span></button>
         <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
         <button class="nav" data-page="shots"><svg><use href="#i-shots"/></svg>Screenshots</button>
+        <button class="nav" data-page="donate"><svg><use href="#i-heart"/></svg>Spenden</button>
         <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
         <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
       </div>
@@ -322,6 +326,35 @@
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
       </section>
+      <section class="page pad" id="page-plush">
+        <div class="page-head">
+          <div><h1>Plüschis</h1><p class="muted">Kleine Figuren mit jedem Minecraft-Skin – als Haustier neben dir oder auf Schulter, Rücken, Kopf oder Gürtel. Alle Granit-Spieler sehen sie.</p></div>
+          <span class="tag acc" id="pl-coins"></span>
+        </div>
+        <h3 class="sec-title">Deine Plüschis <span class="muted small" id="pl-slots"></span></h3>
+        <div id="pl-slots-list" class="pl-slots"></div>
+        <div class="row" style="margin:10px 0 22px"><button class="btn" id="pl-add"><svg><use href="#i-plus"/></svg>Plüschi hinzufügen</button><button class="btn primary" id="pl-save">Speichern</button></div>
+        <h3 class="sec-title">Stile</h3>
+        <div id="pl-styles" class="pl-styles"></div>
+      </section>
+
+      <section class="page pad" id="page-donate">
+        <div class="donate-hero">
+          <svg class="dh-icon"><use href="#i-heart"/></svg>
+          <h1>Granit unterstützen</h1>
+          <p class="muted" id="dn-text">Granit ist kostenlos. Wenn dir der Client gefällt, kannst du mit einer freiwilligen Spende die Server und die Weiterentwicklung unterstützen.</p>
+          <button class="btn primary big" id="dn-go"><svg><use href="#i-heart"/></svg>Mit PayPal spenden</button>
+          <p class="muted small hidden" id="dn-none"></p>
+          <p class="muted small">Die Spende ist freiwillig und läuft direkt über PayPal. Als Dankeschön kann dir das Team das <b>♥ Unterstützer</b>-Abzeichen geben – schreib dafür nach der Spende ein Ticket unter <b>Support</b> (Thema „Konto &amp; Käufe“).</p>
+        </div>
+        <div class="card" id="dn-thanks" style="margin-top:18px"><h2>♥ Danke an unsere Unterstützer</h2><div id="dn-list" class="dn-list"></div></div>
+        <div class="card hidden" id="dn-admin" style="margin-top:18px">
+          <h2>Spenden-Link einstellen <span class="muted small">(nur Inhaber/Admins)</span></h2>
+          <div class="row"><input class="field grow" id="dn-url" placeholder="https://paypal.me/deinname"><button class="btn primary" id="dn-save">Speichern</button></div>
+          <textarea class="field" id="dn-msg" maxlength="400" placeholder="Eigener Text (optional)" style="margin-top:8px;min-height:60px;width:100%"></textarea>
+        </div>
+      </section>
+
       <section class="page pad" id="page-ext">
         <div class="page-head">
           <div><h1>Erweiterungen</h1><p class="muted">Extra-Funktionen für VIPs und das Granit-Team. Schalte ein, was du nutzen willst.</p></div>
