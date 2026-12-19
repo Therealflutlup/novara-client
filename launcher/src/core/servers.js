@@ -255,6 +255,8 @@ async function start(id, progress) {
         detectVersion(s.dir).then((v) => { if (v && v !== s.version) update(id, { version: v }).catch(() => {}); });
         if (s.granit !== false) startBridge(id).catch((e) => pushLog(id, '[Granit] ' + e.message));
       }
+      const vm = !s.version && /Starting minecraft server version ([0-9][0-9.a-z-]*)/i.exec(line);
+      if (vm) { s.version = vm[1]; update(id, { version: vm[1] }).then(() => hooks.state(id, status(id))).catch(() => {}); }
       let m = /: ([A-Za-z0-9_]{2,16}) joined the game/.exec(line);
       if (m) { r.players.add(m[1]); hooks.state(id, status(id)); r.bridge && r.bridge.sendPlayers(); }
       m = /: ([A-Za-z0-9_]{2,16}) left the game/.exec(line);
@@ -315,26 +317,39 @@ async function startBridge(id) {
     } catch { /* egal */ }
   };
   b.close = () => { b.closed = true; try { b.ws && b.ws.close(); } catch { /* egal */ } for (const c of b.conns) c(); };
-  const connect = () => {
+  let tok = token, fails = 0;
+  const connect = async () => {
     if (b.closed) return;
-    const url = `${wsBase()}/api/relay/host?world=${encodeURIComponent(s.name)}&version=${encodeURIComponent(s.version || '')}&token=${encodeURIComponent(token)}`;
+    // Nach Fehlversuchen frisch anmelden: alte Tokens laufen nach weiteren Logins (Spiel/Launcher) ab
+    if (fails > 0) { try { tok = (await hooks.token(true)) || tok; } catch { /* spaeter nochmal */ } }
+    if (b.closed) return;
+    const url = `${wsBase()}/api/relay/host?world=${encodeURIComponent(s.name)}&version=${encodeURIComponent(s.version || '')}&token=${encodeURIComponent(tok)}`;
     const ws = new WebSocket(url);
     b.ws = ws;
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString()); } catch { return; }
       if (m.type === 'ready') {
-        b.state = 'an'; b.retry = 3000;
+        b.state = 'an'; b.retry = 3000; fails = 0;
         pushLog(id, '[Granit] Freunde können jetzt beitreten: ESC → Granit Client → Freunde → Beitreten');
         hooks.state(id, status(id));
         b.sendPlayers(); b.sendInfo();
-      } else if (m.type === 'conn') accept(id, b, token, m.id, m.guest);
+      } else if (m.type === 'conn') accept(id, b, tok, m.id, m.guest);
     };
-    ws.onclose = () => {
+    let gone = false;
+    // Node meldet einen abgelehnten Handshake (z. B. 401) nur per onerror, ohne onclose
+    const lost = () => {
+      if (gone) return; gone = true;
+      try { ws.close(); } catch { /* egal */ }
       if (b.closed) { b.state = 'aus'; return; }
+      const wasOn = b.state === 'an';
       b.state = 'verbindet'; hooks.state(id, status(id));
-      setTimeout(connect, b.retry); b.retry = Math.min(b.retry * 2, 60000);
+      fails++;
+      if (wasOn) b.retry = 2000;
+      pushLog(id, `[Granit] Verbindung getrennt – neuer Versuch in ${Math.round(b.retry / 1000)} s`);
+      setTimeout(connect, b.retry); b.retry = Math.min(b.retry * 2, 30000);
     };
-    ws.onerror = () => { /* onclose folgt */ };
+    ws.onclose = lost;
+    ws.onerror = lost;
   };
   connect();
 }

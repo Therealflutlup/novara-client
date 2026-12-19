@@ -2049,7 +2049,7 @@ async function renderSrvDetail() {
   const st = s.status || {};
   $('#sd-icon').src = s.icon || DEFAULT_ICON;
   $('#sd-name').textContent = s.name;
-  $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit}` : 'startet …') : 'gestoppt'}${s.exists === false ? ' · Ordner fehlt!' : ''}`;
+  $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}${s.exists === false ? ' · Ordner fehlt!' : ''}`;
   $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
   $('#sd-start').classList.toggle('danger', !!st.running);
   $('#sd-granit').checked = s.granit !== false;
@@ -2077,7 +2077,7 @@ api.on('server:state', ({ id, status }) => {
   renderSrvList();
   if (id === srvSel) {
     const st = status;
-    $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit}` : 'startet …') : 'gestoppt'}`;
+    $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}`;
     $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
     $('#sd-start').classList.toggle('danger', !!st.running);
   }

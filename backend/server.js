@@ -407,7 +407,7 @@ async function handle(req, res) {
     const user = data.users[uuid] || { cape: null };
     // Launcher und Spiel melden sich getrennt an: mehrere gueltige Anmeldungen je Spieler behalten
     // (frueher wurde die alte geloescht -> im Spiel kam ploetzlich "Nicht angemeldet")
-    const keep = (Array.isArray(user.tokens) ? user.tokens : user.token ? [user.token] : []).slice(-4);
+    const keep = (Array.isArray(user.tokens) ? user.tokens : user.token ? [user.token] : []).slice(-15);
     for (const t of Array.isArray(user.tokens) ? user.tokens : []) if (!keep.includes(t)) tokens.delete(t);
     user.name = profile.name;
     user.token = crypto.randomBytes(24).toString('hex');

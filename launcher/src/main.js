@@ -840,7 +840,7 @@ app.whenReady().then(startBridge);
 servers.setHooks({
   log: (id, line) => send('server:log', { id, line }),
   state: (id, st) => send('server:state', { id, status: st }),
-  token: () => granitToken().catch(() => null),
+  token: (fresh) => { if (fresh) backendToken = null; return granitToken().catch(() => null); },
   backend: BACKEND,
   java: (component) => game.ensureJava(component, (text) => send('server:progress', { text })),
 });
