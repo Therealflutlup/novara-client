@@ -297,6 +297,12 @@ public final class CosmeticsManager {
     }
 
     /** Hoehere Bilder (64x32 * n) werden als Animation mit n Bildern behandelt. */
+    public static Identifier registerImage(String path, NativeImage img) {
+        Identifier tex = Identifier.fromNamespaceAndPath("novara", path);
+        mc.getTextureManager().register(tex, new DynamicTexture(() -> "granit_model", img));
+        return tex;
+    }
+
     private static void registerCape(String capeId, NativeImage img) {
         int w = img.getWidth(), frameH = Math.max(1, w / 2);
         int count = Math.max(1, img.getHeight() / frameH);

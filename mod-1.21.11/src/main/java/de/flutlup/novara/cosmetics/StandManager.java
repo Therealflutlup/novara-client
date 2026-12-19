@@ -26,11 +26,15 @@ public final class StandManager {
     public static final class Stand {
         public String skin, owner, cape, hat, wings;
         public boolean slim;
+        /** 3D-Model statt Spieler (Erweiterung), mit Groesse, Drehung und Hoehe in Pixeln. */
+        public String model;
+        public float modelScale = 1f, modelRot = 0f, modelY = 0f;
         public final float[][] pose = new float[6][3];
 
         public Stand copy() {
             Stand s = new Stand();
             s.skin = skin; s.owner = owner; s.cape = cape; s.hat = hat; s.wings = wings; s.slim = slim;
+            s.model = model; s.modelScale = modelScale; s.modelRot = modelRot; s.modelY = modelY;
             for (int i = 0; i < 6; i++) s.pose[i] = pose[i].clone();
             return s;
         }
@@ -89,6 +93,13 @@ public final class StandManager {
         s.skin = str(o, "skin");
         s.owner = str(o, "ownerName");
         s.slim = o.has("slim") && o.get("slim").getAsBoolean();
+        if (o.has("model") && o.get("model").isJsonObject()) {
+            JsonObject md = o.getAsJsonObject("model");
+            s.model = str(md, "id");
+            if (md.has("scale")) s.modelScale = md.get("scale").getAsFloat();
+            if (md.has("rot")) s.modelRot = md.get("rot").getAsFloat();
+            if (md.has("y")) s.modelY = md.get("y").getAsFloat();
+        }
         if (o.has("cosmetics") && o.get("cosmetics").isJsonObject()) {
             JsonObject c = o.getAsJsonObject("cosmetics");
             s.cape = str(c, "cape"); s.hat = str(c, "hat"); s.wings = str(c, "wings");
@@ -138,6 +149,12 @@ public final class StandManager {
                 p.add(PARTS[i], a);
             }
             b.add("pose", p);
+            if (s.model != null) {
+                b.addProperty("model", s.model);
+                b.addProperty("modelScale", s.modelScale);
+                b.addProperty("modelRot", s.modelRot);
+                b.addProperty("modelY", s.modelY);
+            }
         }
         BackendClient.post("/api/stands", b, t).thenAccept(res -> {
             if (remove) STANDS.remove(id); else STANDS.put(id, s.copy());

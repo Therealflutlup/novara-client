@@ -21,6 +21,7 @@ public class StandScreen extends GranitScreen {
     private int barX, barW;
     private boolean busy;
     private static final String[] AXES = {"Vor / Zurück", "Drehen", "Zur Seite"};
+    private java.util.List<de.flutlup.novara.cosmetics.ModelManager.Info> models = new ArrayList<>();
 
     public StandScreen(Screen parent, UUID stand) {
         super("Rüstungsständer", parent);
@@ -39,7 +40,9 @@ public class StandScreen extends GranitScreen {
 
     @Override
     protected void init() {
-        layout(440, 286);
+        boolean ext3d = Granit.ext("stand3d");
+        layout(440, ext3d ? 322 : 286);
+        if (ext3d) de.flutlup.novara.cosmetics.ModelManager.mine().thenAccept(l -> models = l).exceptionally(e -> null);
         skinField = field(px + 14, py + 44, 112, "Minecraft-Name", 16);
         skinField.set(work.skin == null ? "" : work.skin);
         Granit.refreshShop(null);
@@ -62,6 +65,29 @@ public class StandScreen extends GranitScreen {
         y = cosmeticRow(ctx, mx, my, lx, y, "Cape", "capes", work.cape, v -> work.cape = v);
         y = cosmeticRow(ctx, mx, my, lx, y, "Hut", "hats", work.hat, v -> work.hat = v);
         y = cosmeticRow(ctx, mx, my, lx, y, "Flügel", "wings", work.wings, v -> work.wings = v);
+        if (Granit.ext("stand3d")) {
+            y += 4;
+            txt(ctx, "3D-Model (Erweiterung)", lx, y, Theme.MUTED);
+            y += 12;
+            int idx = -1;
+            String mname = "Keins (Spieler)";
+            for (int i = 0; i < models.size(); i++) if (models.get(i).id().equals(work.model)) { idx = i; mname = models.get(i).name(); }
+            if (work.model != null && idx < 0) mname = "Fremdes Model";
+            final int cur = idx;
+            button(ctx, lx, y, 14, 14, "‹", mx, my, 0, () -> { if (models.isEmpty()) { say("Lade Models im Launcher hoch: Erweiterungen → 3D-Models", false); return; } int n = cur - 1; work.model = n < -1 ? models.get(models.size() - 1).id() : n == -1 ? null : models.get(n).id(); });
+            txt(ctx, fit(mname, 98), lx + 18, y + 4, work.model == null ? Theme.MUTED : Theme.TEXT);
+            button(ctx, lx + 120, y, 14, 14, "›", mx, my, 0, () -> { if (models.isEmpty()) { say("Lade Models im Launcher hoch: Erweiterungen → 3D-Models", false); return; } int n = cur + 1; work.model = n >= models.size() ? null : models.get(n).id(); });
+            y += 17;
+            if (work.model != null) {
+                button(ctx, lx, y, 20, 14, "−", mx, my, 0, () -> work.modelScale = Math.max(0.25f, Math.round((work.modelScale - 0.25f) * 4) / 4f));
+                txt(ctx, "×" + work.modelScale, lx + 24, y + 4, Theme.TEXT);
+                button(ctx, lx + 52, y, 20, 14, "+", mx, my, 0, () -> work.modelScale = Math.min(8f, work.modelScale + 0.25f));
+                button(ctx, lx + 76, y, 28, 14, "⟳", mx, my, 0, () -> work.modelRot = (work.modelRot + 90f) % 360f);
+                button(ctx, lx + 106, y, 14, 14, "↓", mx, my, 0, () -> work.modelY = Math.max(-32f, work.modelY - 1f));
+                button(ctx, lx + 120, y, 14, 14, "↑", mx, my, 0, () -> work.modelY = Math.min(32f, work.modelY + 1f));
+                y += 17;
+            }
+        }
 
         y += 6;
         txt(ctx, "Fertige Posen", lx, y, Theme.MUTED);

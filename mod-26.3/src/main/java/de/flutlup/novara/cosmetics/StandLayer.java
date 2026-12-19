@@ -25,6 +25,10 @@ public class StandLayer extends RenderLayer<ArmorStandRenderState, ArmorStandArm
         java.util.UUID uuid = ((StandStateAccess) state).novara$standUuid();
         StandManager.Stand s = StandManager.get(uuid);
         if (s == null) return;
+        if (s.model != null) {
+            ModelManager.Model md = ModelManager.get(s.model);
+            if (md != null) { drawModel(m, q, light, s, md); return; }
+        }
         Identifier skin = CosmeticsManager.getSkinTexture(s.skin);
         if (skin == null) skin = DefaultPlayerSkin.getDefaultTexture();
         ArmorStandArmorModel model = getParentModel();
@@ -79,6 +83,21 @@ public class StandLayer extends RenderLayer<ArmorStandRenderState, ArmorStandArm
         }
     }
 
+
+    /** 3D-Model (Blockbench-Pixel, Mitte = 8/8) auf den Staender stellen. */
+    private static void drawModel(PoseStack m, SubmitNodeCollector q, int light, StandManager.Stand s, ModelManager.Model md) {
+        m.pushPose();
+        m.translate(0, 1.501f, 0);
+        float k = s.modelScale / 16f;
+        m.scale(-k, -k, k);
+        m.rotateDegrees(Axis.YP, s.modelRot);
+        m.translate(-8f, s.modelY, -8f);
+        for (int t = 0; t < md.textures().length; t++) {
+            final int ti = t;
+            q.submitCustomGeometry(m, RenderTypes.entityTranslucent(md.textures()[t]), (entry, vc) -> ModelManager.draw(md, ti, emit(vc, entry, light)));
+        }
+        m.popPose();
+    }
 
     private static SkinMesh.Emit emit(VertexConsumer vc, PoseStack.Pose entry, int light) {
         return (x, y, z, u, v, nx, ny, nz) -> vc.addVertex(entry, x, y, z).setColor(0xFFFFFFFF).setUv(u, v)

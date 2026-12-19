@@ -6,6 +6,8 @@
 //   BACKEND_URL=http://127.0.0.1:8787
 //   WEBSITE_URL=https://granit-client.de
 //   BOT_KEY_FILE=~/novara-backend/.bot_key   (optional, wird sonst automatisch gefunden)
+//   GROQ_API_KEY=...       fuer den Ticket-Assistenten (console.groq.com)
+//   GROQ_MODEL=openai/gpt-oss-120b   (optional)
 const fs = require('fs');
 const path = require('path');
 const {
@@ -27,6 +29,7 @@ const TOKEN = process.env.DISCORD_TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 const BACKEND = (process.env.BACKEND_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const WEBSITE = process.env.WEBSITE_URL || 'https://granit-client.de';
+const TIKTOK = process.env.TIKTOK_URL || 'https://www.tiktok.com/@granitclient';
 const STATE_FILE = path.join(__dirname, 'state.json');
 const ORANGE = 0xE8833A;
 
@@ -93,6 +96,7 @@ const LAYOUT = [
     { name: 'rüstungsständer', topic: 'Zeig deine eingerichteten Rüstungsständer (Schleichen + Rechtsklick).' },
   ] },
   { category: 'Hilfe', channels: [
+    { name: 'support', topic: 'Ticket öffnen: Knopf unten oder /ticket.' },
     { name: 'hilfe', topic: 'Fragen zum Client oder Launcher.' },
     { name: 'fehler-melden', topic: 'Version, Minecraft-Version und was passiert ist.' },
     { name: 'vorschläge' },
@@ -166,7 +170,9 @@ async function setupGuild(guild) {
 }
 
 function linkRow() {
-  return new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zur Website').setURL(WEBSITE));
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zur Website').setURL(WEBSITE),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('TikTok').setURL(TIKTOK));
 }
 
 // ---------- Befehle ----------
@@ -176,12 +182,16 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('news').setDescription('Die letzten Granit-News'),
   new SlashCommandBuilder().setName('creator').setDescription('Infos zu einem Creator-Code')
     .addStringOption((o) => o.setName('code').setDescription('Der Code').setRequired(true)),
+  new SlashCommandBuilder().setName('tiktok').setDescription('Granit auf TikTok'),
   new SlashCommandBuilder().setName('verify').setDescription('Discord mit deinem Granit-Konto verknüpfen'),
   new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-].map((c) => c.toJSON());
+].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS);
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers], partials: [Partials.GuildMember] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.GuildMember] });
+const TICKETS = require('./tickets').setup({ client, GUILD_ID, botApi, state, saveState,
+  groqKey: () => process.env.GROQ_API_KEY || '', groqModel: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b' });
+client.on('messageCreate', (m) => TICKETS.onMessage(m));
 
 client.once('clientReady', async () => {
   console.log(`[bot] angemeldet als ${client.user.tag}`);
@@ -199,12 +209,19 @@ client.once('clientReady', async () => {
 });
 
 client.on('interactionCreate', async (it) => {
+  try { if (await TICKETS.onInteraction(it)) return; } catch (e) {
+    console.error('[ticket]', e);
+    const msg = 'Da ist etwas schiefgegangen.';
+    if (it.deferred || it.replied) it.editReply(msg).catch(() => {}); else if (it.isRepliable()) it.reply({ content: msg, ephemeral: true }).catch(() => {});
+    return;
+  }
   if (!it.isChatInputCommand()) return;
   try {
     if (it.commandName === 'online') {
       const n = await backend('/api/news').then((d) => d.online).catch(() => null);
       return it.reply(n === null ? 'Der Granit-Dienst ist gerade nicht erreichbar.' : `Gerade ${n === 1 ? 'ist **1** Spieler' : `sind **${n}** Spieler`} mit Granit online (Spiel oder Launcher).`);
     }
+    if (it.commandName === 'tiktok') return it.reply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Granit auf TikTok').setDescription(`Folg uns für neue Features, Cosmetics und Gewinnspiele: **@granitclient**\n${TIKTOK}`)], components: [linkRow()] });
     if (it.commandName === 'download') return it.reply({ content: `Den Launcher gibt es auf ${WEBSITE}`, components: [linkRow()] });
     if (it.commandName === 'news') {
       const d = await backend('/api/news');

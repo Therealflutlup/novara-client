@@ -241,6 +241,15 @@ function send(res, status, body, headers = {}) {
   res.end(isBuf ? body : JSON.stringify(body));
 }
 
+function readBigBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error(`Zu groß (max. ${Math.round(limit / 1024 / 1024)} MB)`)); req.destroy(); return; } chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('ungültiges JSON')); } });
+    req.on('error', reject);
+  });
+}
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -389,6 +398,10 @@ const GATEWAY = require('./gateway').create({
 });
 GATEWAY.listen(Number(process.env.MC_GATEWAY_PORT || 25565));
 
+const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, auth, G, dir: process.env.MODELS_DIR || path.join(path.dirname(DATA_FILE), 'models') });
+const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
+G.setMeExtra((id) => ({ extensions: EXT.view(id) }));
+
 // ---------- Routen ----------
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -397,6 +410,8 @@ async function handle(req, res) {
   const ipKey = clientIp(req);
   if (ipKey && limited(ipKey)) return send(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten' });
   if (await GATEWAY.route(req, res, p)) return;
+  if (await EXT.route(req, res, p)) return;
+  if (await TICKETS.route(req, res, p)) return;
   if (await CHAT.route(req, res, p)) return;
   if (await G.route(req, res, p)) return;
 

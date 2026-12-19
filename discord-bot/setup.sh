@@ -11,7 +11,7 @@ if [ "${NODE_MAJOR:-0}" -lt 20 ]; then
 fi
 
 mkdir -p "$TARGET"
-cp "$DIR/bot.js" "$DIR/package.json" "$TARGET/"
+cp "$DIR"/*.js "$DIR/package.json" "$TARGET/"
 cp "$DIR"/avatar-*.png "$TARGET/" 2>/dev/null || true
 cd "$TARGET"
 
@@ -23,6 +23,14 @@ if [ ! -f .env ]; then
   read -r GUILD
   printf 'DISCORD_TOKEN=%s\nGUILD_ID=%s\nBACKEND_URL=http://127.0.0.1:8787\nWEBSITE_URL=https://granit-client.de\n' "$TOKEN" "$GUILD" > .env
   chmod 600 .env
+fi
+
+if ! grep -q '^GROQ_API_KEY=' .env; then
+  echo
+  echo "Groq-API-Schlüssel für den Ticket-Assistenten (console.groq.com -> API Keys)."
+  echo "Wird nicht angezeigt. Einfach Enter = später."
+  read -r -s GROQ; echo
+  if [ -n "$GROQ" ]; then printf 'GROQ_API_KEY=%s\n' "$GROQ" >> .env; echo "-> Groq-Schlüssel gespeichert."; fi
 fi
 
 echo "-> Pakete installieren ..."

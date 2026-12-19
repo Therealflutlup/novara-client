@@ -116,8 +116,18 @@ public final class Granit {
         post("/api/me/creator", b, res -> { applyCreator(res); refreshShop(null); }, result);
     }
 
+    /** Eingeschaltete Erweiterungen (nur VIP & Team), z. B. "phone", "stand3d". */
+    public static volatile Set<String> extensions = new HashSet<>();
+    public static boolean ext(String id) { return extensions.contains(id); }
+
     public static void apply(JsonObject o) {
         applyCreator(o);
+        if (o.has("extensions") && o.get("extensions").isJsonObject()) {
+            JsonObject x = o.getAsJsonObject("extensions");
+            Set<String> on = new HashSet<>();
+            if (x.has("enabled") && x.get("enabled").isJsonArray()) for (JsonElement e : x.getAsJsonArray("enabled")) on.add(e.getAsString());
+            extensions = on;
+        }
         if (o.has("coins")) { coins = o.get("coins").getAsInt(); EmoteManager.coins = coins; }
         if (o.has("vip") && o.get("vip").isJsonObject()) {
             JsonObject v = o.getAsJsonObject("vip");

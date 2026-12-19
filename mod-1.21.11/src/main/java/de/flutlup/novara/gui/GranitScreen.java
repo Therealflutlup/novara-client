@@ -34,6 +34,7 @@ public abstract class GranitScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (frameless()) { regions.clear(); Anim.frame(); drawPanel(ctx, mouseX, mouseY); return; }
         super.renderBackground(ctx, mouseX, mouseY, delta);
         regions.clear();
         Anim.frame();
@@ -58,6 +59,9 @@ public abstract class GranitScreen extends Screen {
         }
         pose.popMatrix();
     }
+
+    /** Ohne Fenster-Rahmen und ohne Abdunkeln (z. B. Handy-Menü). */
+    protected boolean frameless() { return false; }
 
     protected abstract void drawPanel(DrawContext ctx, int mouseX, int mouseY);
 

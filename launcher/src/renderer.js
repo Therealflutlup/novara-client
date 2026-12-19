@@ -111,6 +111,8 @@ function showPage(name) {
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
+  if (name === 'ext') { renderExt(); loadExt(); }
+  if (name === 'support') { loadTickets(); renderTicketList(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
@@ -2385,3 +2387,230 @@ $$('#sd-addr [data-pub]').forEach((b) => (b.onclick = () => guard(async () => {
   renderAddr();
   toast(pub ? 'Jeder mit der Adresse kann jetzt joinen' : 'Nur noch deine Granit-Freunde können joinen');
 })));
+
+// ---------------- Erweiterungen (VIP + Team) ----------------
+let extData = null;
+const extOn = (id) => !!(extData && extData.enabled && extData.enabled.includes(id));
+function applyExtNav() {
+  const srvRunning = $('#srv-badge') && !$('#srv-badge').classList.contains('hidden');
+  $('#nav-servers').classList.toggle('hidden', !(extOn('server') || srvRunning));
+}
+async function loadExt() {
+  try { extData = await api.granit('GET', '/api/extensions'); } catch (e) { extData = null; $('#ext-list').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  applyExtNav();
+  if ($('#page-ext').classList.contains('active')) renderExt();
+}
+function renderExt() {
+  if (!extData) return;
+  const lock = $('#ext-lock');
+  lock.classList.toggle('hidden', extData.allowed);
+  if (!extData.allowed) lock.innerHTML = `<div><b>Nur für VIPs und das Team</b><p class="muted small" style="margin:4px 0 0">Mit VIP schaltest du alle Erweiterungen frei – dazu mehr Coins und exklusive Cosmetics.</p></div><button class="btn primary" id="ext-vip">VIP ansehen</button>`;
+  if ($('#ext-vip')) $('#ext-vip').onclick = () => showPage('granit');
+  $('#ext-list').innerHTML = extData.list.map((e) => `<div class="ext-card ${e.enabled ? 'on' : ''}">
+    <span class="where">${esc(e.where)}</span>
+    <h3>${esc(e.name)} ${e.beta ? '<span class="beta-chip">Beta</span>' : ''}</h3>
+    <p>${esc(e.desc)}</p>
+    <label class="switch-row"><span class="muted small">${e.enabled ? 'Eingeschaltet' : 'Aus'}</span>
+      <label class="check"><input type="checkbox" data-ext="${esc(e.id)}" ${e.enabled ? 'checked' : ''} ${extData.allowed ? '' : 'disabled'}><span></span></label></label>
+  </div>`).join('');
+  $$('#ext-list [data-ext]').forEach((c) => (c.onchange = () => guard(async () => {
+    extData = await api.granit('POST', '/api/extensions', { id: c.dataset.ext, enabled: c.checked });
+    applyExtNav(); renderExt();
+    toast(c.checked ? 'Erweiterung eingeschaltet' + (c.dataset.ext === 'phone' || c.dataset.ext === 'stand3d' ? ' – im Spiel aktiv nach dem nächsten Start oder in ein paar Sekunden' : '') : 'Erweiterung ausgeschaltet');
+  })));
+  $('#ext-models').classList.toggle('hidden', !extOn('stand3d'));
+  if (extOn('stand3d')) loadModels();
+}
+async function loadModels() {
+  try {
+    const r = await api.granit('GET', '/api/models/mine');
+    $('#model-list').innerHTML = r.models.map((m) => `<div class="model-item"><div class="mi"><b>${esc(m.name)}</b><span class="muted small">${fmtNum(m.quads)} Flächen · ${Math.round(m.size / 1024)} KB</span></div>
+      <button class="btn small ghost danger" data-mdel="${esc(m.id)}" title="Löschen"><svg><use href="#i-trash"/></svg></button></div>`).join('') || `<p class="muted small">Noch keine Models (max. ${r.max}).</p>`;
+    $$('#model-list [data-mdel]').forEach((b) => (b.onclick = () => guard(async () => {
+      if (!(await ask('Model löschen? Es verschwindet auch von allen Rüstungsständern.', 'Löschen', 'Model löschen?'))) return;
+      await api.granit('DELETE', '/api/models/' + b.dataset.mdel); toast('Gelöscht'); loadModels();
+    })));
+  } catch (e) { $('#model-list').innerHTML = `<p class="muted small">${esc(e.message)}</p>`; }
+}
+
+// Blockbench (.bbmodel) bzw. Java-Model (.json + PNG) in fertige Vierecke umrechnen
+function bbRot(v, origin, rot) {
+  if (!rot || (!rot[0] && !rot[1] && !rot[2])) return v;
+  let [x, y, z] = [v[0] - origin[0], v[1] - origin[1], v[2] - origin[2]];
+  const r = rot.map((d) => (d * Math.PI) / 180);
+  // Reihenfolge wie Blockbench (Euler ZYX): erst X, dann Y, dann Z
+  let c = Math.cos(r[0]), s = Math.sin(r[0]); [y, z] = [y * c - z * s, y * s + z * c];
+  c = Math.cos(r[1]); s = Math.sin(r[1]); [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(r[2]); s = Math.sin(r[2]); [x, y] = [x * c - y * s, x * s + y * c];
+  return [x + origin[0], y + origin[1], z + origin[2]];
+}
+function cubeQuads(el, texSize, transforms) {
+  const inf = el.inflate || 0;
+  const [x1, y1, z1] = el.from.map((n) => n - inf), [x2, y2, z2] = el.to.map((n) => n + inf);
+  const corners = {
+    north: [[x2, y2, z1], [x1, y2, z1], [x1, y1, z1], [x2, y1, z1]],
+    south: [[x1, y2, z2], [x2, y2, z2], [x2, y1, z2], [x1, y1, z2]],
+    east: [[x2, y2, z2], [x2, y2, z1], [x2, y1, z1], [x2, y1, z2]],
+    west: [[x1, y2, z1], [x1, y2, z2], [x1, y1, z2], [x1, y1, z1]],
+    up: [[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]],
+    down: [[x1, y1, z2], [x2, y1, z2], [x2, y1, z1], [x1, y1, z1]],
+  };
+  const out = [];
+  for (const [side, face] of Object.entries(el.faces || {})) {
+    if (!face || !corners[side] || face.texture === null || face.texture === undefined || !face.uv) continue;
+    const t = typeof face.texture === 'string' ? Number(face.texture.replace('#', '')) || 0 : face.texture;
+    const [tw, th] = texSize(t);
+    const [u1, v1, u2, v2] = face.uv;
+    let uvs = [[u1, v1], [u2, v1], [u2, v2], [u1, v2]].map(([u, v]) => [u / tw, v / th]);
+    const steps = ((face.rotation || 0) / 90) % 4;
+    for (let i = 0; i < steps; i++) uvs = [uvs[3], uvs[0], uvs[1], uvs[2]];
+    let pts = corners[side];
+    for (const tr of transforms) pts = pts.map((p) => bbRot(p, tr.origin, tr.rotation));
+    const [a, b, c] = pts;
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const len = Math.hypot(...n) || 1; n = n.map((x) => -x / len);
+    const v = [];
+    for (let i = 0; i < 4; i++) v.push(pts[i][0], pts[i][1], pts[i][2], uvs[i][0], uvs[i][1]);
+    out.push({ t, v, n });
+  }
+  return out;
+}
+function convertBbmodel(j) {
+  if (!Array.isArray(j.elements)) throw new Error('Keine Elemente im Model');
+  const textures = (j.textures || []).map((t) => t.source).filter((s) => typeof s === 'string' && s.startsWith('data:image/png'));
+  if (!textures.length) throw new Error('Keine eingebettete PNG-Textur – in Blockbench speichern (Textur nicht nur verlinken)');
+  const res = j.resolution || { width: 16, height: 16 };
+  const texSize = (i) => { const t = (j.textures || [])[i] || {}; return [t.uv_width || res.width || 16, t.uv_height || res.height || 16]; };
+  const byUuid = new Map(j.elements.map((e) => [e.uuid, e]));
+  const quads = [];
+  let skipped = 0;
+  const walk = (node, chain) => {
+    if (typeof node === 'string') {
+      const el = byUuid.get(node);
+      if (!el || el.visibility === false) return;
+      if (el.type && el.type !== 'cube') { skipped++; return; }
+      quads.push(...cubeQuads(el, texSize, [{ origin: el.origin || [0, 0, 0], rotation: el.rotation }, ...chain]));
+      return;
+    }
+    if (node.visibility === false) return;
+    const tr = { origin: node.origin || [0, 0, 0], rotation: node.rotation };
+    for (const c of node.children || []) walk(c, [tr, ...chain]);
+  };
+  if (Array.isArray(j.outliner) && j.outliner.length) j.outliner.forEach((n) => walk(n, []));
+  else j.elements.forEach((e) => walk(e.uuid, []));
+  return { textures, quads, skipped };
+}
+function convertJavaModel(j, png) {
+  if (!Array.isArray(j.elements)) throw new Error('Keine Elemente im Model');
+  const quads = [];
+  for (const el of j.elements) {
+    const rot = el.rotation ? [el.rotation.axis === 'x' ? el.rotation.angle : 0, el.rotation.axis === 'y' ? el.rotation.angle : 0, el.rotation.axis === 'z' ? el.rotation.angle : 0] : null;
+    const faces = {};
+    for (const [k, f] of Object.entries(el.faces || {})) faces[k] = { ...f, texture: 0, uv: f.uv || [0, 0, 16, 16] };
+    quads.push(...cubeQuads({ ...el, faces }, () => [16, 16], [{ origin: el.rotation ? el.rotation.origin : [8, 8, 8], rotation: rot }]));
+  }
+  return { textures: [png], quads, skipped: 0 };
+}
+const readAs = (file, how) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Datei nicht lesbar')); r[how](file); });
+$('#model-file').addEventListener('change', (e) => guard(async () => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const j = JSON.parse(await readAs(f, 'readAsText'));
+  let m;
+  if (f.name.endsWith('.bbmodel') || j.meta) m = convertBbmodel(j);
+  else {
+    const png = await new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.png'; i.onchange = () => ok(i.files[0]); i.click(); });
+    if (!png) return;
+    m = convertJavaModel(j, await readAs(png, 'readAsDataURL'));
+  }
+  if (!m.quads.length) throw new Error('Das Model hat keine sichtbaren Flächen');
+  toast(`Lade „${f.name}“ hoch …`);
+  await api.granit('POST', '/api/models', { name: f.name.replace(/\.(bbmodel|json)$/i, ''), textures: m.textures, quads: m.quads });
+  toast(`Hochgeladen (${fmtNum(m.quads.length)} Flächen${m.skipped ? `, ${m.skipped} Mesh-Teile übersprungen` : ''})`);
+  loadModels();
+}));
+
+// ---------------- Support-Tickets (synchron mit Discord) ----------------
+const sp = { list: [], topics: {}, prios: {}, team: false, sel: null, ticket: null, form: null, timer: null, seen: {} };
+function spSeen() { try { return JSON.parse(localStorage.getItem('granit-ticket-seen') || '{}'); } catch { return {}; } }
+function spMarkSeen(t) { const s = spSeen(); s[t.id] = t.rev; try { localStorage.setItem('granit-ticket-seen', JSON.stringify(s)); } catch { /* egal */ } }
+async function loadTickets(silent) {
+  try {
+    const r = await api.granit('GET', '/api/tickets' + ($('#sp-all').checked ? '?all=1' : ''));
+    sp.list = r.tickets; sp.topics = r.topics; sp.prios = r.priorities; sp.team = r.team;
+  } catch (e) { if (!silent) $('#sp-list').innerHTML = `<p class="muted small" style="padding:8px">${esc(e.message)}</p>`; return; }
+  $('#sp-all-wrap').classList.toggle('hidden', !sp.team);
+  const seen = spSeen();
+  const unread = sp.list.filter((t) => t.status !== 'closed' && seen[t.id] !== undefined && t.rev > seen[t.id] && t.messages[0] && !t.messages[0].mine).length;
+  $('#support-badge').textContent = unread; $('#support-badge').classList.toggle('hidden', !unread);
+  if ($('#page-support').classList.contains('active')) renderTicketList();
+}
+function renderTicketList() {
+  const seen = spSeen();
+  $('#sp-list').innerHTML = sp.list.map((t) => `<button class="sp-item ${sp.sel === t.id ? 'sel' : ''}" data-t="${t.id}">
+    <b>#${t.number} ${esc(t.subject)}</b>
+    <small><span class="prio ${t.priority}">${esc(t.priorityName)}</span> ${esc(t.topicName)} · ${t.status === 'closed' ? 'geschlossen' : 'offen'}${sp.team ? ' · ' + esc(t.ownerName) : ''}${seen[t.id] !== undefined && t.rev > seen[t.id] ? ' · <b style="color:var(--accent);display:inline">neu</b>' : ''}</small></button>`).join('')
+    || '<p class="muted small" style="padding:10px">Noch keine Tickets. Klick oben auf „Neues Ticket“.</p>';
+  $$('#sp-list [data-t]').forEach((b) => (b.onclick = () => openTicket(b.dataset.t)));
+  if (!sp.sel && !sp.form) renderNewTicket();
+}
+function renderNewTicket() {
+  sp.sel = null; sp.ticket = null;
+  sp.form = sp.form || { topic: null, priority: 'normal' };
+  const f = sp.form;
+  $('#sp-main').innerHTML = `<div class="sp-form">
+    <h2 style="margin:0">Neues Ticket</h2>
+    <span class="muted small">Thema</span>
+    <div class="chip-row" id="sp-topic">${Object.entries(sp.topics).map(([k, t]) => `<button data-v="${k}" class="${f.topic === k ? 'on' : ''}">${t.emoji} ${esc(t.name)}</button>`).join('')}</div>
+    <span class="muted small">Priorität</span>
+    <div class="chip-row" id="sp-prio">${Object.entries(sp.prios).map(([k, n]) => `<button data-v="${k}" class="${f.priority === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+    <input class="field" id="sp-subject" maxlength="80" placeholder="Kurzer Betreff (optional)">
+    <textarea class="field" id="sp-text" maxlength="2000" placeholder="Was ist dein Anliegen? Beschreib es kurz – der Assistent fragt nach, was fehlt."></textarea>
+    <div class="row"><button class="btn primary" id="sp-create">Ticket öffnen</button><span class="muted small">Das Ticket erscheint auch auf unserem Discord.</span></div>
+  </div>`;
+  $$('#sp-topic button').forEach((b) => (b.onclick = () => { f.topic = b.dataset.v; $$('#sp-topic button').forEach((x) => x.classList.toggle('on', x === b)); }));
+  $$('#sp-prio button').forEach((b) => (b.onclick = () => { f.priority = b.dataset.v; $$('#sp-prio button').forEach((x) => x.classList.toggle('on', x === b)); }));
+  $('#sp-create').onclick = () => guard(async () => {
+    if (!f.topic) throw new Error('Bitte ein Thema wählen');
+    const r = await api.granit('POST', '/api/tickets', { topic: f.topic, priority: f.priority, subject: $('#sp-subject').value.trim(), text: $('#sp-text').value.trim() });
+    sp.form = null;
+    toast(`Ticket #${r.ticket.number} geöffnet`);
+    await loadTickets(true);
+    openTicket(r.ticket.id);
+  });
+}
+async function openTicket(id) {
+  sp.sel = id; sp.form = null;
+  renderTicketList();
+  await guard(async () => { const r = await api.granit('GET', '/api/tickets/' + id); sp.ticket = r.ticket; });
+  renderTicket(true);
+}
+function renderTicket(stick) {
+  const t = sp.ticket;
+  if (!t) return;
+  spMarkSeen(t);
+  const box = $('#sp-msgs');
+  const atBottom = stick || !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const draft = $('#sp-input') ? $('#sp-input').value : '';
+  $('#sp-main').innerHTML = `<div class="sp-head"><div><b>#${t.number} ${esc(t.subject)}</b><div class="muted small"><span class="prio ${t.priority}">${esc(t.priorityName)}</span> ${esc(t.topicName)} · ${t.status === 'closed' ? 'geschlossen' : 'offen'}${t.claimedBy ? ' · betreut von ' + esc(t.claimedBy) : ''}</div></div>
+    <button class="btn small" id="sp-toggle">${t.status === 'closed' ? 'Wieder öffnen' : 'Schließen'}</button></div>
+    ${t.summary ? `<div class="sp-sum"><b>Zusammenfassung</b>\n${esc(t.summary)}</div>` : ''}
+    <div class="sp-msgs" id="sp-msgs">${t.messages.map((m) => m.kind === 'system' ? `<div class="sp-msg system">${esc(m.text)}</div>`
+      : `<div class="sp-msg ${m.mine ? 'mine' : ''} ${m.kind}"><div class="who"><b>${esc(m.name)}</b>${m.kind === 'bot' ? ' · Assistent' : m.kind === 'team' ? ' · Team' : ''} · ${chatTime(m.at)}</div><div class="bub">${esc(m.text)}</div></div>`).join('')}</div>
+    <form class="chat-form" id="sp-form"><input class="field grow" id="sp-input" maxlength="2000" placeholder="${t.status === 'closed' ? 'Ticket ist geschlossen' : 'Antworten …'}" ${t.status === 'closed' ? 'disabled' : ''} autocomplete="off"><button class="btn primary" type="submit" ${t.status === 'closed' ? 'disabled' : ''}>Senden</button></form>`;
+  $('#sp-input').value = draft;
+  const nb = $('#sp-msgs');
+  if (atBottom) nb.scrollTop = nb.scrollHeight;
+  $('#sp-toggle').onclick = () => guard(async () => { const r = await api.granit('POST', `/api/tickets/${t.id}/${t.status === 'closed' ? 'reopen' : 'close'}`); sp.ticket = r.ticket; renderTicket(); loadTickets(true); });
+  $('#sp-form').onsubmit = (e) => { e.preventDefault(); const text = $('#sp-input').value.trim(); if (!text) return; guard(async () => { const r = await api.granit('POST', `/api/tickets/${t.id}/message`, { text }); $('#sp-input').value = ''; sp.ticket = r.ticket; renderTicket(true); }); };
+}
+$('#sp-new').onclick = () => { sp.form = null; renderNewTicket(); renderTicketList(); };
+$('#sp-all').onchange = () => loadTickets();
+setInterval(async () => {
+  if ($('#page-support').classList.contains('active') && sp.sel) {
+    try { const r = await api.granit('GET', '/api/tickets/' + sp.sel); if (!sp.ticket || r.ticket.rev !== sp.ticket.rev) { sp.ticket = r.ticket; renderTicket(); } } catch { /* egal */ }
+  }
+}, 4000);
+setInterval(() => loadTickets(true), 30000);
+setTimeout(() => { loadTickets(true); loadExt(); }, 2500);

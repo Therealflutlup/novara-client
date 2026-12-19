@@ -165,7 +165,7 @@ public class NovaraClient implements ClientModInitializer {
         de.flutlup.novara.social.Platform.tick();
 
         while (menuKey.wasPressed()) {
-            if (mc.currentScreen == null) mc.setScreen(new ClickGuiScreen());
+            if (mc.currentScreen == null) mc.setScreen(de.flutlup.novara.social.Granit.ext("phone") ? new de.flutlup.novara.gui.PhoneScreen() : new ClickGuiScreen());
         }
         while (emoteKey.wasPressed()) {
             if (mc.currentScreen == null && mc.player != null) mc.setScreen(new de.flutlup.novara.gui.EmoteWheelScreen());

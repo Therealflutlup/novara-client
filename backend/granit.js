@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const DAY = 24 * 60 * 60 * 1000;
 const START_COINS = 200;
 const ONLINE_STEP_MS = 30 * 60 * 1000;   // alle 30 Minuten online ...
-const ONLINE_REWARD = 100;               // ... gibt es 100 Coins (VIP: 150)
+const ONLINE_REWARD = 50;                // ... gibt es 50 Coins (VIP: 75)
 const VIP_ONLINE_BONUS = 1.5;
 const DAILY = [100, 150, 200, 250, 300, 400, 750]; // 7-Tage-Kalender (Coins), VIP bekommt das Doppelte
 // Extras im Kalender: emote = zufaelliges Emote, cosmetic = zufaelliges Cosmetic, vip = 1 Tag VIP auf Probe, mystery = Mystery-Box
@@ -307,8 +307,10 @@ function create(ctx) {
       supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length } : null;
   }
 
+  let meExtra = null;
   function me(id) {
     const u = user(id);
+    const extra = meExtra ? meExtra(id) : {};
     const r = roleOf(id);
     return {
       uuid: id, name: u.name, coins: u.coins,
@@ -320,6 +322,7 @@ function create(ctx) {
       showServer: u.showServer !== false,
       friendRequests: u.friendIn.length,
       creator: creatorPublic(supportOf(u)), creatorStats: creatorStats(id),
+      ...extra,
     };
   }
 
@@ -434,23 +437,9 @@ function create(ctx) {
     return { year: y, day: m === 12 && d <= 24 ? d : m === 12 ? 25 : 0 };
   }
   const ADVENT_SPECIAL = { 6: 'Nikolaus', 24: 'Heiligabend' };
+  // Jedes Tuerchen: 50 Coins, Heiligabend: 150 Coins (Vorschlag aus der Community)
   function adventGift(u, uuid, day) {
-    const items = [];
-    if (day === 24) {
-      items.push(giveCoins(u, 2000));
-      items.push(giveCosmetic(u, uuid) || giveCoins(u, 1000));
-      items.push(mysteryBox(u, uuid, true));
-      return items;
-    }
-    if (day === 6) { items.push(giveCoins(u, 600)); items.push(giveEmote(u) || giveCosmetic(u, uuid) || giveCoins(u, 300)); return items; }
-    const r = Math.random();
-    if (day % 6 === 0) items.push(mysteryBox(u, uuid, true));
-    else if (r < 0.35) items.push(giveCoins(u, 150 + Math.floor(Math.random() * 8) * 50));
-    else if (r < 0.55) items.push(mysteryBox(u, uuid, false));
-    else if (r < 0.72) items.push(giveEmote(u) || giveCoins(u, 250));
-    else if (r < 0.92) items.push(giveCosmetic(u, uuid) || giveCoins(u, 400));
-    else items.push(giveVip(u, 1) || giveCoins(u, 400));
-    return items;
+    return [giveCoins(u, day === 24 ? 150 : 50)];
   }
   function adventState(u) {
     const { year, day } = adventToday();
@@ -808,7 +797,15 @@ function create(ctx) {
         pose[part] = [angle(a[0]), angle(a[1]), angle(a[2])];
       }
       const skin = String(b.skin || u.name || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
-      list[sid] = { owner: old ? old.owner : id, ownerName: old ? old.ownerName : u.name, skin, slim: !!b.slim, cosmetics: cos, pose, updatedAt: Date.now() };
+      let model = null;
+      if (b.model) {
+        const mm = data.models && data.models[String(b.model)];
+        if (!mm) return send(res, 400, { error: 'Das 3D-Model gibt es nicht (mehr)' }), true;
+        if (mm.owner !== id && !team) return send(res, 403, { error: 'Nur eigene 3D-Models' }), true;
+        if (!(u.ext && u.ext.stand3d) || !(vipActive(u) || team)) return send(res, 403, { error: 'Erweiterung „3D-Models“ ist aus (nur VIP & Team)' }), true;
+        model = { id: String(b.model), scale: Math.max(0.1, Math.min(8, Number(b.modelScale) || 1)), rot: (((Number(b.modelRot) || 0) % 360) + 360) % 360, y: Math.max(-32, Math.min(32, Number(b.modelY) || 0)) };
+      }
+      list[sid] = { owner: old ? old.owner : id, ownerName: old ? old.ownerName : u.name, skin, slim: !!b.slim, cosmetics: cos, pose, model, updatedAt: Date.now() };
       save();
       return send(res, 200, { ok: true, stand: list[sid] }), true;
     }
@@ -1058,7 +1055,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; } };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

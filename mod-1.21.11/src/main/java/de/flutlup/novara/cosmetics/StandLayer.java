@@ -25,6 +25,10 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
         java.util.UUID uuid = ((StandStateAccess) state).novara$standUuid();
         StandManager.Stand s = StandManager.get(uuid);
         if (s == null) return;
+        if (s.model != null) {
+            ModelManager.Model md = ModelManager.get(s.model);
+            if (md != null) { drawModel(m, q, light, s, md); return; }
+        }
         Identifier skin = CosmeticsManager.getSkinTexture(s.skin);
         if (skin == null) skin = DefaultSkinHelper.getTexture();
         ArmorStandArmorEntityModel model = getContextModel();
@@ -72,6 +76,21 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
                 m.pop();
             }
         }
+    }
+
+    /** 3D-Model (Blockbench-Pixel, Mitte = 8/8) auf den Staender stellen. */
+    private static void drawModel(MatrixStack m, OrderedRenderCommandQueue q, int light, StandManager.Stand s, ModelManager.Model md) {
+        m.push();
+        m.translate(0, 1.501f, 0);
+        float k = s.modelScale / 16f;
+        m.scale(-k, -k, k);
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(s.modelRot));
+        m.translate(-8f, s.modelY, -8f);
+        for (int t = 0; t < md.textures().length; t++) {
+            final int ti = t;
+            q.submitCustom(m, RenderLayers.entityTranslucent(md.textures()[t]), (entry, vc) -> ModelManager.draw(md, ti, emit(vc, entry, light)));
+        }
+        m.pop();
     }
 
     private static SkinMesh.Emit emit(VertexConsumer vc, MatrixStack.Entry entry, int light) {
