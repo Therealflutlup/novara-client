@@ -49,6 +49,12 @@ function create(ctx) {
     save();
     return t;
   }
+  function deleteTicket(t, by) {
+    t.status = 'deleted'; t.messages = []; t.summary = null; t.deletedBy = clean(by, 40) || null;
+    bump(t); save();
+    console.log(`[ticket] #${t.number} gelöscht von ${t.deletedBy || '?'}`);
+  }
+  const alive = (t) => t.status !== 'deleted';
   const discordOf = (id) => { const u = user(id); return u && u.discord ? u.discord.id : null; };
   const uuidOfDiscord = (did) => Object.keys(data.users).find((k) => data.users[k].discord && data.users[k].discord.id === did) || null;
 
@@ -65,13 +71,13 @@ function create(ctx) {
       const mineOf = (t) => t.owner === id || (did && t.discordId === did);
       if (M === 'GET' && p === '/api/tickets') {
         const all = url.searchParams.get('all') === '1' && team;
-        const list = Object.values(T).filter((t) => all || mineOf(t)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)
+        const list = Object.values(T).filter((t) => alive(t) && (all || mineOf(t))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)
           .map((t) => { const v = viewFor(t, id); v.messages = v.messages.slice(-1); return v; });
         return send(res, 200, { tickets: list, topics: TOPICS, priorities: PRIOS, team }), true;
       }
       if (M === 'POST' && p === '/api/tickets') {
         const b = await readBody(req).catch(() => ({}));
-        const open = Object.values(T).filter((t) => mineOf(t) && t.status !== 'closed').length;
+        const open = Object.values(T).filter((t) => mineOf(t) && t.status === 'open').length;
         if (open >= MAX_OPEN) return send(res, 400, { error: `Du hast schon ${MAX_OPEN} offene Tickets` }), true;
         if (!clean(b.text, 2000)) return send(res, 400, { error: 'Beschreib kurz dein Anliegen' }), true;
         try {
@@ -79,8 +85,8 @@ function create(ctx) {
           return send(res, 200, { ticket: viewFor(t, id) }), true;
         } catch (e) { return send(res, 400, { error: e.message }), true; }
       }
-      const m = /^\/api\/tickets\/(t\d{4,})(\/(message|close|reopen))?$/.exec(p);
-      if (!m || !T[m[1]]) return send(res, 404, { error: 'Ticket nicht gefunden' }), true;
+      const m = /^\/api\/tickets\/(t\d{4,})(\/(message|close|reopen|delete))?$/.exec(p);
+      if (!m || !T[m[1]] || !alive(T[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' }), true;
       const t = T[m[1]];
       if (!mineOf(t) && !team) return send(res, 403, { error: 'Nicht dein Ticket' }), true;
       if (M === 'GET' && !m[2]) return send(res, 200, { ticket: viewFor(t, id) }), true;
@@ -92,6 +98,11 @@ function create(ctx) {
         save();
         return send(res, 200, { ticket: viewFor(t, id) }), true;
       }
+      if (M === 'POST' && m[3] === 'delete') {
+        if (!team) return send(res, 403, { error: 'Nur das Team kann Tickets löschen' }), true;
+        deleteTicket(t, user(id).name);
+        return send(res, 200, { ok: true }), true;
+      }
       if (M === 'POST' && (m[3] === 'close' || m[3] === 'reopen')) {
         t.status = m[3] === 'close' ? 'closed' : 'open';
         addMsg(t, 'system', 'Granit', `${user(id).name} hat das Ticket ${t.status === 'closed' ? 'geschlossen' : 'wieder geöffnet'}.`);
@@ -99,6 +110,17 @@ function create(ctx) {
         return send(res, 200, { ticket: viewFor(t, id) }), true;
       }
       return send(res, 404, { error: 'Unbekannt' }), true;
+    }
+
+    // ---------- Discord-Bot: Granit-Konto zu einem Discord-Nutzer (/coins) ----------
+    if (M === 'GET' && p === '/api/bot/user') {
+      if (!isBot(req)) return send(res, 403, { error: 'Nur für den Bot' }), true;
+      const uid = uuidOfDiscord(String(url.searchParams.get('discordId') || ''));
+      const u = uid && user(uid);
+      if (!u) return send(res, 200, { linked: false }), true;
+      const info = G.publicInfo(uid) || {};
+      return send(res, 200, { linked: true, uuid: uid, name: u.name, coins: u.coins || 0, vip: !!info.vip, role: info.roleName || null,
+        supporter: !!u.supporter, playHours: Math.round(((u.playMs || 0) / 3600000) * 10) / 10, online: G.isOnline(uid) }), true;
     }
 
     // ---------- Discord-Bot ----------
@@ -112,7 +134,7 @@ function create(ctx) {
       const b = M === 'POST' ? await readBody(req).catch(() => ({})) : {};
       if (M === 'POST' && p === '/api/bot/tickets') {
         const owner = uuidOfDiscord(b.discordId);
-        const open = Object.values(T).filter((t) => t.discordId === b.discordId && t.status !== 'closed').length;
+        const open = Object.values(T).filter((t) => t.discordId === b.discordId && t.status === 'open').length;
         if (open >= MAX_OPEN) return send(res, 400, { error: `Du hast schon ${MAX_OPEN} offene Tickets` }), true;
         try {
           const t = newTicket({ owner, ownerName: owner ? user(owner).name : clean(b.discordName, 40), discordId: b.discordId, topic: b.topic, priority: b.priority, subject: b.subject, text: b.text, source: 'discord' });
@@ -121,9 +143,11 @@ function create(ctx) {
           return send(res, 200, { ticket: { ...viewFor(t), channelId: t.channelId, discordId: t.discordId, messages: t.messages } }), true;
         } catch (e) { return send(res, 400, { error: e.message }), true; }
       }
-      const m = /^\/api\/bot\/tickets\/(t\d{4,})\/(message|channel|summary|status|claim)$/.exec(p);
+      const m = /^\/api\/bot\/tickets\/(t\d{4,})\/(message|channel|summary|status|claim|delete)$/.exec(p);
       if (!m || !T[m[1]]) return send(res, 404, { error: 'Ticket nicht gefunden' }), true;
       const t = T[m[1]];
+      if (m[2] === 'delete') { deleteTicket(t, b.name); return send(res, 200, { ok: true }), true; }
+      if (t.status === 'deleted') return send(res, 404, { error: 'Ticket gelöscht' }), true;
       if (m[2] === 'channel') { t.channelId = String(b.channelId || '') || null; save(); return send(res, 200, { ok: true }), true; }
       if (m[2] === 'message') {
         const isOwner = b.discordId && t.discordId === b.discordId;

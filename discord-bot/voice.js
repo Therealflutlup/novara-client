@@ -13,7 +13,8 @@ const CAT_NAME = '🔊 Sprachkanäle';
 const COMMANDS = [
   new SlashCommandBuilder().setName('voice-setup').setDescription('Eigene Sprachkanäle + Sprach-Support einrichten (Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addRoleOption((o) => o.setName('support-rolle').setDescription('Diese Rolle wird beim Sprach-Support gepingt').setRequired(false)),
+    .addRoleOption((o) => o.setName('support-rolle').setDescription('Diese Rolle wird beim Sprach-Support gepingt').setRequired(false))
+    .addChannelOption((o) => o.setName('log-kanal').setDescription('Hier kommen die Support-Anfragen rein (sonst legt der Bot einen an)').addChannelTypes(ChannelType.GuildText).setRequired(false)),
 ].map((c) => c.toJSON());
 
 function setup({ client, GUILD_ID, state, saveState }) {
@@ -21,7 +22,7 @@ function setup({ client, GUILD_ID, state, saveState }) {
   const V = state.voice;
   const guild = () => client.guilds.cache.get(GUILD_ID);
 
-  async function ensure(g, supportRoleId) {
+  async function ensure(g, supportRoleId, logId) {
     await g.channels.fetch();
     let cat = g.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name === CAT_NAME);
     if (!cat) cat = await g.channels.create({ name: CAT_NAME, type: ChannelType.GuildCategory });
@@ -32,8 +33,19 @@ function setup({ client, GUILD_ID, state, saveState }) {
       permissionOverwrites: [{ id: g.roles.everyone.id, deny: [PermissionFlagsBits.Speak] }] });
     V.createId = create.id; V.waitId = wait.id; V.catId = cat.id;
     if (supportRoleId) V.supportRole = supportRoleId;
+    if (logId) V.logId = logId;
+    let log = V.logId && g.channels.cache.get(V.logId);
+    if (!log) {
+      const role = V.supportRole && g.roles.cache.get(V.supportRole);
+      const team = g.roles.cache.find((r) => r.name === 'Team');
+      const ow = [{ id: g.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks] }];
+      for (const r of [role, team]) if (r) ow.push({ id: r.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] });
+      log = await g.channels.create({ name: '🎧-sprach-support', type: ChannelType.GuildText, parent: cat.id, permissionOverwrites: ow });
+      V.logId = log.id;
+    }
     saveState();
-    return { cat, create, wait };
+    return { cat, create, wait, log };
   }
 
   const isTeam = (m) => m.permissions.has(PermissionFlagsBits.ManageMessages) || m.roles.cache.some((r) => ['Team', 'Supporter', 'Moderator', 'Admin', 'Inhaber'].includes(r.name));
@@ -76,14 +88,29 @@ function setup({ client, GUILD_ID, state, saveState }) {
       } catch (e) { console.error('[voice] Erstellen:', e.message); }
     }
     // Sprach-Support: jemand wartet
-    if (newS.channelId && newS.channelId === V.waitId && oldS.channelId !== V.waitId && !member.user.bot && !isTeam(member)) {
+    V.waiting = V.waiting || {};
+    if (newS.channelId && newS.channelId === V.waitId && oldS.channelId !== V.waitId && !member.user.bot) {
       const g = newS.guild;
-      const log = g.channels.cache.find((c) => c.type === ChannelType.GuildText && ['support-log', 'team', 'team-chat'].includes(c.name))
-        || g.channels.cache.find((c) => c.type === ChannelType.GuildText && c.name === 'support');
+      const log = (V.logId && g.channels.cache.get(V.logId))
+        || g.channels.cache.find((c) => c.type === ChannelType.GuildText && ['support-log', 'team', 'team-chat', 'support'].includes(c.name));
       const role = V.supportRole && g.roles.cache.get(V.supportRole) || g.roles.cache.find((r) => r.name === 'Supporter');
-      if (log) await log.send({ content: role ? `${role}` : undefined, allowedMentions: { roles: role ? [role.id] : [] },
-        embeds: [new EmbedBuilder().setColor(0x3B82F6).setTitle('🎧 Sprach-Support').setDescription(`${member} wartet im **${WAIT_NAME}**.`)],
-        components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`vs:take:${member.id}`).setLabel('Übernehmen').setStyle(ButtonStyle.Primary))] }).catch(() => {});
+      if (!log) console.warn('[voice] Kein Kanal für Sprach-Support-Anfragen – /voice-setup nochmal ausführen');
+      else {
+        try {
+          const msg = await log.send({ content: role ? `${role}` : undefined, allowedMentions: { roles: role ? [role.id] : [] },
+            embeds: [new EmbedBuilder().setColor(0x3B82F6).setTitle('🎧 Sprach-Support').setDescription(`${member} wartet im **${WAIT_NAME}** und braucht Hilfe.`).setTimestamp()],
+            components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`vs:take:${member.id}`).setLabel('Übernehmen').setEmoji('🎧').setStyle(ButtonStyle.Primary))] });
+          V.waiting[member.id] = { ch: log.id, msg: msg.id, at: Date.now() }; saveState();
+        } catch (e) { console.error('[voice] Support-Ping:', e.message); }
+      }
+      newS.channel.send({ content: `${member} Das Team ist benachrichtigt – bleib kurz hier, gleich holt dich jemand ab. 🎧` }).catch(() => {});
+    }
+    // hat den Warteraum verlassen, ohne abgeholt zu werden
+    if (oldS.channelId === V.waitId && newS.channelId !== V.waitId && V.waiting[member.id]) {
+      const w = V.waiting[member.id]; delete V.waiting[member.id]; saveState();
+      const ch = newS.guild.channels.cache.get(w.ch);
+      const m = ch && await ch.messages.fetch(w.msg).catch(() => null);
+      if (m && m.components.length) m.edit({ components: [], embeds: [new EmbedBuilder().setColor(0x6B7280).setDescription(`🎧 ${member} hat den Warteraum wieder verlassen.`)] }).catch(() => {});
     }
     // Leere Kanaele aufraeumen
     if (oldS.channelId && oldS.channelId !== newS.channelId) {
@@ -99,8 +126,9 @@ function setup({ client, GUILD_ID, state, saveState }) {
     if (it.isChatInputCommand() && it.commandName === 'voice-setup') {
       await it.deferReply({ ephemeral: true });
       const r = it.options.getRole('support-rolle');
-      const { create, wait } = await ensure(it.guild, r && r.id);
-      await it.editReply(`Fertig: ${create} erstellt eigene Kanäle, ${wait} ist der Sprach-Support${r ? ` (pingt ${r})` : ''}. Benachrichtigungen landen in #support-log, #team oder #support.`);
+      const lc = it.options.getChannel('log-kanal');
+      const { create, wait, log } = await ensure(it.guild, r && r.id, lc && lc.id);
+      await it.editReply(`Fertig: ${create} erstellt eigene Kanäle, ${wait} ist der Sprach-Support${r ? ` (pingt ${r})` : ''}. Anfragen landen in ${log}.`);
       return true;
     }
     if ((it.isButton() || it.isModalSubmit() || it.isUserSelectMenu()) && /^(vc|vs):/.test(it.customId)) {
@@ -117,10 +145,12 @@ function setup({ client, GUILD_ID, state, saveState }) {
             { id: it.member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak, PermissionFlagsBits.MoveMembers] },
             { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers, PermissionFlagsBits.Connect] },
           ] });
-        V.support[ch.id] = user.id; saveState();
-        await user.voice.setChannel(ch).catch(() => {});
-        if (it.member.voice.channelId) await it.member.voice.setChannel(ch).catch(() => {});
+        V.support[ch.id] = user.id; delete (V.waiting || {})[user.id]; saveState();
+        const moved = await user.voice.setChannel(ch).then(() => true).catch((e) => { console.error('[voice] Verschieben:', e.message); return false; });
+        const meIn = it.member.voice.channelId ? await it.member.voice.setChannel(ch).then(() => true).catch(() => false) : false;
         await it.update({ components: [], embeds: [new EmbedBuilder().setColor(0x22C55E).setDescription(`🎧 ${it.member} hat ${user} übernommen → ${ch}`)] });
+        if (!meIn) await it.followUp({ content: `Komm in ${ch} – ${moved ? `${user} ist schon drin.` : 'ich konnte die Person nicht verschieben (fehlt dem Bot „Mitglieder verschieben“?).'}`, ephemeral: true }).catch(() => {});
+        ch.send(`${user} ${it.member} hilft dir jetzt. Der Kanal verschwindet, wenn ihr fertig seid.`).catch(() => {});
         return true;
       }
       // Eigene Kanaele: nur im eigenen Kanal (Text-Chat des Sprachkanals)
@@ -185,6 +215,10 @@ function setup({ client, GUILD_ID, state, saveState }) {
       if (!ch || ch.members.size === 0) { delete V.temp[id]; delete V.support[id]; if (ch) ch.delete('Leer').catch(() => {}); }
     }
     saveState();
+    // Seit 1.5: eigener Kanal fuer Sprach-Support-Anfragen – bei alten Einrichtungen automatisch nachholen
+    if (V.waitId && !(V.logId && g.channels.cache.get(V.logId))) {
+      try { await ensure(g, V.supportRole, null); console.log('[voice] Kanal für Sprach-Support-Anfragen angelegt'); } catch (e) { console.error('[voice] Einrichten:', e.message); }
+    }
   }
   return { onVoice, onInteraction, cleanup };
 }

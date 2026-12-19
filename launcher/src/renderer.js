@@ -2614,7 +2614,7 @@ function renderTicket(stick) {
   const atBottom = stick || !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const draft = $('#sp-input') ? $('#sp-input').value : '';
   $('#sp-main').innerHTML = `<div class="sp-head"><div><b>#${t.number} ${esc(t.subject)}</b><div class="muted small"><span class="prio ${t.priority}">${esc(t.priorityName)}</span> ${esc(t.topicName)} · ${t.status === 'closed' ? 'geschlossen' : 'offen'}${t.claimedBy ? ' · betreut von ' + esc(t.claimedBy) : ''}</div></div>
-    <button class="btn small" id="sp-toggle">${t.status === 'closed' ? 'Wieder öffnen' : 'Schließen'}</button></div>
+    <div class="row"><button class="btn small" id="sp-toggle">${t.status === 'closed' ? 'Wieder öffnen' : 'Schließen'}</button>${sp.team ? '<button class="btn small ghost danger" id="sp-del" title="Ticket endgültig löschen">🗑️ Löschen</button>' : ''}</div></div>
     ${t.summary ? `<div class="sp-sum"><b>Zusammenfassung</b>\n${esc(t.summary)}</div>` : ''}
     <div class="sp-msgs" id="sp-msgs">${t.messages.map((m) => m.kind === 'system' ? `<div class="sp-msg system">${esc(m.text)}</div>`
       : `<div class="sp-msg ${m.mine ? 'mine' : ''} ${m.kind}"><div class="who"><b>${esc(m.name)}</b>${m.kind === 'bot' ? ' · Assistent' : m.kind === 'team' ? ' · Team' : ''} · ${chatTime(m.at)}</div><div class="bub">${esc(m.text)}</div></div>`).join('')}</div>
@@ -2623,6 +2623,14 @@ function renderTicket(stick) {
   const nb = $('#sp-msgs');
   if (atBottom) nb.scrollTop = nb.scrollHeight;
   $('#sp-toggle').onclick = () => guard(async () => { const r = await api.granit('POST', `/api/tickets/${t.id}/${t.status === 'closed' ? 'reopen' : 'close'}`); sp.ticket = r.ticket; renderTicket(); loadTickets(true); });
+  if ($('#sp-del')) $('#sp-del').onclick = () => guard(async () => {
+    if (!(await ask(`Ticket #${t.number} endgültig löschen? Der Verlauf ist danach weg (auch auf Discord).`, 'Löschen', 'Ticket löschen'))) return;
+    await api.granit('POST', `/api/tickets/${t.id}/delete`);
+    sp.sel = null; sp.ticket = null;
+    toast('Ticket gelöscht');
+    $('#sp-main').innerHTML = '<p class="muted" style="padding:20px">Ticket gelöscht.</p>';
+    loadTickets();
+  });
   $('#sp-form').onsubmit = (e) => { e.preventDefault(); const text = $('#sp-input').value.trim(); if (!text) return; guard(async () => { const r = await api.granit('POST', `/api/tickets/${t.id}/message`, { text }); $('#sp-input').value = ''; sp.ticket = r.ticket; renderTicket(true); }); };
 }
 $('#sp-new').onclick = () => { sp.form = null; renderNewTicket(); renderTicketList(); };

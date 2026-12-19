@@ -2,7 +2,7 @@
 'use strict';
 const {
   ChannelType, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-  StringSelectMenuBuilder, SlashCommandBuilder,
+  StringSelectMenuBuilder, SlashCommandBuilder, AttachmentBuilder,
 } = require('discord.js');
 
 const TOPICS = {
@@ -130,7 +130,8 @@ oder
     return new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`tk:claim:${id}`).setLabel('Übernehmen').setStyle(ButtonStyle.Primary).setDisabled(closed),
       closed ? new ButtonBuilder().setCustomId(`tk:reopen:${id}`).setLabel('Wieder öffnen').setStyle(ButtonStyle.Secondary)
-        : new ButtonBuilder().setCustomId(`tk:close:${id}`).setLabel('Schließen').setStyle(ButtonStyle.Danger));
+        : new ButtonBuilder().setCustomId(`tk:close:${id}`).setLabel('Schließen').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`tk:delete:${id}`).setLabel('Löschen').setEmoji('🗑️').setStyle(ButtonStyle.Secondary));
   }
   async function channelOf(t) {
     if (!t.channelId) return null;
@@ -146,7 +147,7 @@ oder
       const r = await botApi('GET', `/api/bot/tickets?since=${firstRun ? 0 : state.ticketRev}`);
       firstRun = false;
       for (const t of r.tickets) {
-        if (t.status === 'closed' && ts(t.id).phase === 'closed') continue;
+        if ((t.status === 'closed' && ts(t.id).phase === 'closed' && !t.channelId) || (t.status === 'deleted' && ts(t.id).phase === 'deleted')) { state.ticketRev = Math.max(state.ticketRev, t.rev); continue; }
         try { await handleTicket(t); } catch (e) { console.error(`[ticket] #${t.number}:`, e.message); }
         state.ticketRev = Math.max(state.ticketRev, t.rev);
       }
@@ -158,6 +159,12 @@ oder
   async function handleTicket(t) {
     const st = ts(t.id);
     if (creating.has(t.id)) return;
+    if (t.status === 'deleted') {
+      const old = await channelOf(t);
+      if (old) await old.delete('Ticket gelöscht').catch(() => {});
+      st.phase = 'deleted';
+      return;
+    }
     let ch = await channelOf(t);
     if (!ch && t.status !== 'closed') { creating.add(t.id); try { ch = await createChannel(t); } finally { creating.delete(t.id); } }
     if (!ch) return;
@@ -180,8 +187,22 @@ oder
     }
     // Status
     if (t.status === 'closed' && st.phase !== 'closed') {
-      st.phase = 'closed';
+      st.phase = 'closed'; st.closingAt = Date.now();
       await lockChannel(ch, t, true);
+      await transcript(t).catch((e) => console.error('[ticket] Protokoll:', e.message));
+      await ch.send({ embeds: [new EmbedBuilder().setColor(0x6B7280).setDescription('🗑️ Dieser Kanal wird in 15 Sekunden gelöscht. Das Ticket bleibt im Launcher sichtbar und kann wieder geöffnet werden.')] }).catch(() => {});
+      const chId = ch.id;
+      setTimeout(async () => {
+        if (ts(t.id).phase !== 'closed') return; // wurde wieder geoeffnet
+        const c = await guild().channels.fetch(chId).catch(() => null);
+        if (c) await c.delete('Ticket geschlossen').catch(() => {});
+        await botApi('POST', `/api/bot/tickets/${t.id}/channel`, { channelId: null }).catch(() => {});
+      }, 15000);
+      return;
+    }
+    if (t.status === 'closed' && st.phase === 'closed') {
+      // alter, schon geschlossener Kanal (z. B. von vor 1.5) -> aufraeumen
+      if (!st.closingAt || Date.now() - st.closingAt > 20000) { await ch.delete('Ticket geschlossen').catch(() => {}); await botApi('POST', `/api/bot/tickets/${t.id}/channel`, { channelId: null }).catch(() => {}); }
       return;
     }
     if (t.status !== 'closed' && st.phase === 'closed') { st.phase = 'done'; await lockChannel(ch, t, false); }
@@ -223,6 +244,32 @@ oder
         await botApi('POST', `/api/bot/tickets/${t.id}/message`, { kind: 'bot', name: 'Granit-Assistent', text: done, discordMsg: m2.id });
       }
     } finally { st.thinking = false; saveState(); }
+  }
+
+  // Verlauf eines geschlossenen Tickets als Textdatei ins Ticket-Log
+  async function logChannel(g) {
+    await g.channels.fetch();
+    let log = (state.ticketLog && g.channels.cache.get(state.ticketLog)) || g.channels.cache.find((c) => c.type === ChannelType.GuildText && ['ticket-log', 'ticket-logs', '📁-ticket-log'].includes(c.name));
+    if (!log) {
+      const cat = await ensureCategory(g);
+      const team = g.roles.cache.find((r) => r.name === 'Team');
+      log = await g.channels.create({ name: '📁-ticket-log', type: ChannelType.GuildText, parent: cat.id, permissionOverwrites: [
+        { id: g.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        ...(team ? [{ id: team.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] }] : []),
+        { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles] },
+      ] });
+    }
+    state.ticketLog = log.id;
+    return log;
+  }
+  async function transcript(t) {
+    const g = guild(); if (!g) return;
+    const log = await logChannel(g);
+    const lines = [`Ticket #${t.number} – ${t.subject}`, `Thema: ${TOPICS[t.topic].name} · Priorität: ${PRIOS[t.priority]} · Von: ${t.ownerName} · Über: ${t.source}`, ''];
+    if (t.summary) lines.push('Zusammenfassung:', t.summary, '');
+    for (const m of t.messages) lines.push(`[${new Date(m.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}] ${m.kind === 'system' ? '•' : m.name}${m.kind === 'team' ? ' (Team)' : m.kind === 'bot' ? ' (Assistent)' : ''}: ${m.text}`);
+    await log.send({ embeds: [new EmbedBuilder().setColor(0x6B7280).setTitle(`📁 Ticket #${t.number} geschlossen`).setDescription(`**${t.subject}**\n${TOPICS[t.topic].emoji} ${TOPICS[t.topic].name} · ${PRIOS[t.priority]} · ${t.ownerName}${t.claimedBy ? ` · betreut von ${t.claimedBy}` : ''}`)],
+      files: [new AttachmentBuilder(Buffer.from(lines.join('\n'), 'utf8'), { name: `ticket-${String(t.number).padStart(4, '0')}.txt` })] });
   }
 
   async function lockChannel(ch, t, closed) {
@@ -299,6 +346,16 @@ oder
         if (!isTeam) { await it.reply({ content: 'Nur das Team kann Tickets übernehmen.', ephemeral: true }); return true; }
         await botApi('POST', `/api/bot/tickets/${id}/claim`, { name: member.displayName });
         await it.reply(`🙋 ${member} kümmert sich um dieses Ticket.`);
+        return true;
+      }
+      if (action === 'delete') {
+        if (!isTeam) { await it.reply({ content: 'Nur das Team kann Tickets löschen.', ephemeral: true }); return true; }
+        await it.reply({ content: '🗑️ Ticket wird gelöscht …' });
+        const tk = (await botApi('GET', `/api/bot/tickets?since=0`)).tickets.find((x) => x.id === id);
+        if (tk && tk.status !== 'closed') await transcript({ ...tk }).catch(() => {});
+        await botApi('POST', `/api/bot/tickets/${id}/delete`, { name: member.displayName });
+        ts(id).phase = 'deleted';
+        await it.channel.delete('Ticket gelöscht').catch(() => {});
         return true;
       }
       if (action === 'close' || action === 'reopen') {

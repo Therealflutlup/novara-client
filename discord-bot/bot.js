@@ -186,7 +186,7 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('verify').setDescription('Discord mit deinem Granit-Konto verknüpfen'),
   new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS, require('./voice').COMMANDS);
+].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS, require('./voice').COMMANDS, require('./features').COMMANDS);
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates], partials: [Partials.GuildMember] });
 const TICKETS = require('./tickets').setup({ client, GUILD_ID, botApi, state, saveState,
@@ -194,6 +194,8 @@ const TICKETS = require('./tickets').setup({ client, GUILD_ID, botApi, state, sa
 client.on('messageCreate', (m) => TICKETS.onMessage(m));
 const VOICE = require('./voice').setup({ client, GUILD_ID, state, saveState });
 client.on('voiceStateUpdate', (o, n) => VOICE.onVoice(o, n).catch((e) => console.error('[voice]', e.message)));
+const FEATURES = require('./features').setup({ client, GUILD_ID, state, saveState, botApi });
+client.on('messageCreate', (m) => FEATURES.onMessage(m).catch(() => {}));
 
 client.once('clientReady', async () => {
   console.log(`[bot] angemeldet als ${client.user.tag}`);
@@ -213,7 +215,7 @@ client.once('clientReady', async () => {
 });
 
 client.on('interactionCreate', async (it) => {
-  try { if (await TICKETS.onInteraction(it) || await VOICE.onInteraction(it)) return; } catch (e) {
+  try { if (await TICKETS.onInteraction(it) || await VOICE.onInteraction(it) || await FEATURES.onInteraction(it)) return; } catch (e) {
     console.error('[ticket]', e);
     const msg = 'Da ist etwas schiefgegangen.';
     if (it.deferred || it.replied) it.editReply(msg).catch(() => {}); else if (it.isRepliable()) it.reply({ content: msg, ephemeral: true }).catch(() => {});
@@ -364,7 +366,9 @@ client.on('guildMemberAdd', async (m) => {
   const role = m.guild.roles.cache.find((r) => r.name === 'Spieler');
   if (role) m.roles.add(role).catch(() => {});
   const ch = m.guild.channels.cache.find((c) => c.name === 'willkommen' && c.type === ChannelType.GuildText);
-  if (ch) ch.send(`Willkommen, ${m}! Den Launcher gibt es auf ${WEBSITE}. Verknüpfe dein Granit-Konto mit /verify.`).catch(() => {});
+  if (ch) ch.send({ content: `${m}`, embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`Willkommen auf dem Granit-Server, ${m.displayName}! 👋`)
+    .setDescription(`Du bist Mitglied **#${m.guild.memberCount}**.\n\n⬇️ Den Launcher gibt es auf ${WEBSITE}\n🔗 Verknüpfe dein Granit-Konto mit **/verify**\n🎫 Hilfe bekommst du mit **/ticket**`)
+    .setThumbnail(m.user.displayAvatarURL())], components: [linkRow()] }).catch(() => {});
 });
 
 // Jede Minute: Status mit Online-Zahl, neue News und Versionen posten
