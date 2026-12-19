@@ -2633,6 +2633,7 @@ async function loadPlush() {
 }
 function renderPlush() {
   const d = plData;
+  const beltId = d.belt && (d.belt.id || d.belt);
   $('#pl-coins').textContent = `● ${fmtNum(d.coins)} Coins`;
   $('#pl-slots').textContent = `${plWork.length}/${d.slots}${d.vip ? '' : ' · mit VIP 3 gleichzeitig'}`;
   const owned = d.styles.filter((s) => s.owned);
@@ -2642,20 +2643,41 @@ function renderPlush() {
       <input class="field" data-pi="${i}" data-k="skin" value="${esc(p.skin || '')}" maxlength="16" placeholder="Minecraft-Name (Skin)">
       <select class="field" data-pi="${i}" data-k="style">${owned.map((s) => `<option value="${s.id}" ${s.id === p.style ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <select class="field" data-pi="${i}" data-k="pos">${Object.entries(d.positions).map(([k, n]) => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <label class="pl-sit"><input type="checkbox" data-psit="${i}" ${p.sit ? 'checked' : ''}> Sitzt</label>
       <button class="btn small ghost danger" data-prm="${i}">Entfernen</button>
     </div></div>`).join('') || '<p class="muted">Noch kein Plüschi. Klick auf „Plüschi hinzufügen“.</p>';
   $$('#pl-slots-list [data-pi]').forEach((el) => (el.onchange = () => {
     plWork[el.dataset.pi][el.dataset.k] = el.value.trim();
     if (el.dataset.k === 'skin') renderPlush();
   }));
+  $$('#pl-slots-list [data-psit]').forEach((el) => (el.onchange = () => { plWork[el.dataset.psit].sit = el.checked; }));
   $$('#pl-slots-list [data-prm]').forEach((b) => (b.onclick = () => { plWork.splice(Number(b.dataset.prm), 1); renderPlush(); }));
   $('#pl-add').disabled = plWork.length >= d.slots;
   $('#pl-styles').innerHTML = d.styles.map((s) => `<div class="pl-style"><b>${esc(s.name)}</b>
     <span class="muted small">${s.price ? `● ${fmtNum(s.price)}` : 'Gratis'}</span>
     ${s.owned ? '<span class="tag acc">Gehört dir</span>' : `<button class="btn small primary" data-pbuy="${s.id}">Kaufen</button>`}</div>`).join('');
-  $('#pl-belts').innerHTML = (d.belts || []).map((it) => `<div class="pl-style ${d.belt === it.id ? 'on' : ''}"><b>${esc(it.name)}${it.id === 'neon_sword' ? ' <span class="beta-chip" style="background:#1e1433;color:#00e5ff">Neon</span>' : ''}</b>
+  $('#pl-belts').innerHTML = (d.belts || []).map((it) => `<div class="pl-style ${beltId === it.id ? 'on' : ''}"><b>${esc(it.name)}${it.id === 'neon_sword' ? ' <span class="beta-chip" style="background:#1e1433;color:#00e5ff">Neon</span>' : ''}</b>
     <span class="muted small">${it.price ? `● ${fmtNum(it.price)}` : 'Gratis'}</span>
-    ${!it.owned ? `<button class="btn small primary" data-bbuy="${it.id}">Kaufen</button>` : d.belt === it.id ? '<button class="btn small" data-bset="">Ablegen</button>' : `<button class="btn small" data-bset="${it.id}">Anlegen</button>`}</div>`).join('');
+    ${!it.owned ? `<button class="btn small primary" data-bbuy="${it.id}">Kaufen</button>` : beltId === it.id ? '<button class="btn small" data-bset="">Ablegen</button>' : `<button class="btn small" data-bset="${it.id}">Anlegen</button>`}</div>`).join('');
+  const bc = $('#pl-belt-custom');
+  if (bc) {
+    bc.classList.toggle('hidden', !beltId);
+    if (beltId) {
+      const cur = (d.belt && d.belt.color) || '';
+      const presets = ['#00E5FF', '#B14CFF', '#FF2E63', '#39FF14', '#FFD60A', '#FF7A00', '#FFFFFF', '#3D5AFE'];
+      bc.innerHTML = `<b>Anpassen: ${esc((d.belts.find((x) => x.id === beltId) || {}).name || '')}</b>
+        <div class="pl-bc-row"><span class="muted small">Farbe</span>
+          <button class="pl-sw ${!cur ? 'on' : ''}" data-bcol="" title="Original">✕</button>
+          ${presets.map((c) => `<button class="pl-sw ${cur.toUpperCase() === c ? 'on' : ''}" data-bcol="${c}" style="background:${c}" title="${c}"></button>`).join('')}
+          <input type="color" id="pl-bc-pick" value="${cur || '#00e5ff'}" title="Eigene Farbe"></div>
+        <div class="pl-bc-row"><span class="muted small">Position</span>
+          ${Object.entries(d.beltPositions || { left: 'Linke Hüfte', right: 'Rechte Hüfte', back: 'Rücken' }).map(([k, n]) => `<button class="btn small ${((d.belt && d.belt.pos) || 'left') === k ? 'primary' : ''}" data-bpos="${k}">${esc(n)}</button>`).join('')}</div>`;
+      const setB = (body, msg) => guard(async () => { plData = await api.granit('POST', '/api/belt/set', body); toast(msg); renderPlush(); });
+      $$('#pl-belt-custom [data-bcol]').forEach((b) => (b.onclick = () => setB({ color: b.dataset.bcol || null }, 'Farbe gespeichert')));
+      $('#pl-bc-pick').onchange = (e) => setB({ color: e.target.value }, 'Farbe gespeichert');
+      $$('#pl-belt-custom [data-bpos]').forEach((b) => (b.onclick = () => setB({ pos: b.dataset.bpos }, 'Position gespeichert')));
+    }
+  }
   $$('#pl-belts [data-bbuy]').forEach((b) => (b.onclick = () => guard(async () => {
     const it = d.belts.find((x) => x.id === b.dataset.bbuy);
     if (!(await ask(`${it.name} für ${fmtNum(it.price)} Coins kaufen?`, 'Kaufen', 'Gürtel-Item kaufen'))) return;
@@ -2679,7 +2701,7 @@ function renderPlush() {
 $('#pl-add').onclick = () => {
   if (!plData || plWork.length >= plData.slots) return;
   const free = Object.keys(plData.positions).find((k) => !plWork.some((p) => p.pos === k)) || 'shoulder';
-  plWork.push({ style: 'classic', skin: (state.account && state.account.name) || '', pos: free });
+  plWork.push({ style: 'classic', skin: (state.account && state.account.name) || '', pos: free, sit: free === 'shoulder' || free === 'head' });
   renderPlush();
 };
 $('#pl-save').onclick = () => guard(async () => {

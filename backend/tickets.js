@@ -118,7 +118,7 @@ function create(ctx) {
           const t = newTicket({ owner, ownerName: owner ? user(owner).name : clean(b.discordName, 40), discordId: b.discordId, topic: b.topic, priority: b.priority, subject: b.subject, text: b.text, source: 'discord' });
           t.channelId = b.channelId || null;
           save();
-          return send(res, 200, { ticket: { ...viewFor(t), channelId: t.channelId, messages: t.messages } }), true;
+          return send(res, 200, { ticket: { ...viewFor(t), channelId: t.channelId, discordId: t.discordId, messages: t.messages } }), true;
         } catch (e) { return send(res, 400, { error: e.message }), true; }
       }
       const m = /^\/api\/bot\/tickets\/(t\d{4,})\/(message|channel|summary|status|claim)$/.exec(p);

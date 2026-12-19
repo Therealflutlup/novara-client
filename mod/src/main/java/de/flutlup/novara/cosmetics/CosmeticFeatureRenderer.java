@@ -63,7 +63,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
             for (PlushManager.Plush p : plushes) {
                 Identifier sk = CosmeticsManager.getSkinTexture(p.skin());
                 if (sk == null) sk = net.minecraft.client.util.DefaultSkinHelper.getTexture();
-                float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime);
+                float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime, p.sit());
                 matrices.push();
                 if (a[5] == 1) getContextModel().head.rotate(matrices);
                 else if (a[5] == 2) getContextModel().body.rotate(matrices);
@@ -71,7 +71,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
                 matrices.scale(a[3], a[3], a[3]);
                 if (a[4] == 1) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f));
                 boolean slim = PlushManager.slim(p.skin());
-                PlushMesh.body(skinEmit(consumers.getBuffer(RenderLayer.getEntityTranslucent(sk)), matrices.peek(), light), p.style(), slim, ptime);
+                PlushMesh.body(skinEmit(consumers.getBuffer(RenderLayer.getEntityTranslucent(sk)), matrices.peek(), light), p.style(), slim, ptime, p.sit());
                 List<CosmeticRegistry.Box> ex = PlushMesh.extras(p.style());
                 if (!ex.isEmpty()) { VertexConsumer wv = consumers.getBuffer(RenderLayer.getEntityTranslucent(WHITE)); for (CosmeticRegistry.Box b : ex) box(wv, matrices, b, light, -1); }
                 matrices.pop();
@@ -79,12 +79,12 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         }
 
         // Guertel-Item
-        String beltId = PlushManager.belt(id);
-        if (beltId != null) {
+        PlushManager.Belt beltInfo = PlushManager.beltInfo(id);
+        if (beltInfo != null) {
             VertexConsumer bv = consumers.getBuffer(RenderLayer.getEntityTranslucent(WHITE));
             matrices.push();
             getContextModel().body.rotate(matrices);
-            for (CosmeticRegistry.Box b : BeltItems.get(beltId)) box(bv, matrices, b, light, -1);
+            for (CosmeticRegistry.Box b : BeltItems.get(beltInfo)) box(bv, matrices, b, light, -1);
             matrices.pop();
         }
 

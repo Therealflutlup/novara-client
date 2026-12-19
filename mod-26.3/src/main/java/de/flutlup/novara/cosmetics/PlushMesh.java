@@ -11,13 +11,17 @@ public final class PlushMesh {
     private PlushMesh() {}
 
     public static final float FEET = 13.2f;
+    /** Beim Sitzen zeigen die Beine nach vorne – Unterkante dann hier. */
+    public static final float FEET_SIT = 8.4f;
     private static final float B = 0.6f, LEG_Y = 0.5f;
 
     /** Groesse je Stil (Mini ist kleiner). */
     public static float size(String style) { return "mini".equals(style) ? 0.72f : 1f; }
 
     /** Skin-Teile ausgeben (Emit erwartet Bloecke = Pixel/16). */
-    public static void body(SkinMesh.Emit out, String style, boolean slim, float time) {
+    public static void body(SkinMesh.Emit out, String style, boolean slim, float time) { body(out, style, slim, time, false); }
+
+    public static void body(SkinMesh.Emit out, String style, boolean slim, float time, boolean sit) {
         float wob = "bobble".equals(style) ? (float) Math.sin(time * 6) : 0f;
         // Kopf (8x8x8, Wackelkopf wackelt)
         SkinMesh.part(at(out, wob * 0.6f, Math.abs(wob) * -0.3f, 0, 1f, 1f), SkinMesh.HEAD, slim);
@@ -27,9 +31,19 @@ public final class PlushMesh {
         float sw = (float) Math.sin(time * 3) * 0.25f;
         SkinMesh.part(at(out, -3.0f, 1.2f + sw, 0, B, B), SkinMesh.RIGHT_ARM, slim);
         SkinMesh.part(at(out, 3.0f, 1.2f - sw, 0, B, B), SkinMesh.LEFT_ARM, slim);
-        // Beine (kurz)
-        SkinMesh.part(at(out, -1.2f, 12 * B, 0, B, LEG_Y), SkinMesh.RIGHT_LEG, slim);
-        SkinMesh.part(at(out, 1.2f, 12 * B, 0, B, LEG_Y), SkinMesh.LEFT_LEG, slim);
+        // Beine (kurz) – sitzend nach vorne geklappt
+        SkinMesh.part(leg(out, -1.2f, sit), SkinMesh.RIGHT_LEG, slim);
+        SkinMesh.part(leg(out, 1.2f, sit), SkinMesh.LEFT_LEG, slim);
+    }
+
+    /** Bein: am Huft-Drehpunkt; sitzend 90° nach vorne (vorne = -z). */
+    private static SkinMesh.Emit leg(SkinMesh.Emit o, float tx, boolean sit) {
+        float ty = 12 * B;
+        if (!sit) return at(o, tx, ty, 0, B, LEG_Y);
+        return (x, y, z, u, v, nx, ny, nz) -> {
+            float sx = x * B, sy = y * LEG_Y, sz = z * B;
+            o.vertex(sx + tx / 16f, sz + ty / 16f, -sy, u, v, nx, nz, -ny);
+        };
     }
 
     /** Verschieben (Pixel) und skalieren (xz, y) – SkinMesh liefert schon Bloecke. */
@@ -78,8 +92,11 @@ public final class PlushMesh {
      * Wo und wie gross das Plüschi sitzt: {x, y, z, scale, drehenUm180(0/1), teil(0=Wurzel,1=Kopf,2=Koerper)} in Pixeln.
      * hop = 0..1 (Huepfen beim Haustier).
      */
-    public static float[] anchor(String pos, String style, float time) {
+    public static float[] anchor(String pos, String style, float time) { return anchor(pos, style, time, false); }
+
+    public static float[] anchor(String pos, String style, float time, boolean sit) {
         float s = size(style);
+        float FEET = sit ? FEET_SIT : PlushMesh.FEET;
         switch (pos == null ? "" : pos) {
             case "head": { float k = 0.34f * s; return new float[]{0, -8f - FEET * k, 0, k, 0, 1}; }
             case "back": { float k = 0.36f * s; return new float[]{0, 1f + 8f * k, 2f + 4f * k, k, 1, 2}; }

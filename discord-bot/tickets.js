@@ -138,13 +138,15 @@ oder
   }
 
   // ---------- Sync-Schleife (alle 3 s) ----------
-  let busy = false, busyCreate = false;
+  let busy = false, busyCreate = false, firstRun = true;
   async function sync() {
     if (busy || busyCreate || !guild()) return;
     busy = true;
     try {
-      const r = await botApi('GET', `/api/bot/tickets?since=${state.ticketRev}`);
+      const r = await botApi('GET', `/api/bot/tickets?since=${firstRun ? 0 : state.ticketRev}`);
+      firstRun = false;
       for (const t of r.tickets) {
+        if (t.status === 'closed' && ts(t.id).phase === 'closed') continue;
         try { await handleTicket(t); } catch (e) { console.error(`[ticket] #${t.number}:`, e.message); }
         state.ticketRev = Math.max(state.ticketRev, t.rev);
       }
@@ -159,6 +161,15 @@ oder
     let ch = await channelOf(t);
     if (!ch && t.status !== 'closed') { creating.add(t.id); try { ch = await createChannel(t); } finally { creating.delete(t.id); } }
     if (!ch) return;
+    // Ersteller muss seinen Kanal sehen (alte Tickets hatten das manchmal nicht)
+    if (t.discordId && !st.permOk && t.status !== 'closed') {
+      const ow = ch.permissionOverwrites.cache.get(t.discordId);
+      if (!ow || !ow.allow.has(PermissionFlagsBits.ViewChannel)) {
+        const m = await guild().members.fetch(t.discordId).catch(() => null);
+        if (m) await ch.permissionOverwrites.edit(m.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true }).catch(() => {});
+      }
+      st.permOk = true;
+    }
     // Nachrichten aus dem Launcher (ohne Discord-Nachricht) in den Kanal spiegeln
     const fresh = t.messages.filter((m) => m.id > st.last);
     for (const m of fresh) {
@@ -276,7 +287,7 @@ oder
           pending.delete(it.user.id);
           creating.add(r.ticket.id);
           let ch;
-          try { ch = await createChannel(r.ticket); } finally { creating.delete(r.ticket.id); busyCreate = false; }
+          try { ch = await createChannel({ ...r.ticket, discordId: it.user.id }); } finally { creating.delete(r.ticket.id); busyCreate = false; }
           await it.editReply({ content: `Dein Ticket ist offen: ${ch}`, components: [] });
           setTimeout(sync, 500);
         } catch (e) { busyCreate = false; await it.editReply({ content: `Ging nicht: ${e.message}`, components: [] }); }

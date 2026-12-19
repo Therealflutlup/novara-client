@@ -15,17 +15,28 @@ public final class PlushManager {
     private PlushManager() {}
 
     /** pos: pet, shoulder, back, head, belt */
-    public record Plush(String style, String skin, String pos) {}
+    public record Plush(String style, String skin, String pos, boolean sit) {}
+    /** Guertel-Item mit Farbe (#RRGGBB oder null) und Platz (left, right, back). */
+    public record Belt(String id, String color, String pos) {}
 
     private static final Map<UUID, List<Plush>> PLUSHES = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> SLIM = new ConcurrentHashMap<>();
 
     public static List<Plush> get(UUID id) { return PLUSHES.get(id); }
 
-    private static final Map<UUID, String> BELT = new ConcurrentHashMap<>();
-    public static String belt(UUID id) { return BELT.get(id); }
+    private static final Map<UUID, Belt> BELT = new ConcurrentHashMap<>();
+    public static String belt(UUID id) { Belt b = BELT.get(id); return b == null ? null : b.id(); }
+    public static Belt beltInfo(UUID id) { return BELT.get(id); }
     public static void putBelt(UUID id, JsonElement e) {
-        if (e == null || e.isJsonNull() || !e.isJsonPrimitive()) BELT.remove(id); else BELT.put(id, e.getAsString());
+        if (e == null || e.isJsonNull()) { BELT.remove(id); return; }
+        if (e.isJsonPrimitive()) { BELT.put(id, new Belt(e.getAsString(), null, "left")); return; }
+        if (!e.isJsonObject()) { BELT.remove(id); return; }
+        JsonObject o = e.getAsJsonObject();
+        String bid = o.has("id") && !o.get("id").isJsonNull() ? o.get("id").getAsString() : null;
+        if (bid == null) { BELT.remove(id); return; }
+        String color = o.has("color") && !o.get("color").isJsonNull() ? o.get("color").getAsString() : null;
+        String pos = o.has("pos") && !o.get("pos").isJsonNull() ? o.get("pos").getAsString() : "left";
+        BELT.put(id, new Belt(bid, color, pos));
     }
 
     public static void put(UUID id, JsonElement arr) {
@@ -37,8 +48,9 @@ public final class PlushManager {
             String style = o.has("style") ? o.get("style").getAsString() : "classic";
             String skin = o.has("skin") ? o.get("skin").getAsString() : null;
             String pos = o.has("pos") ? o.get("pos").getAsString() : "shoulder";
+            boolean sit = o.has("sit") ? o.get("sit").getAsBoolean() : (pos.equals("shoulder") || pos.equals("head"));
             if (skin == null || !skin.matches("[A-Za-z0-9_]{1,16}")) continue;
-            l.add(new Plush(style, skin, pos));
+            l.add(new Plush(style, skin, pos, sit));
             if (l.size() >= 3) break;
         }
         if (l.isEmpty()) PLUSHES.remove(id); else PLUSHES.put(id, l);

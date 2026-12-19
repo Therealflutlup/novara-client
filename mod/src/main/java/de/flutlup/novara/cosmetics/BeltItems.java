@@ -10,6 +10,32 @@ public final class BeltItems {
     private static CosmeticRegistry.Box b(float x1, float y1, float z1, float x2, float y2, float z2, int c) { return new CosmeticRegistry.Box(x1, y1, z1, x2, y2, z2, c); }
     private static CosmeticRegistry.Box g(float x1, float y1, float z1, float x2, float y2, float z2, int c) { return new CosmeticRegistry.Box(x1, y1, z1, x2, y2, z2, c, true); }
 
+    /** Mit Farbe (faerbt Klinge/Kopf/Leuchtteile) und Platz: left, right (gespiegelt), back (senkrecht auf dem Ruecken). */
+    public static List<CosmeticRegistry.Box> get(PlushManager.Belt belt) {
+        if (belt == null) return new ArrayList<>();
+        int tint = de.flutlup.novara.social.Tint.parse(belt.color());
+        List<CosmeticRegistry.Box> raw = get(belt.id());
+        List<CosmeticRegistry.Box> out = new ArrayList<>();
+        boolean neon = "neon_sword".equals(belt.id());
+        for (int i = 0; i < raw.size(); i++) {
+            CosmeticRegistry.Box b = raw.get(i);
+            boolean strap = i < (neon ? 3 : 2); // Guertel + Schnalle nicht einfaerben
+            int c = strap || tint < 0 ? b.color() : de.flutlup.novara.social.Tint.apply(b.color(), tint);
+            if (strap && "back".equals(belt.pos())) { out.add(new CosmeticRegistry.Box(b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), c, b.glow())); continue; }
+            float x1 = b.x1(), x2 = b.x2(), y1 = b.y1(), y2 = b.y2(), z1 = b.z1(), z2 = b.z2();
+            if (!strap) switch (belt.pos() == null ? "left" : belt.pos()) {
+                case "right" -> { float t = -x2; x2 = -x1; x1 = t; }
+                case "back" -> { // Huefte (x 4..6) -> hinter dem Ruecken, Griff oben an der Schulter
+                    float nx1 = z1, nx2 = z2, nz1 = 2.3f + (x1 - 4f), nz2 = 2.3f + (x2 - 4f);
+                    x1 = nx1; x2 = nx2; z1 = nz1; z2 = nz2; y1 -= 8.5f; y2 -= 8.5f;
+                }
+                default -> {}
+            }
+            out.add(new CosmeticRegistry.Box(x1, y1, z1, x2, y2, z2, c, b.glow()));
+        }
+        return out;
+    }
+
     public static List<CosmeticRegistry.Box> get(String id) {
         List<CosmeticRegistry.Box> l = new ArrayList<>();
         if (id == null) return l;

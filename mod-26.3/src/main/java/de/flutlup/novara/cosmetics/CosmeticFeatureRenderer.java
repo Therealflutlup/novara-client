@@ -65,7 +65,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
             for (PlushManager.Plush p : plushes) {
                 Identifier sk = CosmeticsManager.getSkinTexture(p.skin());
                 if (sk == null) sk = net.minecraft.client.resources.DefaultPlayerSkin.getDefaultTexture();
-                float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime);
+                float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime, p.sit());
                 matrices.pushPose();
                 if (a[5] == 1) getParentModel().head.translateAndRotate(matrices);
                 else if (a[5] == 2) getParentModel().body.translateAndRotate(matrices);
@@ -74,7 +74,8 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
                 if (a[4] == 1) matrices.rotateDegrees(Axis.YP, 180f);
                 final boolean slim = PlushManager.slim(p.skin());
                 final String style = p.style();
-                queue.submitCustomGeometry(matrices, RenderTypes.entityTranslucent(sk), (entry, vc) -> PlushMesh.body(skinEmit(vc, entry, light), style, slim, ptime));
+                final boolean sit = p.sit();
+                queue.submitCustomGeometry(matrices, RenderTypes.entityTranslucent(sk), (entry, vc) -> PlushMesh.body(skinEmit(vc, entry, light), style, slim, ptime, sit));
                 final List<CosmeticRegistry.Box> ex = PlushMesh.extras(style);
                 if (!ex.isEmpty()) queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : ex) box(vc, entry, b, light, -1); });
                 matrices.popPose();
@@ -82,9 +83,9 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         }
 
         // Guertel-Item
-        String beltId = PlushManager.belt(id);
-        if (beltId != null) {
-            final List<CosmeticRegistry.Box> belt = BeltItems.get(beltId);
+        PlushManager.Belt beltInfo = PlushManager.beltInfo(id);
+        if (beltInfo != null) {
+            final List<CosmeticRegistry.Box> belt = BeltItems.get(beltInfo);
             matrices.pushPose();
             getParentModel().body.translateAndRotate(matrices);
             queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : belt) box(vc, entry, b, light, -1); });

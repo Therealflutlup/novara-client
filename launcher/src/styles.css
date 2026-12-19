@@ -735,3 +735,11 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .dn-list img { width: 18px; height: 18px; image-rendering: pixelated; border-radius: 2px; }
 .sec-title { margin: 6px 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .pl-style.on { outline: 1px solid var(--accent); }
+
+.pl-sit { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted, #9aa); white-space: nowrap; }
+.pl-belt-custom { margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 10px; }
+.pl-bc-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pl-bc-row > .muted { width: 70px; }
+.pl-sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); background: #222; color: #aaa; cursor: pointer; font-size: 11px; padding: 0; }
+.pl-sw.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+#pl-bc-pick { width: 34px; height: 28px; border: none; background: none; cursor: pointer; padding: 0; }

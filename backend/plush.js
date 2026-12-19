@@ -30,15 +30,15 @@ function create(ctx) {
   const owned = (u) => { if (!Array.isArray(u.plushOwned)) u.plushOwned = []; return u.plushOwned; };
   const ownsStyle = (u, s) => { const st = STYLES.find((x) => x.id === s); return !!st && (st.price === 0 || owned(u).includes(s)); };
   const list = (u) => (Array.isArray(u.plushes) ? u.plushes : []).filter((p) => ownsStyle(u, p.style)).slice(0, slots(u));
-  const publicPlushes = (id) => { const u = user(id); return u ? list(u).map((p) => ({ style: p.style, skin: p.skin, pos: p.pos })) : []; };
+  const publicPlushes = (id) => { const u = user(id); return u ? list(u).map((p) => ({ style: p.style, skin: p.skin, pos: p.pos, sit: !!p.sit })) : []; };
   const beltOwned = (u) => { if (!Array.isArray(u.beltOwned)) u.beltOwned = []; return u.beltOwned; };
   const ownsBelt = (u, b) => { const it = BELTS.find((x) => x.id === b); return !!it && (it.price === 0 || beltOwned(u).includes(b)); };
-  const publicBelt = (id) => { const u = user(id); return u && u.belt && ownsBelt(u, u.belt) ? u.belt : null; };
+  const publicBelt = (id) => { const u = user(id); return u && u.belt && ownsBelt(u, u.belt) ? { id: u.belt, color: u.beltColor || null, pos: u.beltPos || 'left' } : null; };
   function view(id) {
     const u = G.econ(user(id));
     return { coins: u.coins, slots: slots(u), vip: G.vipActive(u), positions: POSITIONS,
       styles: STYLES.map((s) => ({ ...s, owned: ownsStyle(u, s.id) })), plushes: list(u),
-      belts: BELTS.map((x) => ({ ...x, owned: ownsBelt(u, x.id) })), belt: publicBelt(id) };
+      belts: BELTS.map((x) => ({ ...x, owned: ownsBelt(u, x.id) })), belt: publicBelt(id), beltPositions: { left: 'Linke Hüfte', right: 'Rechte Hüfte', back: 'Rücken' } };
   }
   const okUrl = (s) => /^https:\/\/(www\.)?(paypal\.me|paypal\.com)\/[A-Za-z0-9_\-./?=&%]{1,200}$/.test(String(s || ''));
 
@@ -62,7 +62,9 @@ function create(ctx) {
       }
       if (M === 'POST' && p === '/api/belt/set') {
         if (b.item && !ownsBelt(u, b.item)) return send(res, 400, { error: 'Das hast du nicht' }), true;
-        u.belt = b.item || null;
+        if ('item' in b) u.belt = b.item || null;
+        if ('color' in b) u.beltColor = /^#[0-9a-fA-F]{6}$/.test(String(b.color || '')) ? b.color : null;
+        if ('pos' in b) u.beltPos = ['left', 'right', 'back'].includes(b.pos) ? b.pos : 'left';
         save();
         return send(res, 200, view(id)), true;
       }
@@ -89,7 +91,7 @@ function create(ctx) {
           if (!POSITIONS[pos]) return send(res, 400, { error: 'Unbekannter Platz' }), true;
           if (used.has(pos)) return send(res, 400, { error: `Auf „${POSITIONS[pos]}“ sitzt schon ein Plüschi` }), true;
           used.add(pos);
-          out.push({ style, skin, pos });
+          out.push({ style, skin, pos, sit: x.sit === undefined ? (pos === 'shoulder' || pos === 'head') : !!x.sit });
         }
         u.plushes = out;
         save();
