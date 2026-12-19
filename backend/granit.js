@@ -22,10 +22,10 @@ const MAX_FRIENDS = 100;
 
 // Was welche Rolle darf
 const PERMS = {
-  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes'],
-  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes'],
-  mod: ['users', 'broadcast', 'coins_small', 'news', 'capes'],
-  supporter: ['users'],
+  owner: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes', 'ban', 'mute', 'chat'],
+  admin: ['users', 'broadcast', 'coins', 'grant', 'news', 'roles', 'vip', 'mods', 'creators', 'capes', 'ban', 'mute', 'chat'],
+  mod: ['users', 'broadcast', 'coins_small', 'news', 'capes', 'ban', 'mute', 'chat'],
+  supporter: ['users', 'mute', 'chat'],
 };
 
 // Nametag-Logos (Zeichen muessen in der Minecraft-Schrift vorhanden sein)
@@ -891,6 +891,7 @@ function create(ctx) {
             uuid: uid, name: u.name || '?', coins: u.coins, emotes: u.emotes.length, online: isOnline(uid), presence: presence(uid),
             lastSeen: lastSeen.get(uid) || null, discord: u.discord ? u.discord.name : null,
             role: r, roleName: r ? ROLE_NAMES[r] : null, admin: r === 'owner' || r === 'admin', vip: vipActive(u), vipLifetime: !!(u.vip && u.vip.lifetime),
+            banned: !!(u.ban && (!u.ban.until || u.ban.until > now)), muted: !!(u.mute && (!u.mute.until || u.mute.until > now)),
           };
         }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
         return send(res, 200, { users: list, online: list.filter((x) => x.online).length, total: list.length, myRole: actorRole, perms: PERMS[actorRole] }), true;
@@ -1057,7 +1058,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

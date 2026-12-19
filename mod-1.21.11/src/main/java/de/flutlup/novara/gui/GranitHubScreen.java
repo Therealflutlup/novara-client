@@ -34,6 +34,10 @@ public class GranitHubScreen extends GranitScreen {
         if (Platform.canHostWorld() || WorldShare.hosting()) {
             t.add(new Tile(WorldShare.hosting() ? "Welt ist offen" : "Welt teilen", WorldShare.hosting() ? "Klick zum Schließen" : "Freunde einladen", 0xFFFFC94A, this::toggleWorld));
         }
+        int un = de.flutlup.novara.social.Chat.unreadTotal();
+        t.add(new Tile("Chat", un > 0 ? un + " ungelesen" : "Freunde & alle Spieler", un > 0 ? 0xFFE5484D : 0xFF60A5FA, () -> open(new ChatScreen(this))));
+        long hostsN = Granit.friends().stream().filter(Granit.Friend::hostsWorld).count();
+        t.add(new Tile("Server", hostsN > 0 ? hostsN + " offen bei Freunden" : "Freunde-Server beitreten", hostsN > 0 ? 0xFFFFC94A : 0xFF8B8D94, () -> open(new ServerScreen(this))));
         t.add(new Tile("Module", "Einstellungen & HUD", Theme.ACCENT, () -> open(new ClickGuiScreen())));
         t.add(new Tile("Shop", "● " + Granit.coinsText(), Theme.ACCENT_2, () -> open(new ShopScreen(this))));
         t.add(new Tile("Cosmetics", "Capes, Hüte, Flügel", 0xFFC084FC, () -> open(new CosmeticsScreen(this))));

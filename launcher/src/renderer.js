@@ -111,6 +111,7 @@ function showPage(name) {
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') loadServers();
+  if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
@@ -1130,13 +1131,8 @@ function renderAccount() {
       + `<button id="menu-add"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Konto hinzufügen<small>weiteres Microsoft-Konto</small></span></button>`
       + `<hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>${esc(a.name)} abmelden</span></button>`
     : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
-    + (state.settings.discord
-      ? `<hr><button disabled><span class="mi" style="background:#5865f2"><svg><use href="#i-discord"/></svg></span><span>${esc(state.settings.discord.name)}<small>Discord verbunden</small></span></button>`
-      : `<hr><button id="menu-discord"><span class="mi" style="background:#5865f2"><svg><use href="#i-discord"/></svg></span><span>Mit Discord verbinden<small>für Rich Presence & Profil</small></span></button>`)
     + `<hr><button id="menu-settings"><span class="mi"><svg><use href="#i-settings"/></svg></span><span>Einstellungen</span></button>`;
   $('#menu-settings').onclick = () => showPage('settings');
-  const md = $('#menu-discord');
-  if (md) md.onclick = () => { showPage('settings'); setTimeout(() => $('#dc-login') && $('#dc-login').click(), 50); };
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
   const ma = $('#menu-add');
@@ -1225,22 +1221,9 @@ $('#bg-change').onclick = () => guard(pickBackground);
 
 // ---------------- Discord ----------------
 function renderDiscord() {
-  const d = state.settings.discord;
-  $('#discord-box').innerHTML = d
-    ? `<div class="acc-row"><img src="${esc(d.avatar || 'icon.png')}" alt="" style="border-radius:50%;image-rendering:auto"><div><b>${esc(d.name)}</b><div class="muted">@${esc(d.username || '')}${d.linked ? ' • mit Granit verknüpft' : ''}</div></div></div><button class="btn" id="dc-logout">Discord trennen</button>`
-    : `<p class="muted">Verbinde dein Discord-Konto, damit Freunde sehen, dass du Granit spielst.</p><div class="row"><button class="btn discord" id="dc-login"><svg><use href="#i-discord"/></svg>Mit Discord anmelden</button></div>`;
-  const li = $('#dc-login');
-  if (li) li.onclick = () => guard(async () => {
-    li.disabled = true;
-    try {
-      const d2 = await api.discord.login();
-      state.settings.discord = d2;
-      toast(`Discord verbunden: ${d2.name}`);
-      renderDiscord(); renderAccount();
-    } finally { li.disabled = false; }
-  });
-  const lo = $('#dc-logout');
-  if (lo) lo.onclick = () => guard(async () => { await api.discord.logout(); state.settings.discord = null; renderDiscord(); renderAccount(); });
+  // Discord wird nur noch ueber /verify auf dem Granit-Discord verknuepft (keine Discord-Anmeldung im Launcher)
+  const box = $('#discord-box');
+  if (box) box.innerHTML = '';
 }
 $('#set-discordRpc').addEventListener('change', async () => { await saveSettingsFromForm(); api.discord.presence(); });
 
@@ -1570,13 +1553,13 @@ async function loadTeamUsers() {
 function renderTeamList() {
   const q = $('#tm-search').value.trim().toLowerCase(), f = $('#tm-filter').value;
   const list = teamUsers.filter((u) => (!q || u.name.toLowerCase().includes(q) || u.uuid.includes(q))
-    && (f === 'all' || (f === 'online' && u.online) || (f === 'team' && u.role) || (f === 'vip' && u.vip)));
+    && (f === 'all' || (f === 'online' && u.online) || (f === 'team' && u.role) || (f === 'vip' && u.vip) || (f === 'banned' && (u.banned || u.muted))));
   $('#tm-count').textContent = `${list.length} von ${teamUsers.length}`;
   $('#tm-list').innerHTML = list.map((u) => `
     <div class="tm-row ${teamSel === u.uuid ? 'sel' : ''}" data-uuid="${esc(u.uuid)}">
       <span class="dot ${u.online ? 'on' : ''}"></span>
       <img src="https://mc-heads.net/avatar/${esc(u.uuid)}/28" alt="">
-      <span class="nm">${esc(u.name)} ${u.role ? `<span class="tag role-tag r-${esc(u.role)}">${esc(u.roleName || u.role)}</span>` : ''} ${u.vip ? '<span class="tag lock">VIP</span>' : ''}</span>
+      <span class="nm">${esc(u.name)} ${u.role ? `<span class="tag role-tag r-${esc(u.role)}">${esc(u.roleName || u.role)}</span>` : ''} ${u.vip ? '<span class="tag lock">VIP</span>' : ''} ${u.banned ? '<span class="tag danger-tag">gebannt</span>' : ''}${u.muted ? '<span class="tag lock">stumm</span>' : ''}</span>
       <span class="coins">● ${fmtNum(u.coins)}</span>
       <span class="muted small">${u.online ? 'online' : u.lastSeen ? new Date(u.lastSeen).toLocaleDateString('de-DE') : ''}</span>
     </div>`).join('') || '<p class="muted">Keine Spieler gefunden.</p>';
@@ -1606,8 +1589,25 @@ function renderTeamDetail() {
       <button class="btn small" data-vip="30d">+30 Tage</button><button class="btn small" data-vip="lifetime">Lebenslang</button>${u.vip ? '<button class="btn small danger" data-vip="remove">Entfernen</button>' : ''}</div></div>` : ''}
     ${can('grant') ? `<div class="tm-sec"><h3>Geschenke</h3><div class="row">
       <button class="btn small" data-grant="emotes">Alle Emotes</button><button class="btn small" data-grant="all">Alle Cosmetics</button></div></div>` : ''}
+    ${(can('ban') || can('mute')) && !u.role ? `<div class="tm-sec"><h3>Strafen ${u.banned ? '<span class="tag danger-tag">gebannt</span>' : ''} ${u.muted ? '<span class="tag lock">stumm</span>' : ''}</h3>
+      <div class="row"><select id="tm-dur" class="field"><option value="30m">30 Minuten</option><option value="1h">1 Stunde</option><option value="12h">12 Stunden</option><option value="1d" selected>1 Tag</option><option value="7d">7 Tage</option><option value="30d">30 Tage</option>${teamMe.role !== 'mod' ? '<option value="perm">Für immer</option>' : ''}</select>
+      <input type="text" id="tm-reason" class="field grow" placeholder="Grund (sieht der Spieler)" maxlength="120"></div>
+      <div class="row" style="margin-top:6px">
+        ${can('mute') ? (u.muted ? '<button class="btn small" id="tm-unmute">Stummschaltung aufheben</button>' : '<button class="btn small" id="tm-mute">Im Chat stummschalten</button>') : ''}
+        ${can('ban') ? (u.banned ? '<button class="btn small" id="tm-unban">Entbannen</button>' : '<button class="btn small danger" id="tm-ban">Bannen</button>') : ''}
+      </div></div>` : ''}
     <div class="tm-sec"><div class="row"><button class="btn small" id="tm-copy">UUID kopieren</button></div></div>`;
   const reload = async (msg) => { toast(msg); await loadTeamUsers(); };
+  const punish = (path, verb) => guard(async () => {
+    const dur = $('#tm-dur').value, reason = $('#tm-reason').value.trim();
+    if (path === '/api/admin/ban' && !(await ask(`${u.name} ${dur === 'perm' ? 'für immer' : 'für ' + $('#tm-dur').selectedOptions[0].textContent} von Granit bannen?`, 'Bannen', 'Bannen?'))) return;
+    await api.team('POST', path, { target: u.uuid, duration: dur, reason });
+    reload(`${u.name} ${verb}`);
+  });
+  if ($('#tm-ban')) $('#tm-ban').onclick = () => punish('/api/admin/ban', 'gebannt');
+  if ($('#tm-mute')) $('#tm-mute').onclick = () => punish('/api/admin/mute', 'stummgeschaltet');
+  if ($('#tm-unban')) $('#tm-unban').onclick = () => guard(async () => { await api.team('POST', '/api/admin/unban', { target: u.uuid }); reload(`${u.name} entbannt`); });
+  if ($('#tm-unmute')) $('#tm-unmute').onclick = () => guard(async () => { await api.team('POST', '/api/admin/unmute', { target: u.uuid }); reload(`Stummschaltung von ${u.name} aufgehoben`); });
   $$('#tm-detail [data-c]').forEach((b) => (b.onclick = () => guard(async () => {
     await api.team('POST', '/api/admin/coins', { target: u.uuid, amount: Number(b.dataset.c), mode: 'add' });
     reload(`${b.dataset.c} Coins für ${u.name}`);
@@ -2211,4 +2211,142 @@ $('#ss-remove').onclick = () => guard(async () => {
   const s = curSrv();
   if (!(await ask(`„${s.name}“ aus der Liste entfernen? ${s.managed ? 'Der Server wurde im Launcher erstellt – seine Dateien werden gelöscht.' : 'Deine Dateien im Ordner bleiben erhalten.'}`, 'Entfernen', 'Server entfernen?'))) return;
   await api.hosting.remove(s.id, !!s.managed); srvSel = null; loadServers();
+});
+
+// ---------------- Chat (Freunde + globaler Granit-Chat) ----------------
+const chat = { convs: [], sel: 'global', msgs: {}, seq: 0, unread: {}, timer: null, busy: false, muted: null };
+const ROLE_SHORT = { owner: 'Inhaber', admin: 'Admin', mod: 'Mod', supporter: 'Support' };
+function chatTime(t) {
+  const d = new Date(t), now = new Date();
+  const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === now.toDateString() ? hm : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
+}
+const convOf = (m) => (m.to === 'global' ? 'global' : m.mine ? m.to : m.from);
+function updateChatBadge() {
+  const n = Object.values(chat.unread).reduce((a, b) => a + b, 0);
+  const b = $('#chat-badge');
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('hidden', !n);
+}
+function renderChatConvs() {
+  $('#chat-convs').innerHTML = chat.convs.map((c) => {
+    const last = c.last ? `${c.last.mine ? 'Du: ' : c.with === 'global' ? c.last.name + ': ' : ''}${c.last.text}` : c.with === 'global' ? 'Alle Granit-Spieler' : 'Noch keine Nachrichten';
+    const un = chat.unread[c.with] || 0;
+    return `<button class="chat-conv ${chat.sel === c.with ? 'sel' : ''}" data-with="${esc(c.with)}">
+      ${c.with === 'global' ? '<span class="gico">G</span>' : `<img src="https://mc-heads.net/avatar/${esc(c.with)}/28" alt="">`}
+      <span class="ct"><b>${esc(c.name)}</b><small>${esc(last)}</small></span>
+      ${un ? `<span class="unread">${un}</span>` : c.with !== 'global' ? `<span class="dot ${c.online ? 'on' : ''}"></span>` : ''}
+    </button>`;
+  }).join('') || '<p class="muted small" style="padding:8px">Lade …</p>';
+  $$('#chat-convs .chat-conv').forEach((b) => (b.onclick = () => openChat(b.dataset.with)));
+}
+function renderChatMsgs(stick) {
+  const box = $('#chat-msgs');
+  const atBottom = stick || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const list = chat.msgs[chat.sel] || [];
+  const c = chat.convs.find((x) => x.with === chat.sel);
+  $('#chat-head').innerHTML = chat.sel === 'global'
+    ? '<span class="gico" style="width:22px;height:22px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-family:var(--pixel);font-size:10px;border-radius:3px">G</span> Granit-Chat <span class="muted small" style="font-weight:400">· alle sehen das</span>'
+    : `<img src="https://mc-heads.net/avatar/${esc(chat.sel)}/22" alt="" style="image-rendering:pixelated;border-radius:3px"> ${esc(c ? c.name : '?')} <span class="muted small" style="font-weight:400">· privat</span>`;
+  box.innerHTML = list.length ? list.map((m) => `
+    <div class="chat-msg ${m.mine ? 'mine' : ''}">
+      <img src="https://mc-heads.net/avatar/${esc(m.from)}/24" alt="">
+      <div><div class="who"><b>${esc(m.name)}</b>${m.role ? `<span class="role-chip">${esc(ROLE_SHORT[m.role] || m.role)}</span>` : ''} · ${chatTime(m.at)}</div>
+      <div class="bub">${esc(m.text)}</div></div>
+    </div>`).join('') : '<div class="chat-empty">Noch keine Nachrichten.<br>Schreib die erste!</div>';
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  $('#chat-input').placeholder = chat.muted ? `Du bist stummgeschaltet (${chat.muted})` : chat.sel === 'global' ? 'Nachricht an alle …' : `Nachricht an ${c ? c.name : ''} …`;
+  $('#chat-input').disabled = !!chat.muted;
+}
+async function loadChatHistory(w) {
+  const r = await api.granit('GET', '/api/chat/history?with=' + encodeURIComponent(w));
+  chat.msgs[w] = r.messages || [];
+  if (!chat.seq) chat.seq = r.seq || 0;
+}
+async function openChat(w) {
+  chat.sel = w;
+  chat.unread[w] = 0;
+  updateChatBadge();
+  renderChatConvs();
+  if (!chat.msgs[w]) { renderChatMsgs(true); await guard(() => loadChatHistory(w)); }
+  renderChatMsgs(true);
+  $('#chat-input').focus();
+}
+async function loadChat() {
+  try {
+    const r = await api.granit('GET', '/api/chat/conversations');
+    chat.convs = r.conversations || [];
+    chat.muted = r.muted;
+    if (!chat.convs.some((c) => c.with === chat.sel)) chat.sel = 'global';
+    renderChatConvs();
+    if (!chat.msgs[chat.sel]) await loadChatHistory(chat.sel);
+    renderChatMsgs(true);
+  } catch (e) {
+    $('#chat-convs').innerHTML = `<p class="muted small" style="padding:8px">${esc(e.message)}</p>`;
+    $('#chat-msgs').innerHTML = '<div class="chat-empty">Melde dich mit deinem Microsoft-Konto an, um zu chatten.</div>';
+  }
+}
+async function pollChat() {
+  if (chat.busy) return;
+  chat.busy = true;
+  try {
+    if (!chat.seq) {
+      const r = await api.granit('GET', '/api/chat/poll?since=0');
+      chat.seq = r.seq || 1;
+      return;
+    }
+    const r = await api.granit('GET', '/api/chat/poll?since=' + chat.seq);
+    const open = $('#page-chat').classList.contains('active');
+    let changed = false;
+    for (const m of r.messages || []) {
+      if (m.id <= chat.seq) continue;
+      chat.seq = Math.max(chat.seq, m.id);
+      const k = convOf(m);
+      if (chat.msgs[k] && !chat.msgs[k].some((x) => x.id === m.id)) chat.msgs[k].push(m);
+      const conv = chat.convs.find((c) => c.with === k);
+      if (conv) conv.last = m;
+      if (!m.mine && !(open && chat.sel === k)) {
+        chat.unread[k] = (chat.unread[k] || 0) + 1;
+        if (k !== 'global' && !open) toast(`💬 ${m.name}: ${m.text.slice(0, 80)}`);
+      }
+      changed = true;
+    }
+    if ((r.removed || []).length) {
+      for (const k of Object.keys(chat.msgs)) {
+        const before = chat.msgs[k].length;
+        chat.msgs[k] = chat.msgs[k].filter((m) => !r.removed.includes(m.id));
+        if (chat.msgs[k].length !== before) changed = true;
+      }
+    }
+    chat.seq = Math.max(chat.seq, r.seq || 0);
+    if (changed) { updateChatBadge(); if (open) { renderChatConvs(); renderChatMsgs(); } }
+  } catch { /* nicht angemeldet / offline */ } finally { chat.busy = false; }
+}
+$('#chat-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = $('#chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  guard(async () => {
+    const r = await api.granit('POST', '/api/chat/send', { text, to: chat.sel });
+    inp.value = '';
+    const m = r.message;
+    if (!chat.msgs[chat.sel]) chat.msgs[chat.sel] = [];
+    if (!chat.msgs[chat.sel].some((x) => x.id === m.id)) chat.msgs[chat.sel].push(m);
+    const conv = chat.convs.find((c) => c.with === chat.sel);
+    if (conv) conv.last = m;
+    renderChatConvs(); renderChatMsgs(true);
+    // Eigene Nachricht nicht nochmal als neu zaehlen
+    if (m.id === chat.seq + 1) chat.seq = m.id;
+  });
+});
+setInterval(() => { pollChat(); }, 4000);
+setTimeout(pollChat, 3000);
+
+// Team: Web-Panel auf der Website (Anmeldung mit Einmal-Code)
+$('#team-web').onclick = () => guard(async () => {
+  const r = await api.teamWebLogin();
+  const code = r.code;
+  api.openUrl('https://granit-client.de/team.html#code=' + encodeURIComponent(code));
+  toast(`Web-Panel geöffnet – dein Code: ${code} (5 Minuten gültig)`, false, 9000);
 });

@@ -223,6 +223,7 @@ public final class Granit {
 
     /** Wird vom Spiel-Tick aufgerufen. */
     public static void tick() {
+        Chat.tick();
         if (!connected()) return;
         tick++;
         if (tick % 600 == 0) refreshFriends(null); // alle 30 Sekunden

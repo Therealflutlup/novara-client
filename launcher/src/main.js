@@ -374,7 +374,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open)$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open|chat\/(conversations|send|poll\?since=\d+|history\?with=(global|[0-9a-f-]{36})))$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -714,7 +714,7 @@ async function teamHeaders() {
   if (key) return { Authorization: `Bearer ${key}` };
   return { Authorization: `Bearer ${await granitToken()}` };
 }
-const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|creators(\/[A-Z0-9_-]+)?|capes(\/u-[a-z0-9]+)?|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
+const TEAM_PATHS = /^\/api\/(admin\/(users|coins|grant|broadcast|role|vip|ban|unban|mute|unmute|modlog|chat|chat\/delete|chat\/clear|creators(\/[A-Z0-9_-]+)?|capes(\/u-[a-z0-9]+)?|exclusive-mods(\/[a-z0-9-]+)?)|news(\/[A-Za-z0-9]+)?)$/;
 handle('team:call', async (method, p, body) => {
   if (!TEAM_PATHS.test(p) || !['GET', 'POST', 'DELETE'].includes(method)) throw new Error('Nicht erlaubt: ' + p);
   const opts = { method, headers: { ...(await teamHeaders()), 'Content-Type': 'application/json' } };
@@ -725,6 +725,13 @@ handle('team:call', async (method, p, body) => {
   try { json = JSON.parse(txt); } catch { /* leer */ }
   if (!r.ok) throw new Error(json.error || `Fehler ${r.status}`);
   return json;
+});
+// Web-Login fuers Team-Panel auf der Website: immer mit dem eigenen Granit-Konto (nicht dem Admin-Schluessel)
+handle('team:weblogin', async () => {
+  const r = await fetch(BACKEND + '/api/admin/weblogin', { method: 'POST', headers: { Authorization: `Bearer ${await granitToken()}` } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
+  return j;
 });
 handle('team:uploadMod', async (modId) => {
   if (!/^[a-z0-9-]+$/.test(String(modId))) throw new Error('Ungültige Mod');

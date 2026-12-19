@@ -264,10 +264,27 @@ function normUuid(s) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function auth(req) {
+const webTokens = new Map(); // Team-Panel auf der Website: token -> { uuid, exp }
+function rawAuth(req) {
   const h = req.headers.authorization || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
-  return tokens.get(t) || null;
+  if (!t) return null;
+  const id = tokens.get(t);
+  if (id) return id;
+  const w = webTokens.get(t);
+  if (w) { if (w.exp > Date.now()) return w.uuid; webTokens.delete(t); }
+  return null;
+}
+// Gebannte Spieler gelten ueberall als "nicht angemeldet"
+function auth(req) {
+  const id = rawAuth(req);
+  if (!id) return null;
+  const u = data.users[id];
+  if (u && u.ban) {
+    if (!u.ban.until || u.ban.until > Date.now()) return null;
+    delete u.ban;
+  }
+  return id;
 }
 
 function pngSize(file) {
@@ -360,6 +377,12 @@ const G = require('./granit').create({
   setBroadcast: (b) => { broadcast = b; },
 });
 
+const CHAT = require('./chat').create({
+  data, save, send, readBody, auth, rawAuth, normUuid, G, webTokens,
+  isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}`,
+  kick: (id) => { const r = relay.rooms.get(id); if (r) try { r.ws.close(); } catch { /* egal */ } lastSeen.delete(id); },
+});
+
 // ---------- Routen ----------
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -367,6 +390,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const ipKey = clientIp(req);
   if (ipKey && limited(ipKey)) return send(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten' });
+  if (await CHAT.route(req, res, p)) return;
   if (await G.route(req, res, p)) return;
 
   if (req.method === 'GET' && p === '/') {
@@ -403,6 +427,10 @@ async function handle(req, res) {
     const profile = JSON.parse(check.body);
     const uuid = normUuid(profile.id);
     if (!uuid) return send(res, 401, { error: 'Ungültiges Profil' });
+    if (data.users[uuid] && CHAT.isBanned(uuid)) {
+      console.log(`[login] ${profile.name} ist gebannt`);
+      return send(res, 403, { error: CHAT.banMessage(uuid), banned: true });
+    }
 
     const user = data.users[uuid] || { cape: null };
     // Launcher und Spiel melden sich getrennt an: mehrere gueltige Anmeldungen je Spieler behalten

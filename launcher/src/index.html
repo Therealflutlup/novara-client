@@ -16,6 +16,7 @@
     <symbol id="i-skin" viewBox="0 0 24 24"><path d="M8 2h8v8H8zM6 11h12v7H6zM3 11h2v7H3zM19 11h2v7h-2zM7 19h4v3H7zM13 19h4v3h-4z" fill="currentColor"/></symbol>
     <symbol id="i-cosmetics" viewBox="0 0 24 24"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM9 9h6v6H9zM5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5zM17 17h2v2h-2z" fill="currentColor"/></symbol>
     <symbol id="i-shots" viewBox="0 0 24 24"><path d="M2 5h20v15H2zm2 2v9l5-5 4 4 3-3 4 4V7zM15 8h3v3h-3z" fill="currentColor" fill-rule="evenodd"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-4 4v-4H3zm4 4v2h10V8zm0 4v2h7v-2z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-news" viewBox="0 0 24 24"><path d="M3 4h15v15H3zm2 2v3h11V6zm0 5v2h11v-2zm0 4v2h7v-2zM19 8h2v11a2 2 0 0 1-2 2z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 2h4v3h-4zM10 19h4v3h-4zM2 10h3v4H2zM19 10h3v4h-3zM4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3zM7 7h10v10H7zm3 3v4h4v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9h2v2h2v2h4v-2h2V9h2v2h-2v2h-2v2h-4v-2H8v-2H6z" fill="currentColor"/></symbol>
@@ -78,6 +79,7 @@
         <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
         <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
+        <button class="nav" data-page="chat"><svg><use href="#i-chat"/></svg>Chat <span class="nav-badge hidden" id="chat-badge"></span></button>
       </div>
       <div class="nav-label">Mehr</div>
       <div class="nav-group">
@@ -316,6 +318,23 @@
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
       </section>
+      <section class="page pad" id="page-chat">
+        <div class="page-head">
+          <div><h1>Chat</h1><p class="muted">Mit deinen Freunden und allen Granit-Spielern – auch im Spiel über das Granit-Menü.</p></div>
+        </div>
+        <div class="chat-wrap">
+          <div class="chat-side" id="chat-convs"></div>
+          <div class="chat-main">
+            <div class="chat-head" id="chat-head"></div>
+            <div class="chat-msgs" id="chat-msgs"></div>
+            <form class="chat-form" id="chat-form">
+              <input type="text" id="chat-input" class="field grow" maxlength="240" placeholder="Nachricht schreiben …" autocomplete="off">
+              <button class="btn primary" type="submit">Senden</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
       <section class="page pad" id="page-granit">
         <div class="page-head"><div><h1>Granit</h1><p class="muted" id="granit-hint">Dein Konto – dasselbe wie im Spiel.</p></div><span class="count coins-pill" id="granit-coins">–</span></div>
         <div class="granit-grid">
@@ -439,7 +458,7 @@
       <section class="page pad" id="page-admin">
         <div class="page-head">
           <div><h1>Team</h1><p class="muted" id="team-sub">Spieler verwalten, Durchsagen, News und exklusive Mods.</p></div>
-          <span class="tag acc" id="team-role"></span>
+          <div class="row"><button class="btn" id="team-web"><svg><use href="#i-team"/></svg>Web-Panel öffnen</button><span class="tag acc" id="team-role"></span></div>
         </div>
         <div class="tabs" id="team-tabs">
           <button class="tab active" data-ttab="players"><svg><use href="#i-team"/></svg>Spieler</button>
@@ -458,6 +477,7 @@
                 <option value="online">Online</option>
                 <option value="team">Team</option>
                 <option value="vip">VIP</option>
+                <option value="banned">Gebannt / stumm</option>
               </select>
             </div>
             <div class="muted small" id="tm-count"></div>
