@@ -374,7 +374,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open|me\/address|me\/address\/public|plushes|plushes\/buy|plushes\/set|belt\/buy|belt\/set|donate|extensions|models|models\/mine|models\/[0-9a-f]{12}|tickets|tickets\?all=1|tickets\/t\d{4,}(\/(message|close|reopen))?|chat\/(conversations|send|poll\?since=\d+|history\?with=(global|[0-9a-f-]{36})))$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open|me\/address|me\/address\/public|plushes|plushes\/buy|plushes\/set|belt\/buy|belt\/set|donate|extensions|party|party\/(create|invite|accept|decline|leave|kick|promote|emote|chat|go)|models|models\/mine|models\/[0-9a-f]{12}|tickets|tickets\?all=1|tickets\/t\d{4,}(\/(message|close|reopen))?|chat\/(conversations|send|poll\?since=\d+|history\?with=(global|[0-9a-f-]{36})))$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -485,6 +485,27 @@ async function skinOf(uuid) {
   const skin = tex.SKIN ? await fetchDataUrl(tex.SKIN.url.replace('http://', 'https://')) : null;
   return { name: prof.name, skin, slim: !!(tex.SKIN && tex.SKIN.metadata && tex.SKIN.metadata.model === 'slim') };
 }
+
+// Skins anderer Spieler (Party-Lobby), 10 Minuten zwischengespeichert
+const skinCache = new Map();
+handle('skin:of', async (uuid) => {
+  const id = String(uuid || '').replace(/-/g, '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(id)) return null;
+  const c = skinCache.get(id);
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c.v;
+  const v = await skinOf(id).catch(() => null);
+  skinCache.set(id, { v, at: Date.now() });
+  return v;
+});
+
+// Party: Welt des Leiters beim naechsten Start automatisch betreten (liest die Mod im Hauptmenue)
+handle('party:joinFile', async (profileId, host, name) => {
+  if (!/^[0-9a-f-]{32,36}$/i.test(String(host || ''))) throw new Error('Ungültiger Gastgeber');
+  const dir = P.instance(String(profileId));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'granit-join.txt'), `world\n${host}\n${String(name || '').replace(/[\r\n]/g, ' ').slice(0, 40)}\n`);
+  return true;
+});
 
 handle('skin:get', async () => {
   const s = loadSettings();

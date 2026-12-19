@@ -310,7 +310,7 @@ const CAPE_NAMES = {
   novara: 'Novara', sunset: 'Sonnenuntergang', ocean: 'Ozean', forest: 'Wald', midnight: 'Mitternacht', gold: 'Gold',
   regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
   tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
-  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten',
+  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten', granitadmin: 'Granit Team',
 };
 
 function listCapes() {
@@ -400,6 +400,7 @@ GATEWAY.listen(Number(process.env.MC_GATEWAY_PORT || 25565));
 
 const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, auth, G, dir: process.env.MODELS_DIR || path.join(path.dirname(DATA_FILE), 'models') });
 const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
+const PARTY = require('./party').create({ data, send, readBody, auth, G, relay, EMOTES });
 const PLUSH = require('./plush').create({ data, save, send, readBody, auth, G, isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}` });
 G.setPlushOf(PLUSH.publicPlushes);
 G.setBeltOf(PLUSH.publicBelt);
@@ -415,6 +416,7 @@ async function handle(req, res) {
   if (await GATEWAY.route(req, res, p)) return;
   if (await EXT.route(req, res, p)) return;
   if (await TICKETS.route(req, res, p)) return;
+  if (await PARTY.route(req, res, p)) return;
   if (await PLUSH.route(req, res, p)) return;
   if (await CHAT.route(req, res, p)) return;
   if (await G.route(req, res, p)) return;
@@ -526,7 +528,7 @@ async function handle(req, res) {
       const online = now - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
       const u = data.users[id];
       users[raw] = online
-        ? { online, name: u.name || null, cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null, ...G.publicInfo(id) }
+        ? { online, name: u.name || null, ...G.wearFilter(id, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null }), ...G.publicInfo(id) }
         : { online: false };
     }
     return send(res, 200, { users, online: onlineCount() });
@@ -542,7 +544,7 @@ async function handle(req, res) {
     const id = normUuid(cm[1]);
     const u = id && data.users[id];
     if (!u) return send(res, 200, {});
-    return send(res, 200, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null, ...G.publicInfo(id) });
+    return send(res, 200, { ...G.wearFilter(id, { cape: u.cape || null, hat: u.hat || null, wings: u.wings || null, pet: u.pet || null, aura: u.aura || null, trail: u.trail || null }), ...G.publicInfo(id) });
   }
 
   if (req.method === 'GET' && p === '/api/catalog') {

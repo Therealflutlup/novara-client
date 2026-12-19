@@ -113,6 +113,7 @@ function showPage(name) {
   if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'ext') { renderExt(); loadExt(); }
   if (name === 'plush') loadPlush();
+  if (name === 'lobby') { lbLoadFriends().then(() => lbRender()); lbLoad(); lbRender(); }
   if (name === 'donate') { if (!teamMe) api.team('GET', '/api/admin/users').then((r) => { teamMe = { role: r.myRole, perms: r.perms || [] }; loadDonate(); }).catch(() => {}); loadDonate(); }
   if (name === 'support') { loadTickets(); renderTicketList(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
@@ -789,6 +790,11 @@ function updateCosmAction() {
     btn.textContent = 'Angelegt ✓'; btn.disabled = true;
     return;
   }
+  if (locked && info.teamOnly) {
+    $('#cp-sub').textContent = 'Gibt es nur für das Granit-Team.';
+    btn.textContent = 'Nur Team'; btn.disabled = true;
+    return;
+  }
   if (locked && info.vipOnly) {
     $('#cp-sub').textContent = 'Gibt es nur mit VIP.';
     btn.textContent = 'VIP holen'; btn.disabled = false;
@@ -877,7 +883,7 @@ async function renderCosmetics() {
     } else visual = `<div class="glyph"><img class="cicon" src="cosm/${cosmSlot}/${esc(it.id)}.png" alt="" data-fallback="${SLOT_ICON[cosmSlot]}"></div>`;
     const info = it.id ? shopInfo[it.id] : null;
     const locked = info && !info.owned;
-    const price = locked ? (info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
+    const price = locked ? (info.teamOnly ? '<small class="price vip">⛨ Nur Team</small>' : info.vipOnly ? '<small class="price vip">★ Nur VIP</small>' : `<small class="price">● ${fmtNum(info.price)}</small>`) : '';
     const cls = [it.id === own && canSelect && cosmSlot !== 'emote' ? 'selected' : '', locked ? 'locked' : '', prev !== null && prev === it.id ? 'previewing' : ''].join(' ');
     return `<button class="citem ${cls}" data-id="${esc(it.id)}" title="Anprobieren">
       ${visual}<b>${esc(it.name)}</b>${price}${it.animated ? '<small>animiert</small>' : ''}${it.exclusive ? '<small>Exklusiv</small>' : ''}${it.own ? '<small>Eigenes</small>' : ''}</button>`;
@@ -944,6 +950,7 @@ function renderShop() {
     else pic = `<img src="cosm/${slot}/${esc(it.id)}.png" alt="">`;
     let action;
     if (it.owned) action = '<span class="owned">Gehört dir</span>';
+    else if (it.teamOnly) action = '<span class="owned vip">Nur für das Team</span>';
     else if (it.vipOnly) action = '<span class="owned vip">Nur mit VIP</span>';
     else action = `<button class="btn primary" data-buy="${esc(it.id)}" ${shop.coins < it.price ? 'disabled' : ''}>${shopPrice(it.price, it.basePrice)}</button>`;
     return `<div class="sitem ${it.owned ? 'is-owned' : ''}">${pic}<b>${esc(it.name)}</b>${action}</div>`;
@@ -2730,3 +2737,198 @@ $('#dn-save').onclick = () => guard(async () => {
   toast('Spenden-Link gespeichert');
   loadDonate();
 });
+
+// ---------------- Party-Lobby (wie Fortnite) ----------------
+const lb = { data: null, slots: [], lastDest: null, lastChat: 0, friends: [], busy: false, firstLoad: true };
+const LB_SLOTS = 5;
+async function lbLoad() {
+  if (lb.busy) return;
+  lb.busy = true;
+  try {
+    const d = await api.granit('GET', '/api/party');
+    lb.data = d;
+    lbBadge();
+    lbCheckDest();
+    if ($('#page-lobby').classList.contains('active')) lbRender();
+  } catch { /* offline */ } finally { lb.busy = false; }
+}
+function lbBadge() {
+  const n = lb.data ? lb.data.invites.length : 0;
+  const b = $('#party-badge');
+  if (b) { b.textContent = n; b.classList.toggle('hidden', !n); }
+  if (n && lb.lastInv !== lb.data.invites.map((x) => x.pid).join()) {
+    lb.lastInv = lb.data.invites.map((x) => x.pid).join();
+    if (!$('#page-lobby').classList.contains('active')) toast(`🎉 ${lb.data.invites[0].fromName} lädt dich in die Party ein – öffne die Lobby`, false, 8000);
+  }
+}
+async function lbCheckDest() {
+  const pt = lb.data && lb.data.party;
+  const dest = pt && pt.dest;
+  if (!dest) return;
+  const key = pt.id + ':' + dest.seq;
+  if (lb.firstLoad) { lb.lastDest = key; lb.firstLoad = false; return; } // alte Ziele beim Start nicht nochmal anbieten
+  if (lb.lastDest === key) return;
+  lb.lastDest = key;
+  if (pt.isLeader || Date.now() - dest.at > 2 * 60 * 1000) return;
+  const what = dest.kind === 'world' ? `die Welt „${dest.name}“` : `den Server ${dest.name}`;
+  if (!(await ask(`${dest.leaderName} geht auf ${what}. Willst du mitkommen?`, 'Mitkommen', 'Party'))) return;
+  lbFollow(dest);
+}
+async function lbFollow(dest) {
+  if (state.running) { toast(dest.kind === 'world' ? 'Minecraft läuft schon: ESC → Granit Client → Freunde → Welt beitreten' : `Minecraft läuft schon: verbinde dich im Spiel mit ${dest.address}`, false, 9000); return; }
+  if (dest.kind === 'world') {
+    try { await api.party.joinFile(selectedProfile().id, dest.host, dest.leaderName); } catch (e) { toast(errText(e), true); return; }
+    toast(`Starte Minecraft – du trittst automatisch der Welt von ${dest.leaderName} bei …`, false, 7000);
+    play();
+  } else play({ name: dest.name || dest.address, address: dest.address });
+}
+
+function lbRender() {
+  const d = lb.data;
+  if (!d) { $('#lob-members').innerHTML = '<p class="muted">Lade …</p>'; return; }
+  const pt = d.party;
+  const me = state.account && state.account.uuid;
+  // Einladungen
+  $('#lob-invites').innerHTML = d.invites.map((x) => `<div class="lob-inv"><img src="https://mc-heads.net/avatar/${esc(x.from)}/28" alt=""><div class="grow"><b>${esc(x.fromName)}</b><span class="muted small">lädt dich ein · ${x.size} in der Party</span></div>
+    <button class="btn small primary" data-lbacc="${esc(x.pid)}">Beitreten</button><button class="btn small ghost" data-lbdec="${esc(x.pid)}">✕</button></div>`).join('');
+  $$('[data-lbacc]').forEach((b) => (b.onclick = () => lbPost('/api/party/accept', { pid: b.dataset.lbacc }, 'Du bist in der Party!')));
+  $$('[data-lbdec]').forEach((b) => (b.onclick = () => lbPost('/api/party/decline', { pid: b.dataset.lbdec })));
+  // Mitglieder
+  const members = pt ? pt.members : [];
+  $('#lob-count').textContent = pt ? `${members.length}/${pt.max}` : '';
+  $('#lob-leave').classList.toggle('hidden', !pt);
+  $('#lob-sub').textContent = pt ? (pt.isLeader ? 'Du leitest die Party.' : `Party von ${(members.find((m) => m.leader) || {}).name || '?'}`) : 'Lade Freunde ein und spielt zusammen.';
+  $('#lob-members').innerHTML = members.map((m) => `<div class="lob-mem"><span class="dot ${m.presence === 'game' ? 'on' : m.online ? 'launcher' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(m.uuid)}/24" alt="">
+    <b class="grow">${m.leader ? '👑 ' : ''}${esc(m.name)}${m.me ? ' <span class="muted small">(du)</span>' : ''}</b>
+    ${pt.isLeader && !m.me ? `<button class="btn small ghost" data-lbpro="${esc(m.uuid)}" title="Zum Leiter machen">👑</button><button class="btn small ghost danger" data-lbkick="${esc(m.uuid)}" title="Rauswerfen">✕</button>` : ''}</div>`).join('')
+    || '<p class="muted small">Du bist in keiner Party. Lade jemanden ein – dann wird automatisch eine erstellt.</p>';
+  $$('[data-lbkick]').forEach((b) => (b.onclick = () => lbPost('/api/party/kick', { uuid: b.dataset.lbkick })));
+  $$('[data-lbpro]').forEach((b) => (b.onclick = () => lbPost('/api/party/promote', { uuid: b.dataset.lbpro })));
+  // Freunde schnell einladen
+  const inParty = new Set(members.map((m) => m.uuid));
+  const fr = lb.friends.filter((f) => !inParty.has(f.uuid)).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)).slice(0, 12);
+  $('#lob-friends').innerHTML = fr.length ? '<span class="muted small">Freunde:</span>' + fr.map((f) => `<button class="lob-fr ${f.online ? 'on' : ''}" data-lbinv="${esc(f.name)}" title="${f.online ? 'Online' : 'Offline'} – einladen"><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/20" alt="">${esc(f.name)} <b>+</b></button>`).join('') : '';
+  $$('[data-lbinv]').forEach((b) => (b.onclick = () => lbPost('/api/party/invite', { target: b.dataset.lbinv }, `${b.dataset.lbinv} eingeladen`)));
+  // Leiter: Server
+  $('#lob-play').classList.toggle('hidden', !(pt && pt.isLeader));
+  const svs = (state.settings && state.settings.servers) || [];
+  $('#lob-servers').innerHTML = svs.map((sv, i) => `<button class="lob-sv" data-lbsv="${i}"><b>${esc(sv.name)}</b><span class="muted small">${esc(sv.address)}</span></button>`).join('');
+  $$('[data-lbsv]').forEach((b) => (b.onclick = () => lbGo(svs[Number(b.dataset.lbsv)])));
+  // Ziel
+  const dest = pt && pt.dest && Date.now() - pt.dest.at < 10 * 60 * 1000 ? pt.dest : null;
+  $('#lob-dest').classList.toggle('hidden', !dest || pt.isLeader);
+  if (dest && !pt.isLeader) {
+    $('#lob-dest').innerHTML = `<span>📍 ${esc(dest.leaderName)} ist ${dest.kind === 'world' ? `in der Welt „${esc(dest.name)}“` : `auf ${esc(dest.name)}`}</span><button class="btn small primary" id="lob-follow">Mitkommen</button>`;
+    $('#lob-follow').onclick = () => lbFollow(dest);
+  }
+  // Emotes
+  $('#lob-emotes').innerHTML = pt ? d.emotes.map((e) => `<button class="lob-em" data-lbem="${esc(e.id)}" title="${esc(e.name)}"><img src="cosm/emote/${esc(e.id)}.png" alt="" onerror="this.remove()"><span>${esc(e.name)}</span></button>`).join('') : '';
+  $$('[data-lbem]').forEach((b) => (b.onclick = () => lbPost('/api/party/emote', { id: b.dataset.lbem })));
+  // Chat
+  const box = $('#lob-chat');
+  const chat = pt ? pt.chat : [];
+  const lastId = chat.length ? chat[chat.length - 1].id : 0;
+  if (box.dataset.pid !== (pt ? pt.id : '') || Number(box.dataset.last || 0) !== lastId) {
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    box.innerHTML = chat.map((c) => c.sys ? `<div class="lob-msg sys">${esc(c.text)}</div>` : `<div class="lob-msg ${c.from === me ? 'mine' : ''}"><b>${esc(c.name)}</b> ${esc(c.text)}</div>`).join('') || '<p class="muted small">Noch keine Nachrichten.</p>';
+    box.dataset.pid = pt ? pt.id : ''; box.dataset.last = lastId;
+    if (stick || true) box.scrollTop = box.scrollHeight;
+  }
+  $('#lob-chat-input').disabled = !pt;
+  lbStage(members);
+}
+
+// 3D-Bühne: bis zu 5 Figuren nebeneinander, du in der Mitte
+function lbStage(members) {
+  const row = $('#lob-row');
+  const meIdx = members.findIndex((m) => m.me);
+  const ordered = [];
+  if (meIdx >= 0) ordered.push(members[meIdx]);
+  members.forEach((m, i) => { if (i !== meIdx) ordered.push(m); });
+  if (!members.length && state.account) ordered.push({ uuid: state.account.uuid, name: state.account.name || 'Du', me: true, leader: false, cosmetics: wornCosmetics(false), emote: null });
+  const shown = ordered.slice(0, LB_SLOTS);
+  // Reihenfolge auf der Buehne: Mitte, links, rechts, weiter links, weiter rechts
+  const place = [2, 1, 3, 0, 4];
+  while (lb.slots.length < LB_SLOTS) {
+    const el = document.createElement('div');
+    el.className = 'lob-fig';
+    el.innerHTML = '<canvas width="210" height="330"></canvas><div class="lob-tag"></div><div class="lob-emo"></div>';
+    row.appendChild(el);
+    lb.slots.push({ el, viewer: null, uuid: null, cos: '', emoteAt: 0, timer: null });
+  }
+  lb.slots.forEach((s, i) => {
+    const m = shown[place.indexOf(i)];
+    s.el.style.order = i;
+    s.el.classList.toggle('empty', !m);
+    if (!m) { s.el.querySelector('.lob-tag').innerHTML = ''; s.el.querySelector('.lob-emo').textContent = ''; return; }
+    s.el.classList.toggle('center', i === 2);
+    s.el.querySelector('.lob-tag').innerHTML = `${m.leader ? '<span class="crown">👑</span>' : ''}${esc(m.name)}`;
+    if (!s.viewer && window.skinview3d) {
+      s.viewer = makeViewer(s.el.querySelector('canvas'), 210, 330);
+      if (s.viewer) { s.viewer.autoRotate = false; s.viewer.controls.enableRotate = true; s.viewer.zoom = 0.78; s.viewer.playerObject.rotation.y = [0.5, 0.25, 0, -0.25, -0.5][i]; }
+    }
+    if (!s.viewer) return;
+    const cosKey = JSON.stringify(m.cosmetics || {});
+    if (s.uuid !== m.uuid) { s.uuid = m.uuid; s.cos = ''; s.emoteAt = 0; lbLoadSkin(s, m); }
+    if (s.cos !== cosKey) { s.cos = cosKey; lbDress(s.viewer, m.cosmetics || {}); }
+    const e = m.emote;
+    if (e && e.at !== s.emoteAt) { s.emoteAt = e.at; lbEmote(s, e.id); }
+  });
+  const more = ordered.length - shown.length;
+  $('#lob-more').innerHTML = more > 0 ? ordered.slice(LB_SLOTS).map((m) => `<img src="https://mc-heads.net/avatar/${esc(m.uuid)}/26" title="${esc(m.name)}" alt="">`).join('') + `<span>+${more}</span>` : '';
+}
+async function lbLoadSkin(s, m) {
+  const v = s.viewer;
+  let sk = null;
+  if (m.me && currentSkin) sk = currentSkin;
+  else sk = await api.skin.of(m.uuid).catch(() => null);
+  if (s.uuid !== m.uuid) return;
+  try { await v.loadSkin(sk && sk.skin ? sk.skin : 'assets/novara-skin.png', { model: sk && sk.slim ? 'slim' : 'default' }); } catch { /* Standard-Skin bleibt */ }
+}
+async function lbDress(v, c) {
+  try {
+    if (c.cape) {
+      const data = await api.cosmetics.cape(c.cape).catch(() => null);
+      const frame = data ? await firstCapeFrame(data) : null;
+      if (frame) await v.loadCape(frame); else v.resetCape();
+    } else v.resetCape();
+  } catch { /* egal */ }
+  if (window.Cosm3D) await Cosm3D.apply(v, c).catch(() => {});
+}
+function lbEmote(s, id) {
+  const v = s.viewer;
+  if (!v || !window.Cosm3D) return;
+  clearTimeout(s.timer);
+  const info = window.GRANIT_EMOTES && window.GRANIT_EMOTES.ALL[id];
+  Cosm3D.resetPose(v);
+  const anim = Cosm3D.emoteAnimation(id);
+  if (!anim) return;
+  v.animation = anim;
+  const tag = s.el.querySelector('.lob-emo');
+  tag.textContent = info ? info.name : '';
+  tag.classList.remove('pop'); void tag.offsetWidth; tag.classList.add('pop');
+  const secs = info ? (info.loop ? 15 : info.seconds + 0.4) : 3;
+  s.timer = setTimeout(() => { Cosm3D.resetPose(v); v.animation = new skinview3d.IdleAnimation(); tag.textContent = ''; }, secs * 1000);
+}
+async function lbPost(path, body, msg) {
+  try {
+    lb.data = await api.granit('POST', path, body || {});
+    if (msg) toast(msg);
+    lbBadge(); lbRender();
+  } catch (e) { toast(errText(e), true); }
+}
+async function lbGo(sv) {
+  if (!sv || !sv.address) return;
+  await lbPost('/api/party/go', { address: sv.address, name: sv.name || sv.address });
+  toast(`Deine Party wird zu ${sv.name || sv.address} eingeladen`);
+  play(sv);
+}
+async function lbLoadFriends() {
+  try { const r = await api.granit('GET', '/api/friends'); lb.friends = r.friends || []; } catch { /* egal */ }
+}
+$('#lob-invite-form').onsubmit = (e) => { e.preventDefault(); const t = $('#lob-invite').value.trim(); if (!t) return; $('#lob-invite').value = ''; lbPost('/api/party/invite', { target: t }, `${t} eingeladen`); };
+$('#lob-go-form').onsubmit = (e) => { e.preventDefault(); const a = $('#lob-go-addr').value.trim(); if (!a) return; lbGo({ name: a, address: a }); };
+$('#lob-chat-form').onsubmit = (e) => { e.preventDefault(); const t = $('#lob-chat-input').value.trim(); if (!t) return; $('#lob-chat-input').value = ''; lbPost('/api/party/chat', { text: t }); };
+$('#lob-leave').onclick = () => guard(async () => { if (await ask('Party wirklich verlassen?', 'Verlassen', 'Party')) lbPost('/api/party/leave'); });
+setInterval(() => { if ($('#page-lobby').classList.contains('active') || !document.hidden) lbLoad(); }, 2500);
+setTimeout(lbLoad, 3000);

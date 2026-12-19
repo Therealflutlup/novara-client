@@ -40,6 +40,7 @@
     <symbol id="i-discord" viewBox="0 0 24 24"><path d="M6 5h4v2h4V5h4v2h2v4h1v7h-3v2h-3v-2H9v2H6v-2H3v-7h1V7h2zm2 7v3h3v-3zm5 0v3h3v-3z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-coin" viewBox="0 0 24 24"><path d="M8 3h8v2h2v2h2v10h-2v2h-2v2H8v-2H6v-2H4V7h2V5h2zm2 4v2H9v6h1v2h4v-2h1V9h-1V7z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 2h12v14H8zM4 6h2v14h12v2H4z" fill="currentColor"/></symbol>
+    <symbol id="i-party" viewBox="0 0 24 24"><path d="M8 4a3 3 0 110 6 3 3 0 010-6zm8 0a3 3 0 110 6 3 3 0 010-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zm12.5 0c0-2-.7-3.8-1.9-5.2.9-.5 2.1-.8 3.4-.8 3.3 0 6 2.7 6 6z" fill="currentColor"/></symbol>
     <symbol id="i-team" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 7h4v4H3zM17 7h4v4h-4zM7 11h10v9H7zM2 13h4v7H2zM18 13h4v7h-4z" fill="currentColor"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><path d="M8 3h8v2h2v5h2v11H4V10h2V5h2zm2 2v5h4V5zm1 9v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v2h3v4h-1v2h-2v1h-2v2h-2v3h3v2H7v-2h3v-3H8v-2H6v-1H4V9H3V5h3zm0 4H5v2h1zm12 0v2h1V7z" fill="currentColor"/></symbol>
@@ -72,6 +73,7 @@
       <div class="nav-ind" id="nav-ind"></div>
       <div class="nav-group">
         <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen</button>
+        <button class="nav" data-page="lobby"><svg><use href="#i-party"/></svg>Lobby <span class="nav-badge hidden" id="party-badge"></span></button>
         <button class="nav" data-page="profiles"><svg><use href="#i-profiles"/></svg>Profile</button>
         <button class="nav" data-page="mods"><svg><use href="#i-mods"/></svg>Mods</button>
         <button class="nav" data-page="packs"><svg><use href="#i-pack"/></svg>Modpacks</button>
@@ -341,6 +343,42 @@
         <div id="pl-belt-custom" class="pl-belt-custom hidden"></div>
       </section>
 
+      <section class="page" id="page-lobby">
+        <div class="lobby">
+          <div class="lob-stage" id="lob-stage">
+            <div class="lob-sky"></div>
+            <div class="lob-floor"></div>
+            <div class="lob-row" id="lob-row"></div>
+            <div class="lob-more" id="lob-more"></div>
+            <div class="lob-top">
+              <div><h1>Lobby</h1><span class="muted small" id="lob-sub">Lade Freunde ein und spielt zusammen.</span></div>
+              <div class="row"><button class="btn" id="lob-leave">Party verlassen</button></div>
+            </div>
+            <div class="lob-dest hidden" id="lob-dest"></div>
+            <div class="lob-emotes" id="lob-emotes"></div>
+          </div>
+          <aside class="lob-side">
+            <div class="card lob-card">
+              <h2>Party <span class="muted small" id="lob-count"></span></h2>
+              <div id="lob-invites"></div>
+              <div id="lob-members" class="lob-members"></div>
+              <form class="row" id="lob-invite-form"><input class="field grow" id="lob-invite" maxlength="16" placeholder="Minecraft-Name einladen" autocomplete="off"><button class="btn primary" type="submit">Einladen</button></form>
+              <div id="lob-friends" class="lob-friends"></div>
+            </div>
+            <div class="card lob-card hidden" id="lob-play">
+              <h2>Mit der Party spielen</h2>
+              <p class="muted small">Du bist der Leiter. Geh auf einen Server – deine Party bekommt eine Einladung mitzukommen. Öffnest du im Spiel eine Welt für Freunde (Granit-Menü → Welt freigeben), werden sie auch eingeladen.</p>
+              <div id="lob-servers" class="lob-servers"></div>
+              <form class="row" id="lob-go-form"><input class="field grow" id="lob-go-addr" placeholder="Server-Adresse, z. B. hypixel.net" autocomplete="off"><button class="btn primary" type="submit">Los</button></form>
+            </div>
+            <div class="card lob-card lob-chatcard">
+              <h2>Party-Chat</h2>
+              <div class="lob-chat" id="lob-chat"></div>
+              <form class="chat-form" id="lob-chat-form"><input class="field grow" id="lob-chat-input" maxlength="200" placeholder="Nachricht an die Party …" autocomplete="off"><button class="btn primary" type="submit">Senden</button></form>
+            </div>
+          </aside>
+        </div>
+      </section>
       <section class="page pad" id="page-donate">
         <div class="donate-hero">
           <svg class="dh-icon"><use href="#i-heart"/></svg>

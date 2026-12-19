@@ -64,6 +64,7 @@ const PRICES = {
   capes: { novara: 0, schachbrett: 0, forest: 300, ocean: 300, sunset: 400, midnight: 400, eis: 500, tarnmuster: 500, gold: 800, kirschbluete: 800, weihnachten: 800, regenbogen: 1000, sternennacht: 1000, feuer: 1200, lava: 1500, blitz: 1500, matrix: 1500, galaxie: 1800, aurora: 2000, puls: 2000, schneefall: 2000, neonschatten: 1500 },
 };
 const VIP_ITEMS = { capes: ['vip'] }; // nur mit VIP
+const TEAM_ITEMS = { capes: ['granitadmin'], wings: ['neonshadow'] }; // nur fuer Teamler
 
 const COLORS = ['', '#E8833A', '#F5B041', '#E5484D', '#FF6BB5', '#B57BFF', '#5B8CFF', '#3DD6F5', '#3DDC84', '#A6E22E', '#FFFFFF', '#8F9098', '#2B2B2B'];
 
@@ -163,7 +164,18 @@ function create(ctx) {
     if (cat === 'icons') { const i = ICONS.find((x) => x.id === id); return !!(i && i.vipOnly); }
     return !!(VIP_ITEMS[cat] && VIP_ITEMS[cat].includes(id));
   }
+  const teamOnly = (cat, id) => !!(TEAM_ITEMS[cat] && TEAM_ITEMS[cat].includes(id));
+  const uuidOf = (u) => u.uuid || Object.keys(data.users).find((k) => data.users[k] === u);
+  /** Team-Sachen sind nur fuer Teamler sichtbar/tragbar – auch wer sie frueher gekauft hat, verliert sie. */
+  function wearFilter(id, w) {
+    const team = !!roleOf(id);
+    if (team) return w;
+    const out = { ...w };
+    for (const [slot, cat] of Object.entries(SLOT_CAT)) if (out[slot] && teamOnly(cat, out[slot])) out[slot] = null;
+    return out;
+  }
   function owns(u, cat, id, uuid) {
+    if (teamOnly(cat, id)) return !!roleOf(uuid || uuidOf(u));
     if (cat === 'icons' && id === 'supporter') return !!u.supporter;
     if (cat === 'emotes') return u.emotes.includes(id);
     if (cat === 'capes' && String(id).startsWith('u-')) return ownsUpload(uuid || u.uuid, id);
@@ -236,7 +248,7 @@ function create(ctx) {
     const pool = [];
     for (const cat of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails']) {
       for (const it of itemsOf(cat, uuid)) {
-        if (it.exclusive || vipOnly(cat, it.id) || owns(u, cat, it.id, uuid)) continue;
+        if (it.exclusive || vipOnly(cat, it.id) || teamOnly(cat, it.id) || owns(u, cat, it.id, uuid)) continue;
         const price = priceOf(cat, it.id);
         if (price > 0 && price <= MYSTERY_COSMETIC_MAX) pool.push({ cat, it, price });
       }
@@ -644,7 +656,7 @@ function create(ctx) {
       const u = user(id);
       const cats = ['emotes', 'capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons'].map((cat) => ({
         id: cat, name: CAT_NAMES[cat],
-        items: itemsOf(cat, id).filter((it) => !it.own).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
+        items: itemsOf(cat, id).filter((it) => !it.own).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), teamOnly: teamOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
       }));
       const r = roleOf(id);
       return send(res, 200, {
@@ -676,6 +688,7 @@ function create(ctx) {
       if (!CAT_NAMES[cat]) return send(res, 400, { error: 'Unbekannte Kategorie' }), true;
       if (!itemsOf(cat, id).some((x) => x.id === item)) return send(res, 404, { error: 'Unbekannter Artikel' }), true;
       if (vipOnly(cat, item)) return send(res, 400, { error: 'Nur mit VIP' }), true;
+      if (teamOnly(cat, item)) return send(res, 400, { error: 'Nur für das Team' }), true;
       if (owns(u, cat, item, id)) return send(res, 400, { error: 'Schon gekauft' }), true;
       const { price, creator } = discounted(u, priceOf(cat, item));
       if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
@@ -697,7 +710,7 @@ function create(ctx) {
         const value = String(b[slot] || '');
         if (value) {
           if (!itemsOf(cat, id).some((x) => x.id === value)) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` }), true;
-          if (!owns(u, cat, value, id)) return send(res, 403, { error: `Noch nicht gekauft – im Shop für ${priceOf(cat, value)} Coins` }), true;
+          if (!owns(u, cat, value, id)) return send(res, 403, { error: teamOnly(cat, value) ? 'Nur für das Granit-Team' : `Noch nicht gekauft – im Shop für ${priceOf(cat, value)} Coins` }), true;
         }
         u[slot] = value || null;
       }
@@ -1005,7 +1018,7 @@ function create(ctx) {
         const what = body.emote !== undefined ? body.emote : body.id;
         if (cat === 'all') {
           for (const e of EMOTES) if (!u.emotes.includes(e.id)) u.emotes.push(e.id);
-          for (const c of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons']) for (const it of itemsOf(c, tid)) if (!u.owned[c].includes(it.id) && !vipOnly(c, it.id)) u.owned[c].push(it.id);
+          for (const c of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons']) for (const it of itemsOf(c, tid)) if (!u.owned[c].includes(it.id) && !vipOnly(c, it.id) && !teamOnly(c, it.id)) u.owned[c].push(it.id);
         } else if (cat === 'emotes') {
           const ids = what === '*' ? EMOTES.map((e) => e.id) : [String(what)];
           for (const e of ids) if (EMOTES.some((x) => x.id === e) && !u.emotes.includes(e)) u.emotes.push(e);
@@ -1058,7 +1071,7 @@ function create(ctx) {
     return false;
   }
 
-  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; }, setPlushOf: (fn) => { plushOf = fn; }, setBeltOf: (fn) => { beltOf = fn; } };
+  return { route, econ, publicInfo, onlineTick, startSession, me, roleOf, vipActive, can, PERMS, ownsUpload, findUser, isOnline, wearFilter, presence, serverOf: (id) => { const x = servers.get(id); return x && Date.now() - x.at < 5 * 60 * 1000 ? x.address : null; }, isBot: isBot, setMeExtra: (fn) => { meExtra = fn; }, setPlushOf: (fn) => { plushOf = fn; }, setBeltOf: (fn) => { beltOf = fn; } };
 }
 
 module.exports = { create, ICONS, PRICES, DAILY, DAILY_EXTRA, VIP_PRICES };

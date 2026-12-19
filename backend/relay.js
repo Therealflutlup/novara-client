@@ -138,11 +138,13 @@ function create({ auth, data, onChange }) {
 
   const friendsOf = (id) => (data.users[id] && Array.isArray(data.users[id].friends) ? data.users[id].friends : []);
   const nameOf = (id) => (data.users[id] && data.users[id].name) || '?';
+  let extraAllow = () => false; // z. B. gleiche Party
+  const mayJoin = (viewer, host) => viewer === host || friendsOf(host).includes(viewer) || !!extraAllow(viewer, host);
 
   function roomFor(viewer, host) {
     const r = rooms.get(host);
     if (!r || r.ws.closed) return null;
-    if (viewer !== host && !friendsOf(host).includes(viewer)) return null;
+    if (!mayJoin(viewer, host)) return null;
     return { world: r.world, version: r.version, since: r.since, players: r.players, desc: r.desc || null, icon: r.icon || null, server: !!r.server };
   }
 
@@ -211,7 +213,7 @@ function create({ auth, data, onChange }) {
       const host = String(url.searchParams.get('host') || '');
       const room = rooms.get(host);
       if (!room || room.ws.closed) { reject(socket, 404, 'Die Welt ist nicht mehr offen'); return true; }
-      if (host !== id && !friendsOf(host).includes(id)) { reject(socket, 403, 'Nur Freunde können beitreten'); return true; }
+      if (!mayJoin(id, host)) { reject(socket, 403, 'Nur Freunde können beitreten'); return true; }
       const ws = accept(req, socket, head);
       if (!ws) return true;
       const cid = crypto.randomBytes(12).toString('hex');
@@ -245,7 +247,7 @@ function create({ auth, data, onChange }) {
     return true;
   }
 
-  return { upgrade, roomFor, rooms, openTcp };
+  return { upgrade, roomFor, rooms, openTcp, setAllow: (fn) => { extraAllow = fn; } };
 }
 
 module.exports = { create, Ws };

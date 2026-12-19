@@ -163,6 +163,7 @@ public class NovaraClient implements ClientModInitializer {
         if (!started) return;
         de.flutlup.novara.util.CombatTracker.tick();
         de.flutlup.novara.social.Platform.tick();
+        de.flutlup.novara.social.PartyJoin.tick(mc.level != null, mc.gui.screen() != null);
         if (mc.level != null && ++standTicks % 20 == 0) de.flutlup.novara.cosmetics.StandManager.tick();
 
         while (menuKey.consumeClick()) {
