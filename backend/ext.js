@@ -11,6 +11,8 @@ const CATALOG = [
     desc: 'Lade Blockbench-Models hoch und setze sie auf Rüstungsständer. Alle Granit-Spieler sehen sie.' },
   { id: 'phone', name: 'Handy-Menü', beta: false, where: 'Spiel',
     desc: 'Die Modul-Auswahl erscheint als Handy in deiner Hand statt als großes Menü.' },
+  { id: 'plus', name: 'Granit+ Kommando-Ansicht', beta: true, where: 'Spiel (Taste G)',
+    desc: 'Per Knopfdruck in die Vogelperspektive wie in Minecraft Dungeons: Bäume fällen, Erze abbauen, Gegner angreifen, ein Haus bauen – einfach anklicken. Nur in Einzelspieler- und Granit-Welten.' },
 ];
 const MAX_MODELS = 20;
 const MAX_QUADS = 6000;

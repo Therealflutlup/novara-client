@@ -201,8 +201,11 @@ public abstract class GranitScreen extends Screen {
             Region r = regions.get(i);
             if (Theme.inside(mx, my, r.x(), r.y(), r.w(), r.h())) { r.run().run(); return true; }
         }
-        return false;
+        return onFreeClick(mx, my, button);
     }
+
+    /** Klick ausserhalb aller Knoepfe (z. B. Granit+ Kommando-Ansicht). */
+    protected boolean onFreeClick(double mx, double my, int button) { return false; }
 
     @Override
     public void onClose() { minecraft.gui.setScreen(parent); }

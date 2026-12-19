@@ -12,6 +12,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
     @Shadow protected abstract void setRotation(float yaw, float pitch);
+    @Shadow protected abstract void setPosition(double x, double y, double z);
+    @Shadow private boolean detached;
+
+    /** Granit+ Kommando-Ansicht: Kamera schwebt schraeg ueber dem Spieler. */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void novara$plus(CallbackInfo ci) {
+        if (!de.flutlup.novara.plus.Commander.active()) return;
+        de.flutlup.novara.plus.Commander.updateCamera(1f);
+        detached = true;
+        setRotation(de.flutlup.novara.plus.Commander.camYaw, de.flutlup.novara.plus.Commander.camPitch);
+        setPosition(de.flutlup.novara.plus.Commander.camX, de.flutlup.novara.plus.Commander.camY, de.flutlup.novara.plus.Commander.camZ);
+    }
 
     @Inject(method = "update", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V", shift = At.Shift.AFTER))

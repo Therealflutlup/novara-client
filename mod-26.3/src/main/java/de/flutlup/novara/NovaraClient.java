@@ -48,6 +48,7 @@ public class NovaraClient implements ClientModInitializer {
     public static KeyMapping freelookKey;
     public static KeyMapping emoteKey;
     public static KeyMapping shopKey;
+    public static KeyMapping plusKey;
 
     private static final Map<Module, Boolean> KEY_STATE = new HashMap<>();
     private static boolean started;
@@ -63,6 +64,7 @@ public class NovaraClient implements ClientModInitializer {
         freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, CATEGORY));
         emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.emotes", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY));
         shopKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.shop", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, CATEGORY));
+        plusKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.novara.plus", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, CATEGORY));
 
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer playerRenderer) {
@@ -175,6 +177,13 @@ public class NovaraClient implements ClientModInitializer {
         while (shopKey.consumeClick()) {
             if (mc.gui.screen() == null) mc.gui.setScreen(new de.flutlup.novara.gui.ShopScreen(null));
         }
+        while (plusKey.consumeClick()) {
+            if (mc.gui.screen() != null || mc.player == null) continue;
+            if (!de.flutlup.novara.social.Granit.ext("plus")) { de.flutlup.novara.plus.GPAdapter.I.say("Granit+ ist eine Erweiterung für VIP & Team – im Launcher unter Erweiterungen einschalten."); continue; }
+            if (!de.flutlup.novara.plus.GPAdapter.I.allowed()) { de.flutlup.novara.plus.GPAdapter.I.say("Granit+ geht nur in Einzelspieler- und Granit-Welten, nicht auf fremden Servern."); continue; }
+            mc.gui.setScreen(new de.flutlup.novara.gui.CommanderScreen());
+        }
+        de.flutlup.novara.plus.Commander.tick();
         de.flutlup.novara.emote.EmoteManager.tick();
 
         // Eigene Tasten der Module
