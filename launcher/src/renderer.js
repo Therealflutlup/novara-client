@@ -60,7 +60,7 @@ function loaderName(p) { return p.loader === 'fabric' ? 'Fabric' : p.loader === 
 document.addEventListener('error', (e) => {
   const t = e.target;
   if (t && t.tagName === 'IMG' && t.dataset.fallback) { t.outerHTML = `<svg style="color:var(--muted)"><use href="#${t.dataset.fallback}"/></svg>`; return; }
-  if (t && t.tagName === 'IMG' && !t.src.endsWith('icon.png')) t.src = 'icon.png';
+  if (t && t.tagName === 'IMG' && !/icon(-xmas)?\.png$/.test(t.src)) t.src = 'icon.png';
 }, true);
 
 // ---------------- Animationen ----------------
@@ -2008,9 +2008,16 @@ function renderLeaders() {
 (() => {
   const d = new Date();
   if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
-  const img = document.querySelector('.brand img');
-  if (img) img.src = 'icon-xmas.png';
   document.documentElement.classList.add('xmas');
+  // Alle Granit-Logos in der App bekommen die Weihnachts-Variante
+  const swap = (root) => root.querySelectorAll && root.querySelectorAll('img').forEach((im) => {
+    if (im.getAttribute('src') === 'icon.png') im.setAttribute('src', 'icon-xmas.png');
+  });
+  swap(document);
+  new MutationObserver((ms) => ms.forEach((mu) => {
+    if (mu.type === 'attributes') { if (mu.target.getAttribute('src') === 'icon.png') mu.target.setAttribute('src', 'icon-xmas.png'); }
+    else mu.addedNodes.forEach((nd) => { if (nd.nodeType === 1) { if (nd.tagName === 'IMG') swap(nd.parentNode || nd); else swap(nd); } });
+  })).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 })();
 
 

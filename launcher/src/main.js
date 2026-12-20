@@ -141,7 +141,7 @@ function iconDataUrl() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 720, minWidth: 960, minHeight: 600, frame: false, backgroundColor: '#0b0b10',
-    icon: path.join(__dirname, ICON_FILE),
+    icon: path.join(__dirname, 'icon.png'), // Windows-Symbol bleibt immer das normale Logo
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
