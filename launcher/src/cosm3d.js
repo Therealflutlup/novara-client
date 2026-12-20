@@ -203,7 +203,8 @@
    * Cosmetics an einen Viewer haengen. sel = { hat, wings, pet, aura, trail, hatColor, wingsColor }
    * Ein erneuter Aufruf ersetzt alles.
    */
-  async function apply(v, sel) {
+  async function apply(v, sel, opts) {
+    opts = opts || {};
     if (!v || !window.GRANIT_MODELS) return;
     let st = states.get(v);
     if (!st) { st = { objects: [], particles: [], wings: [], t: 0, token: 0 }; states.set(v, st); startLoop(v, st); }
@@ -248,6 +249,12 @@
       if (m) {
         const flying = FLYING.has(sel.pet);
         m.userData.base = flying ? { x: -15, y: -8, z: 4 } : { x: -14, y: -16, z: 4 };
+        // enge Ansichten (Lobby): Haustier naeher an die Figur und etwas kleiner, damit nichts abgeschnitten wird
+        if (opts.pet) {
+          const p = opts.pet;
+          m.userData.base = { x: flying ? p.x - 1 : p.x, y: flying ? -8 : p.y, z: p.z };
+          if (p.scale) m.scale.multiplyScalar(p.scale);
+        }
         m.userData.flying = flying;
         v.playerObject.add(m);
         st.objects.push(m);

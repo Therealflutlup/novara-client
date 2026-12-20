@@ -2958,7 +2958,8 @@ async function lbDress(v, c) {
       if (frame) await v.loadCape(frame); else v.resetCape();
     } else v.resetCape();
   } catch { /* egal */ }
-  if (window.Cosm3D) await Cosm3D.apply(v, c).catch(() => {});
+  // Lobby-Figuren sind schmal: Haustier naeher ran, sonst wird es am Rand abgeschnitten
+  if (window.Cosm3D) await Cosm3D.apply(v, c, { pet: { x: -9, y: -16, z: 3, scale: 0.8 } }).catch(() => {});
 }
 function lbEmote(s, id) {
   const v = s.viewer;
