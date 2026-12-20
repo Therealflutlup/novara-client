@@ -92,7 +92,7 @@ function setup({ client, GUILD_ID, state, saveState }) {
     if (newS.channelId && newS.channelId === V.waitId && oldS.channelId !== V.waitId && !member.user.bot) {
       const g = newS.guild;
       const log = (V.logId && g.channels.cache.get(V.logId))
-        || g.channels.cache.find((c) => c.type === ChannelType.GuildText && ['support-log', 'team', 'team-chat', 'support'].includes(c.name));
+        || g.channels.cache.find((c) => c.type === ChannelType.GuildText && ['support-log', 'team', 'team-chat', 'support', 'team-intern'].includes(c.name.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase()));
       const role = V.supportRole && g.roles.cache.get(V.supportRole) || g.roles.cache.find((r) => r.name === 'Supporter');
       if (!log) console.warn('[voice] Kein Kanal für Sprach-Support-Anfragen – /voice-setup nochmal ausführen');
       else {

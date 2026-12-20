@@ -69,9 +69,11 @@ function create(ctx) {
       const team = !!G.roleOf(id);
       const did = discordOf(id);
       const mineOf = (t) => t.owner === id || (did && t.discordId === did);
+      // Team sieht ein Ticket erst, wenn die KI-Zusammenfassung da ist (spaetestens nach 10 Minuten, falls der Bot aus ist)
+      const teamReady = (t) => !!t.summary || t.status !== 'open' || Date.now() - (t.createdAt || 0) > 10 * 60 * 1000;
       if (M === 'GET' && p === '/api/tickets') {
         const all = url.searchParams.get('all') === '1' && team;
-        const list = Object.values(T).filter((t) => alive(t) && (all || mineOf(t))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)
+        const list = Object.values(T).filter((t) => alive(t) && (mineOf(t) || (all && teamReady(t)))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)
           .map((t) => { const v = viewFor(t, id); v.messages = v.messages.slice(-1); return v; });
         return send(res, 200, { tickets: list, topics: TOPICS, priorities: PRIOS, team }), true;
       }
@@ -89,6 +91,7 @@ function create(ctx) {
       if (!m || !T[m[1]] || !alive(T[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' }), true;
       const t = T[m[1]];
       if (!mineOf(t) && !team) return send(res, 403, { error: 'Nicht dein Ticket' }), true;
+      if (!mineOf(t) && !teamReady(t)) return send(res, 404, { error: 'Ticket nicht gefunden' }), true;
       if (M === 'GET' && !m[2]) return send(res, 200, { ticket: viewFor(t, id) }), true;
       if (M === 'POST' && m[3] === 'message') {
         const b = await readBody(req).catch(() => ({}));

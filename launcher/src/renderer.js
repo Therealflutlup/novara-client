@@ -1311,7 +1311,6 @@ function fillSettings() {
   $('#set-autoUpdate').checked = s.autoUpdate !== false;
   $('#set-discordRpc').checked = s.discordRpc !== false;
   renderDiscord();
-  $('#set-adminKey').value = s.adminKey || '';
   $('#accent-swatches').innerHTML = ACCENTS.map((a) =>
     `<button class="swatch ${a === s.accent ? 'active' : ''}" data-a="${a}" style="background:${a}"></button>`).join('')
     + `<input type="color" id="accent-custom" value="${esc(s.accent)}" title="Eigene Farbe">`;
@@ -1336,7 +1335,6 @@ async function saveSettingsFromForm() {
   s.showSnapshots = $('#set-showSnapshots').checked;
   s.autoUpdate = $('#set-autoUpdate').checked;
   s.discordRpc = $('#set-discordRpc').checked;
-  s.adminKey = $('#set-adminKey').value.trim();
   state.settings = await api.saveSettings(s);
 }
 ['#set-startMode', '#set-afterLaunch', '#set-defaultRam', '#set-width', '#set-height', '#set-fullscreen', '#set-showSnapshots', '#set-autoUpdate']
@@ -1548,11 +1546,6 @@ async function checkAdmin() {
   $('#nav-admin').classList.toggle('hidden', !ok);
   return ok;
 }
-$('#set-adminKey').addEventListener('change', async () => {
-  await saveSettingsFromForm();
-  const ok = await checkAdmin();
-  if (state.settings.adminKey) toast(ok ? 'Admin-Schlüssel gültig – „Team“ ist jetzt links in der Leiste' : 'Admin-Schlüssel ist falsch', !ok);
-});
 
 $$('#team-tabs .tab').forEach((t) => t.addEventListener('click', () => {
   teamTab = t.dataset.ttab;

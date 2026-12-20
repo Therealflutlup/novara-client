@@ -65,7 +65,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
     const roleId = state.levelRoles[x.level];
     const role = roleId && msg.guild.roles.cache.get(roleId);
     if (role && msg.member) msg.member.roles.add(role).catch(() => {});
-    const ch = msg.guild.channels.cache.find((c) => c.type === ChannelType.GuildText && ['level', 'level-ups', 'levels'].includes(c.name)) || msg.channel;
+    const ch = msg.guild.channels.cache.find((c) => c.type === ChannelType.GuildText && ['level', 'level-ups', 'levels'].includes(c.name.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase())) || msg.channel;
     ch.send({ content: `🎉 ${msg.author} ist jetzt **Level ${x.level}**!${role ? ` Neue Rolle: ${role}` : ''}`, allowedMentions: { users: [msg.author.id] } }).catch(() => {});
   }
   const rankOf = (id) => Object.entries(state.xp).sort((a, b) => b[1].level - a[1].level || b[1].xp - a[1].xp).findIndex(([k]) => k === id) + 1;
@@ -123,7 +123,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
         const x = state.xp[u.id] || { xp: 0, level: 0 };
         const n = need(x.level);
         await it.reply({ embeds: [new EmbedBuilder().setColor(ORANGE).setAuthor({ name: u.username, iconURL: u.displayAvatarURL() })
-          .setTitle(`Level ${x.level}`).setDescription(`${bar(x.xp, n)}  ${x.xp} / ${n} XP\nPlatz **#${rankOf(u.id) || '–'}** auf dem Server`)] });
+          .setTitle(`⭐ Level ${x.level}`).setDescription(`${bar(x.xp, n)}  ${x.xp} / ${n} XP\n🏅 Platz **#${rankOf(u.id) || '–'}** auf dem Server`)] });
         return true;
       }
       if (c === 'top') {
@@ -136,7 +136,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
       if (c === 'coins') {
         const u = it.options.getUser('nutzer') || it.user;
         const r = await botApi('GET', `/api/bot/user?discordId=${u.id}`).catch(() => null);
-        if (!r) return it.reply({ content: 'Der Granit-Dienst ist gerade nicht erreichbar.', ephemeral: true }), true;
+        if (!r) return it.reply({ content: '⚠️ Der Granit-Dienst ist gerade nicht erreichbar.', ephemeral: true }), true;
         if (!r.linked) return it.reply({ content: u.id === it.user.id ? 'Dein Discord ist noch nicht mit Granit verknüpft – nutze **/verify**.' : `${u.username} hat sein Konto noch nicht verknüpft.`, ephemeral: true }), true;
         await it.reply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`${r.supporter ? '♥ ' : ''}${r.name}`).setThumbnail(`https://mc-heads.net/avatar/${r.uuid}/64`)
           .addFields({ name: 'Coins', value: `● ${r.coins.toLocaleString('de-DE')}`, inline: true },
@@ -147,7 +147,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
       if (c === 'gewinnspiel') {
         const g = { channel: it.channel.id, prize: it.options.getString('preis'), end: Date.now() + it.options.getInteger('minuten') * 60000,
           winners: it.options.getInteger('gewinner') || 1, entries: [], host: it.user.id, hostName: it.member.displayName, done: false };
-        await it.reply({ content: 'Gewinnspiel gestartet!', ephemeral: true });
+        await it.reply({ content: '🎁 Gewinnspiel gestartet!', ephemeral: true });
         const m = await it.channel.send({ embeds: [gwEmbed(g, false)], components: [gwRow('x', false)] });
         state.giveaways[m.id] = g; saveState();
         await m.edit({ components: [gwRow(m.id, false)] });
@@ -155,8 +155,8 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
       }
       if (c === 'umfrage') {
         const opts = it.options.getString('antworten').split(';').map((s) => s.trim()).filter(Boolean).slice(0, 5);
-        if (opts.length < 2) return it.reply({ content: 'Mindestens 2 Antworten, mit ; getrennt.', ephemeral: true }), true;
-        await it.reply({ content: 'Umfrage gestartet!', ephemeral: true });
+        if (opts.length < 2) return it.reply({ content: '✏️ Mindestens 2 Antworten, mit ; getrennt.', ephemeral: true }), true;
+        await it.reply({ content: '📊 Umfrage gestartet!', ephemeral: true });
         const tmp = 'tmp' + Date.now();
         state.polls[tmp] = { q: it.options.getString('frage'), opts, votes: {}, by: it.member.displayName };
         const m = await it.channel.send(pollView(tmp));
@@ -173,7 +173,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
         await it.channel.send({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(it.options.getString('titel') || '🎭 Rollen auswählen')
           .setDescription('Wähl im Menü, welche Rollen du haben möchtest. Abwählen entfernt sie wieder.\n\n' + roles.map((r) => `• ${r}`).join('\n'))],
         components: [new ActionRowBuilder().addComponents(menu)], allowedMentions: { parse: [] } });
-        await it.reply({ content: 'Rollen-Menü gepostet.', ephemeral: true });
+        await it.reply({ content: '🎭 Rollen-Menü gepostet.', ephemeral: true });
         return true;
       }
       if (c === 'clear') {
@@ -188,7 +188,7 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
       if (c === 'level-rolle') {
         const lvl = it.options.getInteger('level'), r = it.options.getRole('rolle');
         state.levelRoles[lvl] = r.id; saveState();
-        await it.reply({ content: `Ab Level **${lvl}** gibt es jetzt ${r}.`, ephemeral: true, allowedMentions: { parse: [] } });
+        await it.reply({ content: `⭐ Ab Level **${lvl}** gibt es jetzt ${r}.`, ephemeral: true, allowedMentions: { parse: [] } });
         return true;
       }
       return false;
@@ -196,17 +196,17 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
     if (it.isButton() && it.customId.startsWith('gw:join:')) {
       const id = it.message.id;
       const g = state.giveaways[id];
-      if (!g || g.done) return it.reply({ content: 'Das Gewinnspiel ist vorbei.', ephemeral: true }), true;
+      if (!g || g.done) return it.reply({ content: '⏰ Das Gewinnspiel ist vorbei.', ephemeral: true }), true;
       const i = g.entries.indexOf(it.user.id);
       if (i >= 0) g.entries.splice(i, 1); else g.entries.push(it.user.id);
       saveState();
       await it.update({ embeds: [gwEmbed(g, false)] });
-      await it.followUp({ content: i >= 0 ? 'Du machst nicht mehr mit.' : '🎉 Du bist dabei! Viel Glück.', ephemeral: true });
+      await it.followUp({ content: i >= 0 ? '👋 Du machst nicht mehr mit.' : '🎉 Du bist dabei! Viel Glück.', ephemeral: true });
       return true;
     }
     if (it.isButton() && it.customId.startsWith('pl:vote:')) {
       const p = state.polls[it.message.id];
-      if (!p) return it.reply({ content: 'Diese Umfrage gibt es nicht mehr.', ephemeral: true }), true;
+      if (!p) return it.reply({ content: '🗑️ Diese Umfrage gibt es nicht mehr.', ephemeral: true }), true;
       const idx = Number(it.customId.split(':')[2]);
       if (p.votes[it.user.id] === idx) delete p.votes[it.user.id]; else p.votes[it.user.id] = idx;
       dirty = true;
@@ -221,8 +221,8 @@ function setup({ client, GUILD_ID, state, saveState, botApi }) {
       try {
         if (add.length) await it.member.roles.add(add);
         if (rem.length) await it.member.roles.remove(rem);
-        await it.reply({ content: add.length || rem.length ? `Erledigt: ${add.map((r) => `+<@&${r}>`).concat(rem.map((r) => `−<@&${r}>`)).join(' ')}` : 'Nichts geändert.', ephemeral: true, allowedMentions: { parse: [] } });
-      } catch { await it.reply({ content: 'Das ging nicht – fehlt dem Bot „Rollen verwalten“?', ephemeral: true }); }
+        await it.reply({ content: add.length || rem.length ? `✅ Erledigt: ${add.map((r) => `+<@&${r}>`).concat(rem.map((r) => `−<@&${r}>`)).join(' ')}` : 'Nichts geändert.', ephemeral: true, allowedMentions: { parse: [] } });
+      } catch { await it.reply({ content: '❌ Das ging nicht – fehlt dem Bot „Rollen verwalten“?', ephemeral: true }); }
       return true;
     }
     return false;

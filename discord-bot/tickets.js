@@ -83,15 +83,16 @@ oder
   // ---------- Kanal ----------
   async function ensureCategory(g) {
     await g.channels.fetch();
-    let cat = g.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === 'tickets');
+    let cat = g.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase() === 'tickets');
     if (!cat) {
       const team = g.roles.cache.find((r) => r.name === 'Team');
-      cat = await g.channels.create({ name: 'Tickets', type: ChannelType.GuildCategory, permissionOverwrites: [
+      cat = await g.channels.create({ name: '🎫 Tickets', type: ChannelType.GuildCategory, permissionOverwrites: [
         { id: g.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
         ...(team ? [{ id: team.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : []),
         { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ReadMessageHistory] },
       ] });
     }
+    if (cat.name === 'Tickets') await cat.setName('🎫 Tickets').catch(() => {});
     return cat;
   }
   function topicRole(g, topic) {
@@ -108,8 +109,13 @@ oder
       { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.EmbedLinks] },
     ];
     const team = g.roles.cache.find((r) => r.name === 'Team');
-    if (team) perms.push({ id: team.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
-    if (role && (!team || role.id !== team.id)) perms.push({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+    // Das Team sieht den Kanal erst, wenn die KI-Zusammenfassung fertig ist (siehe revealToTeam)
+    const ready = !!t.summary || ts(t.id).phase !== 'interview';
+    const teamPerm = (rid) => ready
+      ? { id: rid, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
+      : { id: rid, deny: [PermissionFlagsBits.ViewChannel] };
+    if (team) perms.push(teamPerm(team.id));
+    if (role && (!team || role.id !== team.id)) perms.push(teamPerm(role.id));
     let member = null;
     if (t.discordId) member = await g.members.fetch(t.discordId).catch(() => null);
     if (member) perms.push({ id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] });
@@ -121,16 +127,27 @@ oder
       content: member ? `${member}` : undefined,
       embeds: [new EmbedBuilder().setColor(PRIO_COLOR[t.priority] || ORANGE).setTitle(`${TOPICS[t.topic].emoji} Ticket #${t.number} – ${TOPICS[t.topic].name}`)
         .setDescription(`${member ? 'Danke für dein Ticket!' : `Ticket von **${t.ownerName}** aus dem Granit Launcher.`} Ich stelle dir kurz ein paar Fragen, damit das Team direkt Bescheid weiß.\nDu kannst hier ${t.source === 'launcher' ? 'oder im Launcher unter **Support** ' : ''}antworten.`)
-        .addFields({ name: 'Priorität', value: PRIOS[t.priority], inline: true }, { name: 'Von', value: t.ownerName, inline: true }, { name: 'Über', value: t.source === 'launcher' ? 'Launcher' : 'Discord', inline: true })],
+        .addFields({ name: '⚡ Priorität', value: PRIOS[t.priority], inline: true }, { name: '👤 Von', value: t.ownerName, inline: true }, { name: '📍 Über', value: t.source === 'launcher' ? 'Launcher' : 'Discord', inline: true })],
       components: [ticketButtons(t.id, false)],
     });
     return ch;
   }
+  /** Ticket-Kanal fuer das Team (und die Themen-Rolle) freigeben. */
+  async function revealToTeam(ch, t) {
+    const g = guild();
+    const ids = new Set();
+    const team = g.roles.cache.find((r) => r.name === 'Team');
+    if (team) ids.add(team.id);
+    const role = topicRole(g, t.topic);
+    if (role) ids.add(role.id);
+    for (const rid of ids) await ch.permissionOverwrites.edit(rid, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true }).catch(() => {});
+  }
+
   function ticketButtons(id, closed) {
     return new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`tk:claim:${id}`).setLabel('Übernehmen').setStyle(ButtonStyle.Primary).setDisabled(closed),
-      closed ? new ButtonBuilder().setCustomId(`tk:reopen:${id}`).setLabel('Wieder öffnen').setStyle(ButtonStyle.Secondary)
-        : new ButtonBuilder().setCustomId(`tk:close:${id}`).setLabel('Schließen').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`tk:claim:${id}`).setLabel('Übernehmen').setEmoji('✋').setStyle(ButtonStyle.Primary).setDisabled(closed),
+      closed ? new ButtonBuilder().setCustomId(`tk:reopen:${id}`).setLabel('Wieder öffnen').setEmoji('🔓').setStyle(ButtonStyle.Secondary)
+        : new ButtonBuilder().setCustomId(`tk:close:${id}`).setLabel('Schließen').setEmoji('🔒').setStyle(ButtonStyle.Danger),
       new ButtonBuilder().setCustomId(`tk:delete:${id}`).setLabel('Löschen').setEmoji('🗑️').setStyle(ButtonStyle.Secondary));
   }
   async function channelOf(t) {
@@ -218,7 +235,7 @@ oder
       try { out = await askAi(t); } catch (e) { console.error('[ticket] Groq:', e.message); out = { done: true, subject: t.subject, summary: '(KI nicht erreichbar – bitte den Verlauf lesen)' }; }
       if (!out.done) {
         st.asked++;
-        const msg = await ch.send({ embeds: [new EmbedBuilder().setColor(ORANGE).setAuthor({ name: 'Granit Support-Assistent' }).setDescription(String(out.question).slice(0, 1000))] });
+        const msg = await ch.send({ embeds: [new EmbedBuilder().setColor(ORANGE).setAuthor({ name: '🤖 Granit Support-Assistent' }).setDescription(String(out.question).slice(0, 1000))] });
         await botApi('POST', `/api/bot/tickets/${t.id}/message`, { kind: 'bot', name: 'Granit-Assistent', text: String(out.question).slice(0, 1000), discordMsg: msg.id });
         const latest = await botApi('GET', `/api/bot/tickets?since=${t.rev}`).catch(() => null);
         if (latest) for (const x of latest.tickets) if (x.id === t.id) st.last = Math.max(st.last, ...x.messages.map((m) => m.id));
@@ -227,6 +244,7 @@ oder
         const summary = String(out.summary || '').slice(0, 1500) || '-';
         const subject = String(out.subject || t.subject).slice(0, 80);
         await botApi('POST', `/api/bot/tickets/${t.id}/summary`, { summary, subject });
+        await revealToTeam(ch, t);
         const g = guild();
         const role = topicRole(g, t.topic);
         const prio = PRIOS[out.priority] ? out.priority : t.priority;
@@ -235,11 +253,11 @@ oder
           allowedMentions: { roles: role ? [role.id] : [] },
           embeds: [new EmbedBuilder().setColor(PRIO_COLOR[t.priority] || ORANGE).setTitle(`📋 Zusammenfassung – ${subject}`)
             .setDescription(summary)
-            .addFields({ name: 'Thema', value: TOPICS[t.topic].name, inline: true }, { name: 'Priorität', value: PRIOS[t.priority], inline: true }, { name: 'Spieler', value: t.ownerName, inline: true })
+            .addFields({ name: '🏷️ Thema', value: TOPICS[t.topic].name, inline: true }, { name: '⚡ Priorität', value: PRIOS[t.priority], inline: true }, { name: '👤 Spieler', value: t.ownerName, inline: true })
             .setFooter({ text: 'Erstellt vom Granit Support-Assistenten · Das Team meldet sich hier.' })],
           components: [ticketButtons(t.id, false)],
         });
-        const done = 'Danke! Ich habe alles zusammengefasst – das Team meldet sich hier bei dir.';
+        const done = '✅ Danke! Ich habe alles zusammengefasst – das Team meldet sich hier bei dir. 🙌';
         const m2 = await ch.send(done);
         await botApi('POST', `/api/bot/tickets/${t.id}/message`, { kind: 'bot', name: 'Granit-Assistent', text: done, discordMsg: m2.id });
       }
@@ -291,7 +309,7 @@ oder
           .addOptions(Object.entries(TOPICS).map(([k, t]) => ({ label: t.name, value: k, emoji: t.emoji })))),
         new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('tk:prio').setPlaceholder('Priorität wählen (Standard: Normal)')
           .addOptions(Object.entries(PRIOS).map(([k, n]) => ({ label: n, value: k })))),
-        new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tk:create').setLabel('Ticket öffnen').setStyle(ButtonStyle.Success)),
+        new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tk:create').setLabel('Ticket öffnen').setEmoji('🎫').setStyle(ButtonStyle.Success)),
       ],
     };
   }

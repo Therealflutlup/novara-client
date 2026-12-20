@@ -109,12 +109,40 @@ const LAYOUT = [
   { category: 'Sprache', channels: [{ name: 'Talk 1', voice: true }, { name: 'Talk 2', voice: true }, { name: 'Spielen', voice: true }] },
 ];
 
+// Emojis vor Kanal- und Kategorienamen (z. B. "👋・willkommen"); gesucht wird immer ohne Emoji
+const CH_EMOJI = {
+  willkommen: '👋', regeln: '📜', 'ankündigungen': '📢', download: '⬇️', verifizieren: '✅',
+  chat: '💬', 'mitspieler-suche': '🤝', screenshots: '📸', clips: '🎬', 'rüstungsständer': '🛡️',
+  support: '🎫', hilfe: '❓', 'fehler-melden': '🐛', 'vorschläge': '💡',
+  'creator-codes': '🏷️', 'creator-chat': '🎥', 'team-intern': '🔒',
+  'Talk 1': '🔊', 'Talk 2': '🔊', Spielen: '🎮',
+};
+const CAT_EMOJI = { Info: '📌', Community: '🌍', Hilfe: '🆘', Creator: '⭐', Team: '🛠️', Sprache: '🎙️' };
+const bare = (n) => String(n || '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+const fancy = (n, voice) => (CH_EMOJI[n] ? `${CH_EMOJI[n]}${voice ? ' ' : '・'}${n}` : n);
+const fancyCat = (n) => (CAT_EMOJI[n] ? `${CAT_EMOJI[n]} ${n}` : n);
+const findText = (guild, name) => guild.channels.cache.find((c) => c.type === ChannelType.GuildText && bare(c.name) === bare(name));
+
+/** Vorhandene Kanaele/Kategorien einmalig mit Emoji versehen. */
+async function decorate(guild) {
+  await guild.channels.fetch();
+  for (const group of LAYOUT) {
+    const cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && bare(c.name) === bare(group.category));
+    if (cat && cat.name === group.category) await cat.setName(fancyCat(group.category)).catch(() => {});
+    for (const ch of group.channels) {
+      const type = ch.voice ? ChannelType.GuildVoice : ChannelType.GuildText;
+      const c = guild.channels.cache.find((x) => x.type === type && bare(x.name) === bare(ch.name));
+      if (c && c.name === ch.name && CH_EMOJI[ch.name]) await c.setName(fancy(ch.name, ch.voice)).catch(() => {});
+    }
+  }
+}
+
 const RULES = [
-  'Sei freundlich. Keine Beleidigungen, kein Mobbing, kein Spam.',
-  'Keine Cheats, Hacks oder geknackte Accounts – weder hier noch auf Servern.',
-  'Werbung für andere Clients oder Server nur nach Absprache mit dem Team.',
-  'Fehler bitte in #fehler-melden mit Version und Beschreibung.',
-  'Das Team hat das letzte Wort.',
+  '🤝 Sei freundlich. Keine Beleidigungen, kein Mobbing, kein Spam.',
+  '🚫 Keine Cheats, Hacks oder geknackte Accounts – weder hier noch auf Servern.',
+  '📣 Werbung für andere Clients oder Server nur nach Absprache mit dem Team.',
+  '🐛 Fehler bitte in #fehler-melden mit Version und Beschreibung.',
+  '👑 Das Team hat das letzte Wort.',
 ];
 
 async function setupGuild(guild) {
@@ -134,45 +162,45 @@ async function setupGuild(guild) {
   await guild.channels.fetch();
   const everyone = guild.roles.everyone;
   for (const group of LAYOUT) {
-    let cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === group.category.toLowerCase());
+    let cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && bare(c.name) === bare(group.category));
     const catPerms = group.category === 'Team' ? [{ id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: roles.Team.id, allow: [PermissionFlagsBits.ViewChannel] }] : [];
-    if (!cat) { cat = await guild.channels.create({ name: group.category, type: ChannelType.GuildCategory, permissionOverwrites: catPerms }); log.push(`Kategorie ${group.category}`); }
+    if (!cat) { cat = await guild.channels.create({ name: fancyCat(group.category), type: ChannelType.GuildCategory, permissionOverwrites: catPerms }); log.push(`Kategorie ${group.category}`); }
     for (const ch of group.channels) {
       const type = ch.voice ? ChannelType.GuildVoice : ChannelType.GuildText;
-      if (guild.channels.cache.find((c) => c.name === ch.name && c.type === type)) continue;
+      if (guild.channels.cache.find((c) => bare(c.name) === bare(ch.name) && c.type === type)) continue;
       const perms = [];
       if (ch.readOnly) perms.push({ id: everyone.id, deny: [PermissionFlagsBits.SendMessages] }, { id: roles.Team.id, allow: [PermissionFlagsBits.SendMessages] });
       if (ch.roles) {
         perms.push({ id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] });
         for (const rn of ch.roles) perms.push({ id: roles[rn].id, allow: [PermissionFlagsBits.ViewChannel] });
       }
-      await guild.channels.create({ name: ch.name, type, parent: cat.id, topic: ch.topic, permissionOverwrites: perms.length ? perms : undefined });
+      await guild.channels.create({ name: fancy(ch.name, ch.voice), type, parent: cat.id, topic: ch.topic, permissionOverwrites: perms.length ? perms : undefined });
       log.push(`#${ch.name}`);
     }
   }
   // Begrüßung, Regeln, Download – nur einmal posten
   const post = async (name, payload) => {
-    const ch = guild.channels.cache.find((c) => c.name === name && c.type === ChannelType.GuildText);
+    const ch = findText(guild, name);
     if (!ch) return;
     const msgs = await ch.messages.fetch({ limit: 10 }).catch(() => null);
     if (msgs && msgs.some((m) => m.author.id === guild.client.user.id)) return;
     await ch.send(payload);
   };
-  await post('regeln', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Regeln').setDescription(RULES.map((r, i) => `**${i + 1}.** ${r}`).join('\n'))] });
-  await post('download', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Granit Client')
-    .setDescription('Launcher für Windows mit Granit für 1.21.4, 1.21.11 und 26.3 – Module, Cosmetics, Emotes, Freunde und Welten teilen.')],
+  await post('regeln', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('📜 Regeln').setDescription(RULES.map((r, i) => `**${i + 1}.** ${r}`).join('\n'))] });
+  await post('download', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('⬇️ Granit Client')
+    .setDescription('🪨 Launcher für Windows mit Granit für 1.21.4, 1.21.11 und 26.3 – Module, Cosmetics, Emotes, Freunde und Welten teilen.')],
   components: [linkRow()] });
-  await post('verifizieren', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Discord mit Granit verknüpfen')
-    .setDescription('1. Schreib hier **/verify** – du bekommst einen Code, den nur du siehst.\n2. Öffne den Granit Launcher → **Einstellungen → Discord** und gib den Code ein.\n3. Fertig: Du bekommst automatisch deine Rollen (VIP, Creator, Team …).')] });
-  await post('willkommen', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Willkommen bei Granit')
-    .setDescription(`Hol dir den Launcher auf ${WEBSITE}, lies kurz #regeln und schau in #chat vorbei.`)], components: [linkRow()] });
+  await post('verifizieren', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('🔗 Discord mit Granit verknüpfen')
+    .setDescription('1️⃣ Schreib hier **/verify** – du bekommst einen Code, den nur du siehst.\n2️⃣ Öffne den Granit Launcher → **Einstellungen → Discord** und gib den Code ein.\n3️⃣ Fertig 🎉 Du bekommst automatisch deine Rollen (VIP, Creator, Team …).')] });
+  await post('willkommen', { embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('👋 Willkommen bei Granit')
+    .setDescription(`⬇️ Hol dir den Launcher auf ${WEBSITE}\n📜 Lies kurz die Regeln\n💬 Und dann sag Hallo im Chat!`)], components: [linkRow()] });
   return log;
 }
 
 function linkRow() {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zur Website').setURL(WEBSITE),
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('TikTok').setURL(TIKTOK));
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zur Website').setEmoji('🌐').setURL(WEBSITE),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('TikTok').setEmoji('🎵').setURL(TIKTOK));
 }
 
 // ---------- Befehle ----------
@@ -209,6 +237,7 @@ client.once('clientReady', async () => {
   seasonAvatar();
   if (!botKey()) console.warn('[bot] Kein Bot-Schlüssel gefunden – /verify geht erst nach dem Backend-Update (setup.sh)');
   setTimeout(syncAll, 5000);
+  setTimeout(() => { const g = client.guilds.cache.get(GUILD_ID); if (g) decorate(g).catch((e) => console.error('[bot] Emojis:', e.message)); }, 10000);
   setTimeout(() => VOICE.cleanup().catch(() => {}), 8000);
   setTimeout(() => RADIO.onReady().catch(() => {}), 5000);
   setInterval(discordActions, 5000);
@@ -229,8 +258,8 @@ client.on('interactionCreate', async (it) => {
       const n = await backend('/api/news').then((d) => d.online).catch(() => null);
       return it.reply(n === null ? 'Der Granit-Dienst ist gerade nicht erreichbar.' : `Gerade ${n === 1 ? 'ist **1** Spieler' : `sind **${n}** Spieler`} mit Granit online (Spiel oder Launcher).`);
     }
-    if (it.commandName === 'tiktok') return it.reply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('Granit auf TikTok').setDescription(`Folg uns für neue Features, Cosmetics und Gewinnspiele: **@granitclient**\n${TIKTOK}`)], components: [linkRow()] });
-    if (it.commandName === 'download') return it.reply({ content: `Den Launcher gibt es auf ${WEBSITE}`, components: [linkRow()] });
+    if (it.commandName === 'tiktok') return it.reply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle('🎵 Granit auf TikTok').setDescription(`Folg uns für neue Features, Cosmetics und Gewinnspiele: **@granitclient**\n${TIKTOK}`)], components: [linkRow()] });
+    if (it.commandName === 'download') return it.reply({ content: `⬇️ Den Launcher gibt es auf ${WEBSITE}`, components: [linkRow()] });
     if (it.commandName === 'news') {
       const d = await backend('/api/news');
       const list = (d.news || []).slice(0, 3);
@@ -240,19 +269,19 @@ client.on('interactionCreate', async (it) => {
     if (it.commandName === 'creator') {
       const code = it.options.getString('code').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
       const r = await fetch(`${BACKEND}/api/creator/${encodeURIComponent(code)}`).then((x) => x.json()).catch(() => null);
-      if (!r || r.error) return it.reply({ content: `Den Code **${code}** gibt es nicht.`, ephemeral: true });
+      if (!r || r.error) return it.reply({ content: `❌ Den Code **${code}** gibt es nicht.`, ephemeral: true });
       return it.reply(`**${r.code}** gehört zu **${r.name}** – ${r.discount} % Rabatt auf alles im Shop. Eingeben: Launcher → Shop → Creator-Code.`);
     }
     if (it.commandName === 'verify') {
       await it.deferReply({ ephemeral: true });
       const r = await botApi('POST', '/api/discord/bot/code', { discordId: it.user.id, discordName: it.user.globalName || it.user.username });
-      await it.editReply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`Dein Code: ${r.code}`)
+      await it.editReply({ embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`🔑 Dein Code: ${r.code}`)
         .setDescription(`Öffne den **Granit Launcher → Einstellungen → Discord** und gib den Code dort ein.\nDer Code gilt 10 Minuten.${r.linkedTo ? `\n\nDieser Discord ist schon mit **${r.linkedTo}** verknüpft – mit dem neuen Code wechselst du das Konto.` : ''}`)] });
       waitForLink(it, r.code);
       return;
     }
     if (it.commandName === 'einrichten') {
-      if (!it.memberPermissions.has(PermissionFlagsBits.Administrator)) return it.reply({ content: 'Nur für Admins.', ephemeral: true });
+      if (!it.memberPermissions.has(PermissionFlagsBits.Administrator)) return it.reply({ content: '🔒 Nur für Admins.', ephemeral: true });
       await it.deferReply({ ephemeral: true });
       const log = await setupGuild(it.guild);
       return it.editReply(log.length ? `Fertig. Neu angelegt: ${log.join(', ')}` : 'Alles war schon da – nichts geändert.');
@@ -276,7 +305,7 @@ function waitForLink(it, code) {
     const member = await it.guild.members.fetch(it.user.id).catch(() => null);
     if (member) await applyRoles(member, r.roles || [], true).catch((e) => console.error('[bot] Rollen:', e.message));
     if (member && r.name) await setNick(member, r.name);
-    it.followUp({ content: `Verknüpft mit **${r.name || 'deinem Granit-Konto'}**. Deine Rollen sind gesetzt.`, ephemeral: true }).catch(() => {});
+    it.followUp({ content: `✅ Verknüpft mit **${r.name || 'deinem Granit-Konto'}**. Deine Rollen sind gesetzt. 🎉`, ephemeral: true }).catch(() => {});
   }, 4000);
 }
 
@@ -367,7 +396,7 @@ client.on('guildMemberAdd', async (m) => {
   if (m.guild.id !== GUILD_ID) return;
   const role = m.guild.roles.cache.find((r) => r.name === 'Spieler');
   if (role) m.roles.add(role).catch(() => {});
-  const ch = m.guild.channels.cache.find((c) => c.name === 'willkommen' && c.type === ChannelType.GuildText);
+  const ch = findText(m.guild, 'willkommen');
   if (ch) ch.send({ content: `${m}`, embeds: [new EmbedBuilder().setColor(ORANGE).setTitle(`Willkommen auf dem Granit-Server, ${m.displayName}! 👋`)
     .setDescription(`Du bist Mitglied **#${m.guild.memberCount}**.\n\n⬇️ Den Launcher gibt es auf ${WEBSITE}\n🔗 Verknüpfe dein Granit-Konto mit **/verify**\n🎫 Hilfe bekommst du mit **/ticket**`)
     .setThumbnail(m.user.displayAvatarURL())], components: [linkRow()] }).catch(() => {});
@@ -377,10 +406,9 @@ client.on('guildMemberAdd', async (m) => {
 async function tick() {
   let d;
   try { d = await backend('/api/news'); } catch { client.user.setPresence({ status: 'idle', activities: [{ name: 'Granit-Dienst offline', type: ActivityType.Watching }] }); return; }
-  const np = RADIO.nowText();
-  client.user.setPresence({ status: 'online', activities: [np ? { name: `${np} · ${d.online} online`, type: ActivityType.Listening } : { name: `${d.online} Spieler online`, type: ActivityType.Watching }] });
+  client.user.setPresence({ status: 'online', activities: [{ name: `${d.online} Spieler online`, type: ActivityType.Watching }] });
   const guild = client.guilds.cache.get(GUILD_ID);
-  const ch = guild && guild.channels.cache.find((c) => c.name === 'ankündigungen' && c.type === ChannelType.GuildText);
+  const ch = guild && findText(guild, 'ankündigungen');
   if (!ch) return;
   const fresh = (d.news || []).filter((n) => !state.postedNews.includes(`${n.date}|${n.title}`)).reverse();
   // Beim allerersten Start nichts nachholen, nur merken

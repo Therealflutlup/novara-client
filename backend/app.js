@@ -10,6 +10,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.mcaddon': 'application/octet-stream',
+  '.apk': 'application/vnd.android.package-archive',
 };
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -52,7 +53,7 @@ exports.create = function create(ctx) {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'X-Frame-Options': 'DENY',
-      ...(rel.endsWith('.mcaddon') ? { 'Content-Disposition': 'attachment; filename="Granit-Pack.mcaddon"' } : {}),
+      ...(rel.endsWith('.mcaddon') || rel.endsWith('.apk') ? { 'Content-Disposition': `attachment; filename="${rel}"` } : {}),
       'Cache-Control': rel === 'sw.js' || rel === 'index.html' ? 'no-cache' : 'public, max-age=3600',
       'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://mc-heads.net; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     });
