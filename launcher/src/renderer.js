@@ -2252,7 +2252,7 @@ function updateChatBadge() {
 }
 function renderChatConvs() {
   $('#chat-convs').innerHTML = chat.convs.map((c) => {
-    const last = c.last ? `${c.last.mine ? 'Du: ' : c.with === 'global' ? c.last.name + ': ' : ''}${c.last.text}` : c.with === 'global' ? 'Alle Granit-Spieler' : 'Noch keine Nachrichten';
+    const last = c.last ? `${c.last.mine ? 'Du: ' : c.with === 'global' ? c.last.name + ': ' : ''}${chatPreview(c.last)}` : c.with === 'global' ? 'Alle Granit-Spieler' : 'Noch keine Nachrichten';
     const un = chat.unread[c.with] || 0;
     return `<button class="chat-conv ${chat.sel === c.with ? 'sel' : ''}" data-with="${esc(c.with)}">
       ${c.with === 'global' ? '<span class="gico">G</span>' : `<img src="https://mc-heads.net/avatar/${esc(c.with)}/28" alt="">`}
@@ -2274,11 +2274,46 @@ function renderChatMsgs(stick) {
     <div class="chat-msg ${m.mine ? 'mine' : ''}">
       <img src="https://mc-heads.net/avatar/${esc(m.from)}/24" alt="">
       <div><div class="who"><b>${esc(m.name)}</b>${m.role ? `<span class="role-chip">${esc(ROLE_SHORT[m.role] || m.role)}</span>` : ''} · ${chatTime(m.at)}</div>
-      <div class="bub">${esc(m.text)}</div></div>
+      ${m.media ? `<div class="chat-media" data-media="${esc(m.media.id)}" style="aspect-ratio:${Number(m.media.w) || 16}/${Number(m.media.h) || 9}">${m.media.type === 'clip' ? '<span class="cm-tag">▶ Clip</span>' : ''}</div>` : ''}
+      ${m.text ? `<div class="bub">${esc(m.text)}</div>` : ''}</div>
     </div>`).join('') : '<div class="chat-empty">Noch keine Nachrichten.<br>Schreib die erste!</div>';
+  hydrateChatMedia(box);
   if (atBottom) box.scrollTop = box.scrollHeight;
   $('#chat-input').placeholder = chat.muted ? `Du bist stummgeschaltet (${chat.muted})` : chat.sel === 'global' ? 'Nachricht an alle …' : `Nachricht an ${c ? c.name : ''} …`;
   $('#chat-input').disabled = !!chat.muted;
+}
+const chatPreview = (m) => ((m.media ? (m.media.type === 'clip' ? '[Clip] ' : '[Foto] ') : '') + (m.text || '')).trim();
+// Fotos/Clips aus dem Spiel anzeigen (Clips laufen in Schleife), Klick = gross
+const mediaTimers = new Set();
+function hydrateChatMedia(root) {
+  for (const t of mediaTimers) clearInterval(t);
+  mediaTimers.clear();
+  root.querySelectorAll('.chat-media[data-media]').forEach(async (el) => {
+    let d;
+    try { d = await api.chatMedia(el.dataset.media); } catch { el.classList.add('err'); el.insertAdjacentHTML('beforeend', '<span class="cm-tag">Nicht verfügbar</span>'); return; }
+    if (!d.frames.length || !el.isConnected) return;
+    const img = document.createElement('img');
+    img.src = d.frames[0];
+    img.alt = '';
+    el.prepend(img);
+    if (d.frames.length > 1 && d.fps > 0) {
+      let i = 0;
+      const t = setInterval(() => { if (!img.isConnected) { clearInterval(t); mediaTimers.delete(t); return; } i = (i + 1) % d.frames.length; img.src = d.frames[i]; }, 1000 / d.fps);
+      mediaTimers.add(t);
+    }
+    el.onclick = () => openMediaViewer(d);
+  });
+}
+function openMediaViewer(d) {
+  const ov = document.createElement('div');
+  ov.className = 'media-viewer';
+  const img = document.createElement('img');
+  img.src = d.frames[0];
+  ov.append(img);
+  let t = null;
+  if (d.frames.length > 1 && d.fps > 0) { let i = 0; t = setInterval(() => { i = (i + 1) % d.frames.length; img.src = d.frames[i]; }, 1000 / d.fps); }
+  ov.onclick = () => { if (t) clearInterval(t); ov.remove(); };
+  document.body.append(ov);
 }
 async function loadChatHistory(w) {
   const r = await api.granit('GET', '/api/chat/history?with=' + encodeURIComponent(w));

@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('novara', {
   auth: { login: call('auth:login'), cancel: call('auth:cancel'), logout: call('auth:logout') },
   accounts: { list: call('accounts:list'), select: call('accounts:select') },
   granit: (method, path, body) => ipcRenderer.invoke('granit:call', method, path, body),
+  chatMedia: (id) => ipcRenderer.invoke('chat:media', id),
   team: (method, path, body) => ipcRenderer.invoke('team:call', method, path, body),
   teamUploadMod: (id) => ipcRenderer.invoke('team:uploadMod', id),
   teamWebLogin: () => ipcRenderer.invoke('team:weblogin'),

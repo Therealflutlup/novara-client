@@ -1,10 +1,64 @@
 // Granit-Chat: globaler Raum + Privatchats unter Freunden, dazu Bann/Mute und Web-Login fuers Team-Panel.
 'use strict';
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const GLOBAL_KEEP = 300;   // so viele Nachrichten bleiben im globalen Chat
 const DM_KEEP = 150;       // so viele je Privatchat
 const MAX_LEN = 240;
+// ---- Fotos & Clips aus dem Spiel ----
+// Format "GRM1": 4 Byte Magic, u16 Anzahl Bilder, u16 fps, dann je Bild u32 Laenge + JPEG
+const MEDIA_MAX = 8 * 1024 * 1024;     // max. 8 MB pro Upload
+const MEDIA_FRAMES = 80;               // max. 80 Bilder (8 s bei 10 fps)
+const MEDIA_MAX_DIM = 1920;
+const MEDIA_KEEP_DAYS = 14;
+const MEDIA_TOTAL = 1024 * 1024 * 1024; // insgesamt max. 1 GB, aelteste fliegen raus
+
+function jpegSize(b) {
+  // sucht den SOF-Marker und liefert {w,h}; null wenn kein gueltiges JPEG
+  if (b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8 || b[2] !== 0xFF) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xFF) return null;
+    const mk = b[i + 1];
+    if (mk === 0xD8 || (mk >= 0xD0 && mk <= 0xD7) || mk === 0x01) { i += 2; continue; }
+    const len = b.readUInt16BE(i + 2);
+    if (len < 2) return null;
+    if ((mk >= 0xC0 && mk <= 0xC3) || (mk >= 0xC5 && mk <= 0xC7) || (mk >= 0xC9 && mk <= 0xCB) || (mk >= 0xCD && mk <= 0xCF)) {
+      return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+function parseMedia(buf) {
+  if (buf.length < 8 || buf.toString('latin1', 0, 4) !== 'GRM1') return { error: 'Ungültiges Format' };
+  const n = buf.readUInt16BE(4), fps = buf.readUInt16BE(6);
+  if (n < 1 || n > MEDIA_FRAMES) return { error: 'Zu viele Bilder' };
+  if (n > 1 && (fps < 1 || fps > 20)) return { error: 'Ungültige Bildrate' };
+  let o = 8, w = 0, h = 0;
+  for (let k = 0; k < n; k++) {
+    if (o + 4 > buf.length) return { error: 'Datei abgeschnitten' };
+    const len = buf.readUInt32BE(o); o += 4;
+    if (len < 100 || o + len > buf.length) return { error: 'Datei abgeschnitten' };
+    const f = buf.subarray(o, o + len); o += len;
+    if (f[len - 2] !== 0xFF || f[len - 1] !== 0xD9) return { error: 'Kein gültiges Bild' };
+    const d = jpegSize(f);
+    if (!d || d.w < 16 || d.h < 16 || d.w > MEDIA_MAX_DIM || d.h > MEDIA_MAX_DIM) return { error: 'Kein gültiges Bild' };
+    if (k === 0) { w = d.w; h = d.h; }
+  }
+  if (o !== buf.length) return { error: 'Ungültiges Format' };
+  return { frames: n, fps: n > 1 ? fps : 0, w, h };
+}
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('Datei zu groß (max. 8 MB)')); req.destroy(); return; } chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
 const DAY = 24 * 60 * 60 * 1000;
 
 function create(ctx) {
@@ -15,6 +69,31 @@ function create(ctx) {
   if (!C.dm || typeof C.dm !== 'object') C.dm = {};
   if (typeof C.seq !== 'number') C.seq = Date.now();
   if (!Array.isArray(data.modlog)) data.modlog = [];
+  if (!data.chatMedia || typeof data.chatMedia !== 'object') data.chatMedia = {};
+  const MEDIA = data.chatMedia; // id -> { owner, at, size, frames, fps, w, h, conv }
+  const mediaDir = ctx.mediaDir;
+  try { fs.mkdirSync(mediaDir, { recursive: true }); } catch { /* egal */ }
+  const mediaFile = (mid) => path.join(mediaDir, mid + '.grm');
+  const mediaRate = new Map(); // uuid -> [Zeitpunkte]
+  function dropMedia(mid) {
+    if (!mid || !MEDIA[mid]) return;
+    delete MEDIA[mid];
+    fs.unlink(mediaFile(mid), () => {});
+  }
+  function cleanMedia() {
+    const now = Date.now();
+    let total = 0;
+    const ids = Object.keys(MEDIA).sort((a, b) => MEDIA[a].at - MEDIA[b].at);
+    for (const mid of ids) {
+      const m = MEDIA[mid];
+      // nie angehaengt (nach 1 h) oder zu alt -> weg
+      if ((!m.conv && now - m.at > 3600000) || now - m.at > MEDIA_KEEP_DAYS * DAY) dropMedia(mid);
+      else total += m.size;
+    }
+    for (const mid of ids) { if (total <= MEDIA_TOTAL) break; if (MEDIA[mid]) { total -= MEDIA[mid].size; dropMedia(mid); } }
+  }
+  setInterval(() => { cleanMedia(); save(); }, 30 * 60 * 1000).unref();
+  const dropMsgMedia = (m) => { if (m && m.media) dropMedia(m.media); };
 
   const webCodes = new Map(); // code -> { uuid, exp }
   const webTokens = ctx.webTokens; // token -> { uuid, exp }
@@ -53,10 +132,12 @@ function create(ctx) {
 
   function view(m, me) {
     const r = G.roleOf(m.from);
+    const md = m.media && MEDIA[m.media];
     return { id: m.id, from: m.from, name: m.name, text: m.text, at: m.at, to: m.to || 'global',
-      role: r || null, mine: me ? m.from === me : undefined };
+      role: r || null, mine: me ? m.from === me : undefined,
+      media: md ? { id: m.media, type: md.frames > 1 ? 'clip' : 'photo', frames: md.frames, fps: md.fps, w: md.w, h: md.h } : undefined };
   }
-  function push(list, keep, m) { list.push(m); if (list.length > keep) list.splice(0, list.length - keep); }
+  function push(list, keep, m) { list.push(m); if (list.length > keep) for (const old of list.splice(0, list.length - keep)) dropMsgMedia(old); }
   function friendsOf(id) { const u = user(id); return u && Array.isArray(u.friends) ? u.friends : []; }
 
   function limitedChat(id) {
@@ -122,6 +203,36 @@ function create(ctx) {
       if (!id || !data.users[id]) return send(res, 401, { error: banMessage(ctx.rawAuth(req)) || 'Nicht angemeldet' }), true;
       const url = new URL(req.url, 'http://x');
 
+      // Foto/Clip hochladen (wird danach mit /api/chat/send verschickt)
+      if (M === 'POST' && p === '/api/chat/media') {
+        const mu = muteInfo(user(id));
+        if (mu) return send(res, 403, { error: 'Du bist im Chat stummgeschaltet' }), true;
+        const now = Date.now();
+        const arr = (mediaRate.get(id) || []).filter((t) => now - t < 10 * 60 * 1000);
+        if (arr.length >= 10) return send(res, 429, { error: 'Zu viele Uploads – warte ein paar Minuten' }), true;
+        let buf;
+        try { buf = await readRaw(req, MEDIA_MAX); } catch (e) { return send(res, 413, { error: e.message }), true; }
+        const info = parseMedia(buf);
+        if (info.error) return send(res, 400, { error: info.error }), true;
+        arr.push(now); mediaRate.set(id, arr);
+        const mid = crypto.randomBytes(16).toString('hex');
+        try { fs.writeFileSync(mediaFile(mid), buf); } catch { return send(res, 500, { error: 'Speichern fehlgeschlagen' }), true; }
+        MEDIA[mid] = { owner: id, at: now, size: buf.length, frames: info.frames, fps: info.fps, w: info.w, h: info.h, conv: null };
+        cleanMedia();
+        save();
+        return send(res, 200, { id: mid, frames: info.frames }), true;
+      }
+      // Foto/Clip abrufen – nur wer die Unterhaltung sehen darf
+      const mm = /^\/api\/chat\/media\/([0-9a-f]{32})$/.exec(p);
+      if (M === 'GET' && mm) {
+        const md = MEDIA[mm[1]];
+        const ok = md && (md.owner === id || md.conv === 'global' || (md.conv && md.conv.split('|').includes(id)) || G.roleOf(id));
+        if (!ok) return send(res, 404, { error: 'Nicht gefunden' }), true;
+        let buf;
+        try { buf = fs.readFileSync(mediaFile(mm[1])); } catch { return send(res, 404, { error: 'Nicht gefunden' }), true; }
+        return send(res, 200, buf, { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'attachment; filename="granit.grm"' }), true;
+      }
+
       if (M === 'GET' && p === '/api/chat/conversations') return send(res, 200, { conversations: conversations(id), muted: muteInfo(user(id)) ? untilText(user(id).mute.until) : null }), true;
 
       if (M === 'GET' && p === '/api/chat/history') {
@@ -156,17 +267,25 @@ function create(ctx) {
         const mu = muteInfo(u);
         if (mu) return send(res, 403, { error: `Du bist im Chat stummgeschaltet (${untilText(mu.until)})${mu.reason ? ': ' + mu.reason : ''}` }), true;
         const text = clean(b.text);
-        if (!text) return send(res, 400, { error: 'Leere Nachricht' }), true;
+        const mediaId = b.media ? String(b.media) : null;
+        let md = null;
+        if (mediaId) {
+          md = /^[0-9a-f]{32}$/.test(mediaId) ? MEDIA[mediaId] : null;
+          if (!md || md.owner !== id || md.conv) return send(res, 400, { error: 'Foto/Clip nicht gefunden – nochmal aufnehmen' }), true;
+        }
+        if (!text && !md) return send(res, 400, { error: 'Leere Nachricht' }), true;
         const lim = limitedChat(id);
         if (lim) return send(res, 429, { error: lim }), true;
         const to = String(b.to || 'global');
         const m = { id: ++C.seq, from: id, name: u.name || '?', text, at: Date.now() };
-        if (to === 'global') push(C.global, GLOBAL_KEEP, m);
+        if (md) m.media = mediaId;
+        if (to === 'global') { if (md) md.conv = 'global'; push(C.global, GLOBAL_KEEP, m); }
         else {
           const other = normUuid(to);
           if (!other || !friendsOf(id).includes(other)) return send(res, 403, { error: 'Privatnachrichten nur an Freunde' }), true;
           m.to = other;
           const k = pairKey(id, other);
+          if (md) md.conv = k;
           if (!C.dm[k]) C.dm[k] = [];
           push(C.dm[k], DM_KEEP, m);
         }
@@ -247,13 +366,14 @@ function create(ctx) {
         if (i >= 0) found = C.global.splice(i, 1)[0];
         if (!found) return send(res, 404, { error: 'Nachricht nicht gefunden' }), true;
         removedLog.push({ id: mid, at: Date.now() });
-        log(actor, 'Nachricht gelöscht', found.from, { detail: found.text.slice(0, 80) });
+        dropMsgMedia(found);
+        log(actor, 'Nachricht gelöscht', found.from, { detail: (found.text || (found.media ? '[Foto/Clip]' : '')).slice(0, 80) });
         save();
         return send(res, 200, { ok: true }), true;
       }
       if (M === 'POST' && p === '/api/admin/chat/clear') {
         if (!need('ban')) return send(res, 403, { error: 'Kein Zugriff' }), true;
-        for (const m of C.global) removedLog.push({ id: m.id, at: Date.now() });
+        for (const m of C.global) { removedLog.push({ id: m.id, at: Date.now() }); dropMsgMedia(m); }
         C.global = [];
         log(actor, 'Globalen Chat geleert', null, {});
         save();

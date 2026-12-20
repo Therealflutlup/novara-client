@@ -56,6 +56,25 @@ public final class BackendClient {
                 });
     }
 
+    /** Rohe Bytes hochladen (Fotos/Clips), Antwort als JSON. */
+    public static CompletableFuture<JsonObject> postBytes(String path, byte[] body, String token) {
+        HttpRequest r = req(path, token)
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "application/octet-stream")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build();
+        return HTTP.sendAsync(r, HttpResponse.BodyHandlers.ofString()).thenApply(BackendClient::parse);
+    }
+
+    /** Rohe Bytes mit Anmeldung laden. */
+    public static CompletableFuture<byte[]> getBytes(String path, String token) {
+        return HTTP.sendAsync(req(path, token).timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
+                .thenApply(r -> {
+                    if (r.statusCode() != 200) throw new RuntimeException("HTTP " + r.statusCode());
+                    return r.body();
+                });
+    }
+
     private static JsonObject parse(HttpResponse<String> r) {
         if (r.statusCode() >= 400) {
             String msg = r.body();

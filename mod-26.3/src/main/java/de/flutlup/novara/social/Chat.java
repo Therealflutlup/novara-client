@@ -23,8 +23,16 @@ import java.util.function.Consumer;
 public final class Chat {
     private Chat() {}
 
-    public record Msg(long id, String from, String name, String text, long at, String to, String role, boolean mine) {
+    /** Angehaengtes Foto/Clip (frames 1 = Foto). */
+    public record Att(String id, int frames, int fps, int w, int h) { public boolean clip() { return frames > 1; } }
+
+    public record Msg(long id, String from, String name, String text, long at, String to, String role, boolean mine, Att media) {
         public String conv() { return "global".equals(to) ? "global" : mine ? to : from; }
+        /** Kurztext fuer Listen/Benachrichtigungen. */
+        public String preview() {
+            String tag = media == null ? "" : media.clip() ? "[Clip] " : "[Foto] ";
+            return (tag + (text == null ? "" : text)).trim();
+        }
     }
 
     private static final Map<String, List<Msg>> msgs = new HashMap<>();
@@ -103,7 +111,7 @@ public final class Chat {
                 }
                 if (res.has("seq")) seq = Math.max(seq, res.get("seq").getAsLong());
             }
-            for (Msg m : notifyList) Granit.notify("Nachricht von " + m.name(), m.text().length() > 60 ? m.text().substring(0, 60) + " …" : m.text());
+            for (Msg m : notifyList) Granit.notify("Nachricht von " + m.name(), m.preview().length() > 60 ? m.preview().substring(0, 60) + " …" : m.preview());
         }).whenComplete((r, e) -> polling = false);
     }
 
@@ -115,12 +123,15 @@ public final class Chat {
         if (l.size() > 200) l.remove(0);
     }
 
-    public static void send(String conv, String text, Consumer<String> result) {
+    public static void send(String conv, String text, Consumer<String> result) { send(conv, text, null, result); }
+
+    public static void send(String conv, String text, String mediaId, Consumer<String> result) {
         String t = CosmeticsManager.token();
         if (t == null) { result.accept("Nicht mit Granit verbunden"); return; }
         JsonObject b = new JsonObject();
         b.addProperty("text", text);
         b.addProperty("to", conv);
+        if (mediaId != null) b.addProperty("media", mediaId);
         BackendClient.post("/api/chat/send", b, t).thenAccept(res -> {
             if (res.has("message")) {
                 Msg m = one(res.getAsJsonObject("message"));
@@ -145,6 +156,18 @@ public final class Chat {
     private static Msg one(JsonObject o) {
         String to = Granit.str(o, "to");
         return new Msg(o.get("id").getAsLong(), Granit.str(o, "from"), Granit.str(o, "name"), o.has("text") ? o.get("text").getAsString() : "",
-                o.has("at") ? o.get("at").getAsLong() : 0, to == null ? "global" : to, Granit.str(o, "role"), Granit.bool(o, "mine"));
+                o.has("at") ? o.get("at").getAsLong() : 0, to == null ? "global" : to, Granit.str(o, "role"), Granit.bool(o, "mine"), att(o));
+    }
+
+    private static Att att(JsonObject o) {
+        if (!o.has("media") || !o.get("media").isJsonObject()) return null;
+        JsonObject m = o.getAsJsonObject("media");
+        String id = Granit.str(m, "id");
+        if (id == null || !id.matches("[0-9a-f]{32}")) return null;
+        return new Att(id, num(m, "frames", 1), num(m, "fps", 0), num(m, "w", 16), num(m, "h", 9));
+    }
+
+    private static int num(JsonObject o, String k, int def) {
+        try { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsInt() : def; } catch (Exception e) { return def; }
     }
 }

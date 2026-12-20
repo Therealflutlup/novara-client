@@ -5,5 +5,8 @@
   "key.novara.freelook": "Freelook (Umschauen)",
   "key.novara.emotes": "Emote-Rad (halten)",
   "key.novara.shop": "Granit-Shop öffnen",
-  "key.novara.plus": "Granit+ Kommando-Ansicht"
+  "key.novara.plus": "Granit+ Kommando-Ansicht",
+  "key.novara.chat": "Granit-Chat öffnen",
+  "key.novara.photo": "Foto für den Chat",
+  "key.novara.clip": "Clip für den Chat (6 s)"
 }

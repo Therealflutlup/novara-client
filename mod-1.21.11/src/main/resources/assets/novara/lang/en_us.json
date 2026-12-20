@@ -6,5 +6,8 @@
   "key.novara.emotes": "Emote wheel (hold)",
   "key.novara.shop": "Open Granit shop",
   "key.category.novara.main": "Granit Client",
-  "key.novara.plus": "Granit+ command view"
+  "key.novara.plus": "Granit+ command view",
+  "key.novara.chat": "Open Granit chat",
+  "key.novara.photo": "Photo for chat",
+  "key.novara.clip": "Clip for chat (6 s)"
 }

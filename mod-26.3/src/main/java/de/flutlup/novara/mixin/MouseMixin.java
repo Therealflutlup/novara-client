@@ -16,6 +16,7 @@ public abstract class MouseMixin {
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void novara$zoomScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
         if (ModuleManager.all().isEmpty() || vertical == 0) return;
+        if (ModuleManager.get(de.flutlup.novara.module.impl.FreelookModule.class).onScroll(vertical)) { ci.cancel(); return; }
         ZoomModule zoom = ModuleManager.get(ZoomModule.class);
         if (zoom.isActive() && zoom.scroll.isOn()) {
             zoom.onScroll(vertical);

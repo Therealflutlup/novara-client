@@ -100,6 +100,11 @@ public abstract class GranitScreen extends Screen {
         ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, net.minecraft.util.Identifier.of("novara", path), x, y, 0f, 0f, size, size, t, t, t, t);
     }
 
+    /** Foto/Clip-Bild gestreckt in das Rechteck zeichnen. */
+    protected void mediaTex(DrawContext ctx, MediaTex.Tex t, int x, int y, int w, int h) {
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0f, 0f, w, h, t.w(), t.h(), t.w(), t.h());
+    }
+
     protected void capeImage(DrawContext ctx, String capeId, int x, int y, int w, int h) {
         net.minecraft.util.Identifier t = de.flutlup.novara.cosmetics.CosmeticsManager.getCapeTexture(capeId);
         if (t == null) { rect(ctx, x, y, x + w, y + h, 0xFF2A2B30); return; }
@@ -188,6 +193,7 @@ public abstract class GranitScreen extends Screen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+        if (overlayClick()) return true;
         double mx = click.x(), my = click.y(); int button = click.button();
         if (super.mouseClicked(click, doubled)) return true;
         for (int i = regions.size() - 1; i >= 0; i--) {
@@ -195,6 +201,18 @@ public abstract class GranitScreen extends Screen {
             if (Theme.inside(mx, my, r.x(), r.y(), r.w(), r.h())) { r.run().run(); return true; }
         }
         return onFreeClick(mx, my, button);
+    }
+
+    /** Klick waehrend einer Overlay-Ansicht abfangen (true = verbraucht). */
+    protected boolean overlayClick() { return false; }
+
+    /** Ebene ueber allem (auch ueber Eingabefeldern), z. B. grosse Bildansicht. */
+    protected void drawOverlay(DrawContext ctx, int mouseX, int mouseY) {}
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+        drawOverlay(ctx, mouseX, mouseY);
     }
 
     /** Klick ausserhalb aller Knoepfe (z. B. Granit+ Kommando-Ansicht). */

@@ -393,6 +393,7 @@ const G = require('./granit').create({
 
 const CHAT = require('./chat').create({
   data, save, send, readBody, auth, rawAuth, normUuid, G, webTokens,
+  mediaDir: process.env.CHAT_MEDIA_DIR || path.join(path.dirname(DATA_FILE), 'chatmedia'),
   isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}`,
   kick: (id) => { const r = relay.rooms.get(id); if (r) try { r.ws.close(); } catch { /* egal */ } lastSeen.delete(id); },
 });
@@ -671,7 +672,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/live') {
     const now = Date.now();
     const emotes = {};
-    for (const [k, v] of liveEmotes) { if (now - v.at > 30000) liveEmotes.delete(k); else emotes[k] = { id: v.id, ago: now - v.at }; }
+    for (const [k, v] of liveEmotes) { if (now - v.at > (v.id === 'sit' ? 2 * 3600000 : 30000)) liveEmotes.delete(k); else emotes[k] = { id: v.id, ago: now - v.at }; }
     return send(res, 200, { emotes, broadcast: broadcast && now - broadcast.at < 120000 ? { text: broadcast.text, id: broadcast.at } : null });
   }
 

@@ -389,6 +389,32 @@ handle('granit:call', async (method, p, body) => {
   return json;
 });
 
+// Fotos/Clips aus dem Spiel fuer den Chat laden (Format GRM1: Magic, u16 Bilder, u16 fps, je Bild u32 Laenge + JPEG)
+const mediaCache = new Map();
+handle('chat:media', async (id) => {
+  if (!/^[0-9a-f]{32}$/.test(String(id))) throw new Error('Ungültig');
+  if (mediaCache.has(id)) return mediaCache.get(id);
+  const r = await fetch(`${BACKEND}/api/chat/media/${id}`, { headers: { Authorization: `Bearer ${await granitToken()}` } });
+  if (!r.ok) throw new Error('Nicht verfügbar');
+  const b = Buffer.from(await r.arrayBuffer());
+  if (b.length < 8 || b.toString('latin1', 0, 4) !== 'GRM1') throw new Error('Ungültig');
+  const n = b.readUInt16BE(4), fps = b.readUInt16BE(6);
+  const frames = [];
+  let o = 8;
+  for (let k = 0; k < n && k < 80; k++) {
+    if (o + 4 > b.length) break;
+    const len = b.readUInt32BE(o); o += 4;
+    if (len <= 0 || o + len > b.length) break;
+    const f = b.subarray(o, o + len); o += len;
+    if (f[0] !== 0xFF || f[1] !== 0xD8) continue; // nur JPEG
+    frames.push('data:image/jpeg;base64,' + f.toString('base64'));
+  }
+  const out = { fps: n > 1 ? fps : 0, frames };
+  mediaCache.set(id, out);
+  if (mediaCache.size > 30) mediaCache.delete(mediaCache.keys().next().value);
+  return out;
+});
+
 // Launcher offen = online (fuer Freunde und die Online-Zahl). Laeuft das Spiel, meldet es sich selbst.
 async function launcherBeat() {
   if (running) return;

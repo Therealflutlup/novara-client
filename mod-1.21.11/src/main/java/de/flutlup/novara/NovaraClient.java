@@ -50,6 +50,10 @@ public class NovaraClient implements ClientModInitializer {
     public static KeyBinding emoteKey;
     public static KeyBinding shopKey;
     public static KeyBinding plusKey;
+    public static KeyBinding chatKey;
+    public static KeyBinding photoKey;
+    public static KeyBinding clipKey;
+    private static boolean hudWasHidden;
 
     private static final Map<Module, Boolean> KEY_STATE = new HashMap<>();
     private static boolean started;
@@ -66,6 +70,14 @@ public class NovaraClient implements ClientModInitializer {
         emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
         shopKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.shop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
         plusKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.plus", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+        chatKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.chat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
+        photoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.photo", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F6, CATEGORY));
+        clipKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.novara.clip", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F7, CATEGORY));
+        de.flutlup.novara.social.Media.onReady = () -> {
+            MinecraftClient m = MinecraftClient.getInstance();
+            if (m.currentScreen == null) m.setScreen(new de.flutlup.novara.gui.ChatScreen(null));
+            else if (m.player != null) m.player.sendMessage(Text.literal("Foto/Clip bereit – öffne den Chat (K) zum Senden").formatted(Formatting.GRAY), true);
+        };
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof PlayerEntityRenderer playerRenderer) {
@@ -110,6 +122,12 @@ public class NovaraClient implements ClientModInitializer {
             if (mc.options.hudHidden || mc.currentScreen instanceof HudEditorScreen) return;
             if (ModuleManager.on(de.flutlup.novara.module.impl.LowHealthModule.class))
                 ModuleManager.get(de.flutlup.novara.module.impl.LowHealthModule.class).render(ctx);
+            if (de.flutlup.novara.social.Media.recording()) {
+                String t = String.format("REC %.1f s", de.flutlup.novara.social.Media.recSeconds());
+                int x = mc.getWindow().getScaledWidth() - mc.textRenderer.getWidth(t) - 16;
+                if ((System.currentTimeMillis() / 500) % 2 == 0) ctx.fill(x - 9, 7, x - 3, 13, 0xFFE5484D);
+                ctx.drawText(mc.textRenderer, t, x, 6, 0xFFFFFFFF, true);
+            }
             if (mc.debugHudEntryList.isF3Enabled()) return;
             for (HudElement h : ModuleManager.huds()) {
                 if (h.isEnabled()) h.renderAt(ctx, false);
@@ -185,6 +203,18 @@ public class NovaraClient implements ClientModInitializer {
             mc.setScreen(new de.flutlup.novara.gui.CommanderScreen());
         }
         de.flutlup.novara.plus.Commander.tick();
+        while (chatKey.wasPressed()) {
+            if (mc.currentScreen == null) mc.setScreen(new de.flutlup.novara.gui.ChatScreen(null));
+        }
+        while (photoKey.wasPressed()) {
+            if (mc.currentScreen == null && mc.world != null) de.flutlup.novara.social.Media.requestPhoto();
+        }
+        while (clipKey.wasPressed()) {
+            if (mc.currentScreen != null || mc.world == null) continue;
+            if (de.flutlup.novara.social.Media.recording()) de.flutlup.novara.social.Media.stopClip();
+            else de.flutlup.novara.social.Media.clipRequested = true;
+        }
+        mediaTick(mc);
         de.flutlup.novara.emote.EmoteManager.tick();
 
         // Eigene Tasten der Module
@@ -228,6 +258,33 @@ public class NovaraClient implements ClientModInitializer {
             PetManager.tickAuras(++auraTick);
         } catch (Exception e) {
             LOGGER.error("Fehler bei Haustieren/Auren", e);
+        }
+    }
+
+    /** Fotos & Clips fuer den Granit-Chat aufnehmen. */
+    private static void mediaTick(MinecraftClient mc) {
+        if (mc.world == null) {
+            de.flutlup.novara.social.Media.photoCountdown = 0;
+            de.flutlup.novara.social.Media.clipRequested = false;
+            if (de.flutlup.novara.social.Media.recording()) de.flutlup.novara.social.Media.stopClip();
+            return;
+        }
+        if (de.flutlup.novara.social.Media.clipRequested && mc.currentScreen == null) {
+            de.flutlup.novara.social.Media.clipRequested = false;
+            de.flutlup.novara.social.Media.startClip();
+            if (mc.player != null) mc.player.sendMessage(Text.literal("● Clip läuft (" + de.flutlup.novara.social.Media.CLIP_SECONDS + " s) – F7 stoppt früher").formatted(Formatting.RED), true);
+        }
+        if (de.flutlup.novara.social.Media.clipTick())
+            de.flutlup.novara.gui.MediaTex.grab(de.flutlup.novara.social.Media.CLIP_W, de.flutlup.novara.social.Media::addFrame);
+        if (de.flutlup.novara.social.Media.photoCountdown > 0 && mc.currentScreen == null) {
+            int c = --de.flutlup.novara.social.Media.photoCountdown;
+            if (c == 1) { hudWasHidden = mc.options.hudHidden; mc.options.hudHidden = true; }
+            if (c == 0) {
+                de.flutlup.novara.gui.MediaTex.grab(de.flutlup.novara.social.Media.PHOTO_W, img -> {
+                    mc.options.hudHidden = hudWasHidden;
+                    de.flutlup.novara.social.Media.setPhoto(img);
+                });
+            }
         }
     }
 }

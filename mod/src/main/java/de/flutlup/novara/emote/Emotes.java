@@ -22,7 +22,7 @@ public final class Emotes {
         def("bow", "Verbeugen", 2.5f, false);
         def("facepalm", "Facepalm", 3f, false);
         def("salute", "Salutieren", 3f, false);
-        def("sit", "Hinsetzen", 20f, true);
+        def("sit", "Hinsetzen", 7200f, true); // bleibt sitzen, bis man sich bewegt
         def("zombie", "Zombie", 10f, true);
         def("dance", "Tanzen", 10f, true);
         def("dab", "Dab", 2.5f, false);
