@@ -186,7 +186,7 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('verify').setDescription('Discord mit deinem Granit-Konto verknüpfen'),
   new SlashCommandBuilder().setName('einrichten').setDescription('Legt Kanäle, Rollen und Regeln an (nur Admins)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS, require('./voice').COMMANDS, require('./features').COMMANDS);
+].map((c) => c.toJSON()).concat(require('./tickets').COMMANDS, require('./voice').COMMANDS, require('./features').COMMANDS, require('./radio').COMMANDS);
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates], partials: [Partials.GuildMember] });
 const TICKETS = require('./tickets').setup({ client, GUILD_ID, botApi, state, saveState,
@@ -195,6 +195,7 @@ client.on('messageCreate', (m) => TICKETS.onMessage(m));
 const VOICE = require('./voice').setup({ client, GUILD_ID, state, saveState });
 client.on('voiceStateUpdate', (o, n) => VOICE.onVoice(o, n).catch((e) => console.error('[voice]', e.message)));
 const FEATURES = require('./features').setup({ client, GUILD_ID, state, saveState, botApi });
+const RADIO = require('./radio').setup({ client, GUILD_ID, state, saveState });
 client.on('messageCreate', (m) => FEATURES.onMessage(m).catch(() => {}));
 
 client.once('clientReady', async () => {
@@ -209,13 +210,14 @@ client.once('clientReady', async () => {
   if (!botKey()) console.warn('[bot] Kein Bot-Schlüssel gefunden – /verify geht erst nach dem Backend-Update (setup.sh)');
   setTimeout(syncAll, 5000);
   setTimeout(() => VOICE.cleanup().catch(() => {}), 8000);
+  setTimeout(() => RADIO.onReady().catch(() => {}), 5000);
   setInterval(discordActions, 5000);
   setInterval(syncAll, 120_000);
   setInterval(seasonAvatar, 6 * 60 * 60 * 1000);
 });
 
 client.on('interactionCreate', async (it) => {
-  try { if (await TICKETS.onInteraction(it) || await VOICE.onInteraction(it) || await FEATURES.onInteraction(it)) return; } catch (e) {
+  try { if (await TICKETS.onInteraction(it) || await VOICE.onInteraction(it) || await FEATURES.onInteraction(it) || await RADIO.onInteraction(it)) return; } catch (e) {
     console.error('[ticket]', e);
     const msg = 'Da ist etwas schiefgegangen.';
     if (it.deferred || it.replied) it.editReply(msg).catch(() => {}); else if (it.isRepliable()) it.reply({ content: msg, ephemeral: true }).catch(() => {});
@@ -375,7 +377,8 @@ client.on('guildMemberAdd', async (m) => {
 async function tick() {
   let d;
   try { d = await backend('/api/news'); } catch { client.user.setPresence({ status: 'idle', activities: [{ name: 'Granit-Dienst offline', type: ActivityType.Watching }] }); return; }
-  client.user.setPresence({ status: 'online', activities: [{ name: `${d.online} Spieler online`, type: ActivityType.Watching }] });
+  const np = RADIO.nowText();
+  client.user.setPresence({ status: 'online', activities: [np ? { name: `${np} · ${d.online} online`, type: ActivityType.Listening } : { name: `${d.online} Spieler online`, type: ActivityType.Watching }] });
   const guild = client.guilds.cache.get(GUILD_ID);
   const ch = guild && guild.channels.cache.find((c) => c.name === 'ankündigungen' && c.type === ChannelType.GuildText);
   if (!ch) return;
