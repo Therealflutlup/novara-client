@@ -33,6 +33,10 @@ public final class ModuleManager {
         add(new ReachHud());
         add(new TargetHud());
         add(new SessionHud());
+        add(new de.flutlup.novara.hud.impl.LookAtHud());
+        add(new de.flutlup.novara.hud.impl.RotationHud());
+        add(new de.flutlup.novara.hud.impl.InventoryHud());
+        add(new de.flutlup.novara.hud.impl.MobCountHud());
         add(new de.flutlup.novara.hud.impl.MusicHud());
         add(new DayHud());
         add(new LightHud());
@@ -60,6 +64,8 @@ public final class ModuleManager {
         add(new BackgroundFpsModule());
         add(new HitSoundModule());
         add(new DurabilityAlertModule());
+        add(new de.flutlup.novara.module.impl.DeathCoordsModule());
+        add(new de.flutlup.novara.module.impl.HungerAlertModule());
         add(new DiscordStatusModule());
         // Werkzeuge
         add(new AutoGGModule());
