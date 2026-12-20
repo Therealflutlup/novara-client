@@ -158,7 +158,42 @@ async function settings(id) {
   const s = await get(id);
   const p = await readProps(s.dir);
   return { name: s.name, version: s.version, ram: s.ram, granit: s.granit !== false, port: Number(p['server-port'] || 25565), motd: p.motd || '',
-    maxPlayers: Number(p['max-players'] || 20), whitelist: p['white-list'] === 'true', onlineMode: p['online-mode'] !== 'false', desc: s.desc || '' };
+    maxPlayers: Number(p['max-players'] || 20), whitelist: p['white-list'] === 'true', onlineMode: p['online-mode'] !== 'false', desc: s.desc || '',
+    bedrock: await bedrockInstalled(s), bedrockPort: 19132, lanIp: lanIp() };
+}
+
+// ---------- Handy-Spieler (Bedrock) ueber Geyser + Floodgate ----------
+const GEYSER = process.env.NOVARA_GEYSER_API || 'https://download.geysermc.org';
+const BEDROCK_JARS = { geyser: 'Geyser-Spigot.jar', floodgate: 'floodgate-spigot.jar' };
+async function bedrockInstalled(s) {
+  return fs.existsSync(path.join(s.dir, 'plugins', BEDROCK_JARS.geyser)) && fs.existsSync(path.join(s.dir, 'plugins', BEDROCK_JARS.floodgate));
+}
+function lanIp() {
+  for (const list of Object.values(require('os').networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(a.address)) return a.address;
+  }
+  return null;
+}
+async function setBedrock(s, on) {
+  const dir = path.join(s.dir, 'plugins');
+  if (!on) {
+    for (const f of Object.values(BEDROCK_JARS)) await fsp.rm(path.join(dir, f), { force: true });
+    return;
+  }
+  await fsp.mkdir(dir, { recursive: true });
+  for (const [project, file] of Object.entries(BEDROCK_JARS)) {
+    // offizielle Downloads von GeyserMC (immer die neueste Version)
+    await download(`${GEYSER}/v2/projects/${project}/versions/latest/builds/latest/downloads/spigot`, path.join(dir, file));
+  }
+}
+/** Vor dem Start: Geyser soll Floodgate nutzen (Handy-Spieler brauchen kein Java-Konto). */
+async function patchGeyser(s) {
+  const cfg = path.join(s.dir, 'plugins', 'Geyser-Spigot', 'config.yml');
+  try {
+    const t = await fsp.readFile(cfg, 'utf8');
+    const n = t.replace(/^(\s*auth-type:\s*)["']?\w+["']?/m, '$1floodgate');
+    if (n !== t) await fsp.writeFile(cfg, n);
+  } catch { /* erster Start: Datei gibt es noch nicht */ }
 }
 async function saveSettings(id, v) {
   const s = await get(id);
@@ -173,6 +208,10 @@ async function saveSettings(id, v) {
   if (v.ram) meta.ram = Math.max(1, Math.min(32, v.ram | 0));
   if (typeof v.granit === 'boolean') meta.granit = v.granit;
   if (typeof v.desc === 'string') meta.desc = v.desc.slice(0, 140);
+  if (typeof v.bedrock === 'boolean' && v.bedrock !== (await bedrockInstalled(s))) {
+    if (running.has(id)) throw new Error('Stoppe den Server, bevor du Handy-Spieler an- oder ausschaltest');
+    await setBedrock(s, v.bedrock);
+  }
   const out = await update(id, meta);
   const r = running.get(id);
   if (r && r.bridge) r.bridge.sendInfo(); // Text/Bild sofort an Granit
@@ -236,6 +275,7 @@ async function start(id, progress) {
   const eula = await fsp.readFile(path.join(s.dir, 'eula.txt'), 'utf8').catch(() => '');
   if (!/eula\s*=\s*true/i.test(eula)) throw new Error('EULA nicht bestätigt (eula.txt)');
   const version = s.version || (await detectVersion(s.dir)) || '';
+  if (await bedrockInstalled(s)) await patchGeyser(s);
   progress && progress('Java wird vorbereitet …');
   let java = await javaFor(version);
   java = java.replace(/javaw\.exe$/i, 'java.exe');

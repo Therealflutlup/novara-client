@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Granit">
+<title>Granit</title>
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" href="/app/icon-192.png">
+<link rel="apple-touch-icon" href="/app/icon-192.png">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<div id="login" class="screen hidden">
+  <img src="/app/icon-192.png" alt="" class="logo">
+  <h1>Granit</h1>
+  <p class="muted">Öffne den Granit Launcher → <b>Granit</b> → <b>Handy verbinden</b> und gib den Code hier ein.</p>
+  <form id="login-form">
+    <input id="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="9" placeholder="ABCD-1234" inputmode="text">
+    <button class="btn primary">Verbinden</button>
+  </form>
+  <p id="login-err" class="err"></p>
+</div>
+
+<div id="main" class="hidden">
+  <header id="top"><button id="back" class="icon hidden" aria-label="Zurück">‹</button><h2 id="title">Chat</h2><span id="coins" class="coins"></span></header>
+  <main id="view"></main>
+  <nav id="tabs">
+    <button data-tab="chat" class="on"><span>💬</span>Chat</button>
+    <button data-tab="friends"><span>👥</span>Freunde<i id="fr-badge" class="badge hidden"></i></button>
+    <button data-tab="shop"><span>🛒</span>Shop</button>
+    <button data-tab="me"><span>👤</span>Ich</button>
+  </nav>
+</div>
+<div id="toast" class="hidden"></div>
+<script src="/app/app.js"></script>
+</body>
+</html>

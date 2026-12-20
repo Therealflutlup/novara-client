@@ -374,7 +374,7 @@ async function granitToken() {
   if (g) return g.token;
   throw new Error('Starte einmal das Spiel mit Granit (oder melde dich im Launcher an), dann erscheint hier dein Konto.');
 }
-const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open|me\/address|me\/address\/public|plushes|plushes\/buy|plushes\/set|belt\/buy|belt\/set|donate|extensions|party|party\/(create|invite|accept|decline|leave|kick|promote|emote|chat|go)|models|models\/mine|models\/[0-9a-f]{12}|tickets|tickets\?all=1|tickets\/t\d{4,}(\/(message|close|reopen|delete))?|chat\/(conversations|send|poll\?since=\d+|history\?with=(global|[0-9a-f-]{36})))$/;
+const GRANIT_PATHS = /^\/api\/(me|me\/icon|me\/custom|me\/creator|creator\/[A-Za-z0-9_-]{1,20}|shop|shop\/buy|daily\/claim|friends|friends\/(add|accept|decline|remove|cancel)|cosmetics|exclusive-mods|me\/capes|me\/capes\/u-[a-z0-9]+|leaderboard|me\/discord|advent|advent\/open|me\/address|me\/address\/public|plushes|plushes\/buy|plushes\/set|belt\/buy|belt\/set|donate|extensions|party|party\/(create|invite|accept|decline|leave|kick|promote|emote|chat|go)|models|models\/mine|models\/[0-9a-f]{12}|tickets|tickets\?all=1|tickets\/t\d{4,}(\/(message|close|reopen|delete))?|app\/(code|devices)|chat\/(conversations|send|poll\?since=\d+|history\?with=(global|[0-9a-f-]{36})))$/;
 handle('granit:call', async (method, p, body) => {
   if (!GRANIT_PATHS.test(p)) throw new Error('Nicht erlaubt: ' + p);
   const token = await granitToken();
@@ -387,6 +387,16 @@ handle('granit:call', async (method, p, body) => {
   if (r.status === 401) { backendToken = null; throw new Error('Granit-Sitzung abgelaufen – starte das Spiel einmal neu.'); }
   if (!r.ok) throw new Error(json.error || `Fehler ${r.status}`);
   return json;
+});
+
+// Handy-App: QR-Code fuer die Anmeldung (nur fuer die eigene App-Adresse)
+handle('app:qr', async (code) => {
+  const c = String(code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+  const url = `${BACKEND}/app/#code=${c}`;
+  const qr = require('qrcode-generator')(0, 'M');
+  qr.addData(url);
+  qr.make();
+  return { url, base: `${BACKEND}/app`, svg: qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true }) };
 });
 
 // Fotos/Clips aus dem Spiel fuer den Chat laden (Format GRM1: Magic, u16 Bilder, u16 fps, je Bild u32 Laenge + JPEG)

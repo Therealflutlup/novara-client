@@ -1,0 +1,25 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "granit:kristall_zurueck"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "granit:granit_block"
+      }
+    ],
+    "unlock": [
+      {
+        "item": "granit:granit_block"
+      }
+    ],
+    "result": {
+      "item": "granit:granit_kristall",
+      "count": 9
+    }
+  }
+}

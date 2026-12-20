@@ -1,0 +1,33 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "granit:schwert"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " K ",
+      " K ",
+      " S "
+    ],
+    "key": {
+      "K": {
+        "item": "granit:granit_kristall"
+      },
+      "S": {
+        "item": "minecraft:stick"
+      }
+    },
+    "unlock": [
+      {
+        "item": "granit:granit_kristall"
+      }
+    ],
+    "result": {
+      "item": "granit:granit_schwert",
+      "count": 1
+    }
+  }
+}

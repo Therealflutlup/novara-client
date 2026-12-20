@@ -1,0 +1,15 @@
+{
+  "resource_pack_name": "granit",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "granit_kristall": {
+      "textures": "textures/items/granit_kristall"
+    },
+    "granit_schwert": {
+      "textures": "textures/items/granit_schwert"
+    },
+    "granit_kompass": {
+      "textures": "textures/items/granit_kompass"
+    }
+  }
+}

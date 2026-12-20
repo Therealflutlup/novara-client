@@ -59,6 +59,7 @@
     "url": "https://github.com/Therealflutlup/novara-client.git"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "qrcode-generator": "^1.4.4"
   }
 }

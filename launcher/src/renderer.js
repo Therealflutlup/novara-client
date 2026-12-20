@@ -1125,6 +1125,27 @@ function renderGranit() {
     await loadGranit(true);
   })));
 }
+
+// ---------------- Handy-App ----------------
+function renderPhone(extra) {
+  const box = $('#g-phone');
+  if (!box) return;
+  box.innerHTML = `<h2>Granit-App fürs Handy</h2>
+    <p class="muted">Chat mit Fotos, Freunde, Shop, Tagesbelohnung und Support – auf Android und iPhone. Einfach den QR-Code mit der Handy-Kamera scannen.</p>
+    ${extra || ''}
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="phone-link">Handy verbinden</button><button class="btn" id="phone-off">Alle Handys abmelden</button></div>`;
+  $('#phone-link').onclick = () => guard(async () => {
+    const r = await api.granit('POST', '/api/app/code');
+    const q = await api.appQr(r.code);
+    renderPhone(`<div class="phone-qr">${q.svg}<div><div class="muted">Oder öffne</div><b class="phone-url">${esc(q.base)}</b><div class="muted" style="margin-top:6px">und gib diesen Code ein:</div><div class="phone-code">${esc(r.code)}</div><div class="muted">5 Minuten gültig · ${r.devices.length} Handy(s) verbunden</div></div></div>`);
+  });
+  $('#phone-off').onclick = () => guard(async () => {
+    await api.granit('POST', '/api/app/devices', { all: true });
+    toast('Alle Handys wurden abgemeldet');
+    renderPhone();
+  });
+}
+setTimeout(renderPhone, 500);
 setInterval(() => { if (granitData || !granitError) loadGranit(false); }, 60_000);
 setTimeout(() => loadGranit(false), 2500);
 
@@ -2204,6 +2225,9 @@ async function loadSrvSettings() {
   $('#sl-prev-name').textContent = v.name; $('#sl-prev-motd').innerHTML = motdHtml(v.motd);
   $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist;
   $('#ss-info').textContent = `Du selbst trittst bei über Multiplayer → Direkt verbinden → localhost${v.port !== 25565 ? ':' + v.port : ''}. Ordner: ${s.dir}`;
+  $('#ss-bedrock').checked = !!v.bedrock;
+  $('#ss-bedrock-info').classList.toggle('hidden', !v.bedrock);
+  $('#ss-bedrock-info').textContent = `Handy im gleichen WLAN: Minecraft → Spielen → Server → Server hinzufügen → Adresse ${v.lanIp || 'IP dieses PCs'}, Port ${v.bedrockPort}. Von unterwegs: in der FritzBox Port ${v.bedrockPort} (UDP) zu diesem PC freigeben. Handy-Spieler erscheinen mit einem Punkt vor dem Namen (z. B. .Spieler123).`;
 }
 $('#sl-motd').oninput = () => { $('#sl-prev-motd').innerHTML = motdHtml($('#sl-motd').value); };
 $('#sl-save').onclick = () => guard(async () => { const s = curSrv(); await api.hosting.saveSettings(s.id, { motd: $('#sl-motd').value, desc: $('#sl-desc').value }); toast('Gespeichert. Die Serverliste zeigt den Text nach dem nächsten Neustart.'); loadServers(); });
@@ -2226,7 +2250,8 @@ $('#sl-pick').onclick = () => {
 };
 $('#ss-save').onclick = () => guard(async () => {
   const s = curSrv();
-  await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked });
+  if ($('#ss-bedrock').checked) toast('Geyser und Floodgate werden geladen …');
+  await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked, bedrock: $('#ss-bedrock').checked });
   toast('Gespeichert – Port und Spieler gelten nach dem nächsten Neustart.'); loadServers();
 });
 $('#ss-remove').onclick = () => guard(async () => {

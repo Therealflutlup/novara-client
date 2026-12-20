@@ -1,0 +1,27 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:block": {
+    "description": {
+      "identifier": "granit:granit_block",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2.5
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 30
+      },
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "granit_block",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:map_color": "#4a4c52",
+      "minecraft:display_name": "tile.granit.granit_block.name"
+    }
+  }
+}

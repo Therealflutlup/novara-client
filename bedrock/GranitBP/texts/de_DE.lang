@@ -1,0 +1,7 @@
+item.granit.granit_kristall.name=Granit-Kristall
+item.granit.granit_schwert.name=Granit-Schwert
+item.granit.granit_kompass.name=Granit-Kompass
+tile.granit.granit_block.name=Granit-Block
+tile.granit.granit_lampe.name=Granit-Lampe
+pack.name=Granit-Pack
+pack.description=Granit für Bedrock

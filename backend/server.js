@@ -287,7 +287,7 @@ function rawAuth(req) {
   if (id) return id;
   const w = webTokens.get(t);
   if (w) { if (w.exp > Date.now()) return w.uuid; webTokens.delete(t); }
-  return null;
+  return APP.tokenUser(t);
 }
 // Gebannte Spieler gelten ueberall als "nicht angemeldet"
 function auth(req) {
@@ -391,6 +391,7 @@ const G = require('./granit').create({
   setBroadcast: (b) => { broadcast = b; },
 });
 
+const APP = require('./app').create({ data, save, send, readBody, auth, clientIp });
 const CHAT = require('./chat').create({
   data, save, send, readBody, auth, rawAuth, normUuid, G, webTokens,
   mediaDir: process.env.CHAT_MEDIA_DIR || path.join(path.dirname(DATA_FILE), 'chatmedia'),
@@ -419,6 +420,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const ipKey = clientIp(req);
   if (ipKey && limited(ipKey)) return send(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten' });
+  if (await APP.route(req, res, p)) return;
   if (await GATEWAY.route(req, res, p)) return;
   if (await EXT.route(req, res, p)) return;
   if (await TICKETS.route(req, res, p)) return;

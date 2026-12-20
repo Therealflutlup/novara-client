@@ -807,3 +807,7 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 
 .cosm-plush { margin-top: 14px; }
 .cosm-plush .pl-head h2 { margin: 0 0 4px; }
+.phone-qr { display: flex; gap: 16px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.phone-qr svg { width: 160px; height: 160px; background: #fff; border-radius: 8px; flex: none; }
+.phone-url { word-break: break-all; user-select: text; }
+.phone-code { font-size: 26px; font-weight: 800; letter-spacing: 3px; color: var(--accent); margin: 4px 0; user-select: text; }

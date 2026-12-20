@@ -1,0 +1,9 @@
+{
+  "format_version": "1.21.40",
+  "granit:granit_block": {
+    "sound": "stone"
+  },
+  "granit:granit_lampe": {
+    "sound": "glass"
+  }
+}

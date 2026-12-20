@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "granit:granit_kompass",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "granit_kompass",
+      "minecraft:display_name": {
+        "value": "item.granit.granit_kompass.name"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:cooldown": {
+        "category": "granit_menu",
+        "duration": 0.5
+      },
+      "minecraft:glint": true
+    }
+  }
+}
