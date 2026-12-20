@@ -10,11 +10,11 @@ import java.util.*;
 public final class Commander {
     private Commander() {}
 
-    public enum Mode { AUTO, CHOP, MINE, ATTACK, BUILD, WALK }
+    public enum Mode { CHOP, MINE, ATTACK, BUILD, WALK }
 
     // ---------- Zustand ----------
     private static boolean active = false;
-    public static Mode mode = Mode.AUTO;
+    public static Mode mode = null; // nichts ausgewaehlt -> Klicks tun nichts
     public static String status = "";
     private static Task task = null;
     private static GPWorld W;
@@ -32,20 +32,23 @@ public final class Commander {
         active = true;
         panX = panZ = 0;
         fx = w.px(); fy = w.py(); fz = w.pz();
-        status = "Klick auf Baum, Erz, Gegner oder Boden";
+        mode = null;
+        status = "";
+        w.setCulling(false);
         updateCamera(1f);
     }
 
     public static void stop() {
         active = false;
         task = null;
-        if (W != null) { W.release(); W.stopMining(); }
+        mode = null;
+        if (W != null) { W.release(); W.stopMining(); W.setCulling(true); }
     }
 
     public static void cancelTask() {
         task = null;
         if (W != null) { W.release(); W.stopMining(); }
-        status = "Gestoppt";
+        status = "";
     }
 
     public static String taskName() { return task == null ? null : task.name(); }
@@ -93,21 +96,21 @@ public final class Commander {
 
     // ---------- Klicks ----------
     public static void click(GPWorld.Hit hit) {
-        if (W == null || hit == null || hit.kind() == 0) return;
-        Mode m = mode;
-        if (hit.kind() == 2) { if (m == Mode.AUTO || m == Mode.ATTACK) { task = new Attack(hit.entity(), hit.name()); return; } }
+        if (W == null || hit == null || hit.kind() == 0 || mode == null) return;
+        if (mode == Mode.ATTACK) { if (hit.kind() == 2) task = new Attack(hit.entity(), hit.name()); return; }
         if (hit.kind() != 1) return;
         int x = hit.x(), y = hit.y(), z = hit.z();
-        if (m == Mode.AUTO) m = W.isLog(x, y, z) ? Mode.CHOP : W.isOre(x, y, z) ? Mode.MINE : Mode.WALK;
-        switch (m) {
-            case CHOP -> { if (W.isLog(x, y, z)) task = new Chop(x, y, z); else status = "Das ist kein Baumstamm"; }
-            case MINE -> task = new Mine(x, y, z);
-            case BUILD -> task = new Build(x, y + 1, z);
-            case WALK -> task = new Walk(x, y + 1, z);
-            case ATTACK -> status = "Klick auf einen Gegner oder Spieler";
+        switch (mode) {
+            case CHOP -> { if (W.isLog(x, y, z)) task = new Chop(x, y, z); }
+            case MINE -> { if (W.breakable(x, y, z)) task = new Mine(x, y, z); }
+            case BUILD -> { if (W.solid(x, y, z)) task = new Build(x, y + 1, z); }
+            case WALK -> { if (W.solid(x, y, z)) task = new Walk(x, y + 1, z); }
             default -> {}
         }
     }
+
+    /** Werkzeug waehlen; nochmal druecken waehlt es wieder ab. */
+    public static void select(Mode m) { mode = mode == m ? null : m; }
 
     /** Knopf ohne Ziel: naechsten Baum / Erz / Gegner suchen. */
     public static void nearest(Mode m) {
@@ -520,7 +523,7 @@ public final class Commander {
             return true;
         }
         public String name() { return "Haus bauen"; }
-        public String doneText() { return "Haus fertig! 🏠"; }
+        public String doneText() { return "Haus fertig!"; }
     }
 
     // ---------- Hilfen ----------

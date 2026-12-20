@@ -43,4 +43,5 @@ public interface GPWorld {
     float fov();
     boolean keyDown(int glfwKey);
     void say(String text);
+    void setCulling(boolean on);
 }

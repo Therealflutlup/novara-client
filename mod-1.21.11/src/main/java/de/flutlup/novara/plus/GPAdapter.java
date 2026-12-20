@@ -177,4 +177,10 @@ public final class GPAdapter implements GPWorld {
     public float fov() { return mc.options.getFov().getValue(); }
     public boolean keyDown(int k) { return InputUtil.isKeyPressed(mc.getWindow(), k); }
     public void say(String text) { if (mc.player != null) mc.player.sendMessage(Text.literal("§6[Granit+] §f" + text), false); }
+    private boolean prevCull = true;
+    public void setCulling(boolean on) {
+        if (!on) { prevCull = mc.chunkCullingEnabled; mc.chunkCullingEnabled = false; }
+        else mc.chunkCullingEnabled = prevCull;
+        if (mc.worldRenderer != null) mc.worldRenderer.scheduleTerrainUpdate();
+    }
 }

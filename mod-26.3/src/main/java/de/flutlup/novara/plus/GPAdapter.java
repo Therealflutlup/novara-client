@@ -176,4 +176,9 @@ public final class GPAdapter implements GPWorld {
     public float fov() { return mc.options.fov().get(); }
     public boolean keyDown(int k) { return InputConstants.isKeyDown(k); }
     public void say(String text) { if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§6[Granit+] §f" + text)); }
+    private boolean prevCull = true;
+    public void setCulling(boolean on) {
+        if (!on) { prevCull = mc.smartCull; mc.smartCull = false; }
+        else mc.smartCull = prevCull;
+    }
 }
