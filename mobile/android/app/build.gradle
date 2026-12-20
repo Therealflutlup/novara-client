@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'de.granit.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.granit.app'
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('APP_CODE') ?: '1')
+        versionName System.getenv('APP_VERSION') ?: '1.0.0'
+        buildConfigField 'String', 'APP_URL', '"https://dcl.tailafcfe1.ts.net:8443/app/"'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // wird NICHT hier signiert – das passiert auf dem Server-Laptop (Schluessel bleibt dort)
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'androidx.core:core:1.13.1' }

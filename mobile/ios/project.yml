@@ -1,0 +1,21 @@
+name: Granit
+options:
+  bundleIdPrefix: de.granit
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Granit:
+    type: application
+    platform: iOS
+    sources: [Granit]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.granit.app
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Granit/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO

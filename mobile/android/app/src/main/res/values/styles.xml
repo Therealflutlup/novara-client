@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="GranitTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">#FF17181B</item>
+        <item name="android:navigationBarColor">#FF17181B</item>
+        <item name="android:colorAccent">#FFEF8A3A</item>
+    </style>
+</resources>

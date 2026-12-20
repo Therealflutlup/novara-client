@@ -448,10 +448,27 @@ async function meTab() {
     h('div', { class: 'card' }, h('h3', {}, 'Tagesbelohnung'), h('div', { class: 'muted' }, 'Serie: ' + (d.streak || 0) + ' Tage'), days, claim),
     h('div', { class: 'list' },
       h('div', { class: 'row tap', onclick: leaderboard }, h('div', { class: 'av' }, '🏆'), h('div', { class: 'mid' }, h('div', { class: 'name' }, 'Bestenliste'), h('div', { class: 'sub' }, 'Coins, Spielzeit, Serien'))),
-      h('a', { class: 'row tap', href: '/app/Granit-Pack.mcaddon', download: 'Granit-Pack.mcaddon', style: 'color:inherit;text-decoration:none' }, h('div', { class: 'av' }, '⛏'), h('div', { class: 'mid' }, h('div', { class: 'name' }, 'Granit-Pack für Minecraft (Handy)'), h('div', { class: 'sub' }, 'Antippen → mit Minecraft öffnen → in der Welt aktivieren'))),
+      packRow(),
       h('div', { class: 'row tap', onclick: tickets }, h('div', { class: 'av' }, '🎫'), h('div', { class: 'mid' }, h('div', { class: 'name' }, 'Support'), h('div', { class: 'sub' }, 'Tickets ansehen und schreiben'))),
       h('div', { class: 'row tap', onclick: () => { if (confirm('Dieses Handy abmelden?')) logout(); } }, h('div', { class: 'av' }, '↩'), h('div', { class: 'mid' }, h('div', { class: 'name' }, 'Abmelden')))),
     h('p', { class: 'muted', style: 'text-align:center;font-size:12px' }, 'Tipp: Über „Zum Startbildschirm hinzufügen“ wird Granit eine App.'));
+}
+
+// ---- Granit-Pack in Minecraft importieren (in der Granit-App direkt, im Browser als Download) ----
+const native = {
+  android: () => typeof window.GranitNative !== 'undefined',
+  ios: () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.granit),
+};
+function importPack() {
+  if (native.android()) window.GranitNative.importPack();
+  else if (native.ios()) window.webkit.messageHandlers.granit.postMessage({ action: 'importPack' });
+}
+function packRow() {
+  const inApp = native.android() || native.ios();
+  const kids = [h('div', { class: 'av' }, '⛏'), h('div', { class: 'mid' }, h('div', { class: 'name' }, inApp ? 'Granit-Pack in Minecraft importieren' : 'Granit-Pack für Minecraft (Handy)'),
+    h('div', { class: 'sub' }, inApp ? 'Antippen – Minecraft öffnet sich und importiert ihn' : 'Antippen → mit Minecraft öffnen → in der Welt aktivieren'))];
+  if (inApp) return h('div', { class: 'row tap', onclick: importPack }, ...kids);
+  return h('a', { class: 'row tap', href: '/app/Granit-Pack.mcaddon', download: 'Granit-Pack.mcaddon', style: 'color:inherit;text-decoration:none' }, ...kids);
 }
 
 async function leaderboard() {
