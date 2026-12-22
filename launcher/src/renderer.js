@@ -2330,7 +2330,7 @@ async function loadSrvSettings() {
   $('#sl-icon').src = $('#sl-prev-icon').src = s.icon || DEFAULT_ICON;
   $('#sl-motd').value = v.motd.replace(/§/g, '&'); $('#sl-desc').value = v.desc;
   $('#sl-prev-name').textContent = v.name; $('#sl-prev-motd').innerHTML = motdHtml(v.motd);
-  $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-ram-info').textContent = v.pcRam ? `(dein PC hat ${v.pcRam} GB)` : ''; srvPcRam = v.pcRam || 0; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist;
+  $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-ram-info').textContent = v.pcRam ? `(dein PC hat ${v.pcRam} GB)` : ''; srvPcRam = v.pcRam || 0; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist; $('#ss-panel').checked = v.panel !== false;
   $('#ss-info').textContent = `Du selbst trittst bei über Multiplayer → Direkt verbinden → localhost${v.port !== 25565 ? ':' + v.port : ''}. Ordner: ${s.dir}`;
   $('#ss-bedrock').checked = !!v.bedrock;
   $('#ss-bedrock-info').classList.toggle('hidden', !v.bedrock);
@@ -2362,7 +2362,7 @@ $('#ss-save').onclick = () => guard(async () => {
   $('#ss-ram').value = ramWant;
   if (srvPcRam && ramWant > srvPcRam - 2 && !(await ask(`Dein PC hat ${srvPcRam} GB RAM. Mit ${ramWant} GB für den Server bleibt für Windows und Minecraft zu wenig übrig – der PC kann einfrieren oder der Server startet nicht.`, 'Trotzdem speichern', 'So viel RAM?'))) return;
   if ($('#ss-bedrock').checked) toast('Geyser und Floodgate werden geladen …');
-  await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked, bedrock: $('#ss-bedrock').checked });
+  await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked, panel: $('#ss-panel').checked, bedrock: $('#ss-bedrock').checked });
   toast('Gespeichert – Port und Spieler gelten nach dem nächsten Neustart.'); loadServers();
 });
 $('#ss-remove').onclick = () => guard(async () => {
@@ -2535,6 +2535,13 @@ $('#chat-form').addEventListener('submit', (e) => {
 });
 setInterval(() => { pollChat(); }, 4000);
 setTimeout(pollChat, 3000);
+
+// Server-Panel auf der Website (Anmeldung mit Einmal-Code)
+$('#srv-panel').onclick = () => guard(async () => {
+  const r = await api.panelCode();
+  api.openUrl('https://granit-client.de/panel.html#code=' + encodeURIComponent(r.code));
+  toast(`Web-Panel geöffnet – dein Code: ${r.code} (5 Minuten gültig)`, false, 9000);
+});
 
 // Team: Web-Panel auf der Website (Anmeldung mit Einmal-Code)
 $('#team-web').onclick = () => guard(async () => {

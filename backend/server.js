@@ -417,6 +417,7 @@ const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, a
 const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
 const PARTY = require('./party').create({ data, send, readBody, auth, G, relay, EMOTES });
 const PLUSH = require('./plush').create({ data, save, send, readBody, auth, G, isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}` });
+const PANEL = require('./panel').create({ data, save, send, readBody, readBigBody, auth, webTokens, G });
 G.setPlushOf(PLUSH.publicPlushes);
 G.setBeltOf(PLUSH.publicBelt);
 G.setMeExtra((id) => ({ extensions: EXT.view(id) }));
@@ -437,6 +438,7 @@ async function handle(req, res) {
   if (await CHAT.route(req, res, p)) return;
   // ---- Partner ----
   if (!Array.isArray(data.partners)) data.partners = [];
+  if (await PANEL.route(req, res, p)) return;
   if (req.method === 'GET' && p === '/api/partners') {
     return send(res, 200, { partners: data.partners.map((x) => ({ ...x })) });
   }
@@ -867,7 +869,7 @@ const server = http.createServer((req, res) => {
   });
 });
 server.on('upgrade', (req, socket, head) => {
-  try { if (!relay.upgrade(req, socket, head)) socket.destroy(); } catch (e) { console.error('[welt]', e); socket.destroy(); }
+  try { if (!PANEL.upgrade(req, socket, head) && !relay.upgrade(req, socket, head)) socket.destroy(); } catch (e) { console.error('[welt]', e); socket.destroy(); }
 });
 
 if (require.main === module) {

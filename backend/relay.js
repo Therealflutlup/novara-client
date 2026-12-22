@@ -250,4 +250,4 @@ function create({ auth, data, onChange }) {
   return { upgrade, roomFor, rooms, openTcp, setAllow: (fn) => { extraAllow = fn; } };
 }
 
-module.exports = { create, Ws };
+module.exports = { create, Ws, accept, reject };

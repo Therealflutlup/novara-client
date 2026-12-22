@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('novara', {
   team: (method, path, body) => ipcRenderer.invoke('team:call', method, path, body),
   teamUploadMod: (id) => ipcRenderer.invoke('team:uploadMod', id),
   teamWebLogin: () => ipcRenderer.invoke('team:weblogin'),
+  panelCode: () => ipcRenderer.invoke('panel:code'),
   exmods: { install: (profileId, mod) => ipcRenderer.invoke('exmods:install', profileId, mod) },
   play: call('game:play'),
   stop: call('game:stop'),

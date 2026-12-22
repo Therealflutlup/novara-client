@@ -8,6 +8,8 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const P = require('./paths');
+// Electron 33 (Node 20) hat kein eingebautes WebSocket im Hauptprozess
+const WebSocket = globalThis.WebSocket || require('ws');
 const { getJson, download, UA } = require('./http');
 const versions = require('./versions');
 const modrinth = require('./modrinth');
@@ -178,7 +180,7 @@ const stripColors = (s) => String(s || '').replace(/[§&][0-9a-fk-or]/gi, '').tr
 async function settings(id) {
   const s = await get(id);
   const p = await readProps(s.dir);
-  return { name: s.name, version: s.version, ram: s.ram, granit: s.granit !== false, port: Number(p['server-port'] || 25565), motd: p.motd || '',
+  return { name: s.name, version: s.version, ram: s.ram, granit: s.granit !== false, panel: s.panel !== false, port: Number(p['server-port'] || 25565), motd: p.motd || '',
     maxPlayers: Number(p['max-players'] || 20), whitelist: p['white-list'] === 'true', onlineMode: p['online-mode'] !== 'false', desc: s.desc || '',
     bedrock: await bedrockInstalled(s), bedrockPort: 19132, lanIp: lanIp(), pcRam: Math.round(require('os').totalmem() / 1073741824) };
 }
@@ -228,6 +230,7 @@ async function saveSettings(id, v) {
   if (v.name) meta.name = String(v.name).slice(0, 40);
   if (v.ram) meta.ram = Math.max(1, Math.min(100, v.ram | 0));
   if (typeof v.granit === 'boolean') meta.granit = v.granit;
+  if (typeof v.panel === 'boolean') meta.panel = v.panel;
   if (typeof v.desc === 'string') meta.desc = v.desc.slice(0, 140);
   if (typeof v.bedrock === 'boolean' && v.bedrock !== (await bedrockInstalled(s))) {
     if (running.has(id)) throw new Error('Stoppe den Server, bevor du Handy-Spieler an- oder ausschaltest');
@@ -351,6 +354,18 @@ function stop(id) {
   if (!r) return;
   try { r.proc.stdin.write('stop\n'); } catch { /* egal */ }
   setTimeout(() => { if (running.get(id) === r) r.proc.kill(); }, 60000).unref();
+}
+function kill(id) {
+  const r = running.get(id);
+  if (r) try { r.proc.kill('SIGKILL'); } catch { /* egal */ }
+}
+function players(id) { const r = running.get(id); return r ? [...r.players] : []; }
+async function stopAndWait(id, ms = 70000) {
+  if (!running.has(id)) return;
+  stop(id);
+  const t0 = Date.now();
+  while (running.has(id) && Date.now() - t0 < ms) await new Promise((res) => setTimeout(res, 300));
+  if (running.has(id)) { kill(id); await new Promise((res) => setTimeout(res, 1500)); }
 }
 async function stopAll() {
   const ids = [...running.keys()];
@@ -549,5 +564,6 @@ async function browse(id, rel = '.') {
 module.exports = {
   freePort,
   runningCount: () => running.size, setHooks, list, create, importFolder, remove, paperVersions, settings, saveSettings, setIcon, start, stop, stopAll, command, logs, status,
+  kill, players, stopAndWait, isRunning: (id) => running.has(id),
   setGranit, pluginSearch, pluginInstall, plugins, pluginToggle, pluginRemove, addFiles, browse, get, readProps, writeProps,
 };

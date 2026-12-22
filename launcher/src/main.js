@@ -18,6 +18,7 @@ const serverping = require('./core/serverping');
 const serversdat = require('./core/serversdat');
 const updater = require('./core/updater');
 const servers = require('./core/servers');
+const panelAgent = require('./core/panel-agent');
 // Einstellungen bleiben nach der Umbenennung (Novara -> Granit) im alten Ordner erhalten
 app.setPath('userData', path.join(app.getPath('appData'), 'Novara Launcher'));
 const { DiscordRpc } = require('./core/discordrpc');
@@ -93,6 +94,7 @@ function loadAccount() {
 }
 /** Konto speichern und aktiv setzen; null = aktives Konto entfernen. */
 function saveAccount(a) {
+  setTimeout(restartPanel, 1500);
   const d = loadStore();
   if (!a) {
     d.accounts = d.accounts.filter((x) => !(x.mc && x.mc.uuid === d.active));
@@ -311,9 +313,9 @@ handle('auth:local', async (mode, name, password) => {
   backendToken = r.token;
   return { name: r.name, uuid: r.uuid, local: true };
 });
-handle('auth:logout', () => { saveAccount(null); backendToken = null; const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local } : null; });
+handle('auth:logout', () => { saveAccount(null); backendToken = null; setTimeout(restartPanel, 1500); const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local } : null; });
 handle('accounts:list', () => listAccounts());
-handle('accounts:select', (uuid) => { selectAccount(uuid); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local }; });
+handle('accounts:select', (uuid) => { selectAccount(uuid); setTimeout(restartPanel, 1500); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local }; });
 
 // ---- Spielen ----
 let lastPlay = null; // { profileId, server } fuer den Neustart beim Konto-Wechsel
@@ -835,6 +837,16 @@ handle('team:call', async (method, p, body) => {
   return json;
 });
 // Web-Login fuers Team-Panel auf der Website: immer mit dem eigenen Granit-Konto (nicht dem Admin-Schluessel)
+// Server-Panel auf der Website: Verbindung halten und Einmal-Code fuer die Anmeldung
+function restartPanel() { panelAgent.stop(); panelAgent.start({ token: (fresh) => { if (fresh) backendToken = null; return granitToken().catch(() => null); }, backend: BACKEND, log: (t) => console.log(t) }); }
+app.whenReady().then(() => setTimeout(restartPanel, 5000));
+handle('panel:code', async () => {
+  const r = await fetch(BACKEND + '/api/panel/code', { method: 'POST', headers: { Authorization: `Bearer ${await granitToken()}` } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
+  panelAgent.pushList(true);
+  return j;
+});
 handle('team:weblogin', async () => {
   const r = await fetch(BACKEND + '/api/admin/weblogin', { method: 'POST', headers: { Authorization: `Bearer ${await granitToken()}` } });
   const j = await r.json().catch(() => ({}));
@@ -953,8 +965,8 @@ app.whenReady().then(startBridge);
 
 // ---------- Eigene Server (Paper) ----------
 servers.setHooks({
-  log: (id, line) => send('server:log', { id, line }),
-  state: (id, st) => send('server:state', { id, status: st }),
+  log: (id, line) => { send('server:log', { id, line }); panelAgent.onLog(id, line); },
+  state: (id, st) => { send('server:state', { id, status: st }); panelAgent.onState(id, st); },
   token: (fresh) => { if (fresh) backendToken = null; return granitToken().catch(() => null); },
   backend: BACKEND,
   java: (component) => game.ensureJava(component, (text) => send('server:progress', { text })),
