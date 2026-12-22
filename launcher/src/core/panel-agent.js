@@ -345,6 +345,25 @@ const ops = {
     pushList(true);
   },
 
+  // Software & Version
+  async 'software.types'(s) {
+    const T = servers.softwareTypes();
+    return { current: { type: s.type || 'paper', version: s.version || '' }, types: Object.entries(T).map(([id, t]) => ({ id, name: t.name, desc: t.desc })) };
+  },
+  async 'software.versions'(s, a) { return { versions: await servers.softwareVersions(String(a.type || 'paper')) }; },
+  async 'software.change'(s, a, by) {
+    notBusy(s);
+    if (servers.isRunning(s.id)) throw new Error('Stoppe den Server zuerst');
+    setBusy(s.id, 'Software wird gewechselt');
+    onLog(s.id, `[Granit] ${by} wechselt auf ${a.type} ${a.version} …`);
+    let last = 0;
+    servers.changeSoftware(s.id, { type: String(a.type), version: String(a.version) }, (t) => { if (Date.now() - last > 1200 || /Fertig/.test(t)) { last = Date.now(); onLog(s.id, '[Granit] ' + t); } })
+      .then(() => { onLog(s.id, '[Granit] Software gewechselt – du kannst den Server jetzt starten.'); pushList(true); })
+      .catch((e) => onLog(s.id, '[Granit] Wechsel fehlgeschlagen: ' + e.message))
+      .finally(() => setBusy(s.id, ''));
+    return { started: true };
+  },
+
   // Plugins
   async 'plugins.list'(s) { return { plugins: await servers.plugins(s.id) }; },
   async 'plugins.toggle'(s, a) { await servers.pluginToggle(s.id, String(a.file || ''), !!a.enabled); },
@@ -363,4 +382,4 @@ async function readChunk(abs, offset) {
   } finally { await fh.close(); }
 }
 
-module.exports = { start, stop, onLog, onState, pushList, ops, listBackups };
+module.exports = { start, stop, onLog, onState, pushList, ops, listBackups, createBackup };

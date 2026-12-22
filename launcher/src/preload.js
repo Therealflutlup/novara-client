@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('novara', {
   modrinth: { search: call('modrinth:search'), install: call('modrinth:install') },
   curseforge: { install: call('curseforge:install') },
   hosting: {
-    list: call('servers:list'), paperVersions: call('servers:paperVersions'), create: call('servers:create'), importFolder: call('servers:import'),
+    list: call('servers:list'), paperVersions: call('servers:paperVersions'), types: call('servers:types'), changeSoftware: call('servers:changeSoftware'), create: call('servers:create'), importFolder: call('servers:import'),
     remove: call('servers:remove'), start: call('servers:start'), stop: call('servers:stop'), command: call('servers:command'), logs: call('servers:logs'),
     settings: call('servers:settings'), saveSettings: call('servers:saveSettings'), setIcon: call('servers:setIcon'), setGranit: call('servers:setGranit'),
     pluginSearch: call('servers:pluginSearch'), pluginInstall: call('servers:pluginInstall'), plugins: call('servers:plugins'),
@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('novara', {
   admin: { check: call('admin:check') },
   news: { list: call('news:list'), post: call('news:post'), remove: call('news:delete') },
   shots: { list: call('shots:list'), open: call('shots:open'), copy: call('shots:copy'), remove: call('shots:delete'), folder: call('shots:folder') },
-  on: (ch, cb) => ipcRenderer.on(ch, (_e, d) => cb(d)),
+  on: (ch, cb) => { const f = (_e, d) => cb(d); ipcRenderer.on(ch, f); return () => ipcRenderer.removeListener(ch, f); },
   minimize: () => ipcRenderer.send('win:minimize'),
   maximize: () => ipcRenderer.send('win:maximize'),
   close: () => ipcRenderer.send('win:close'),

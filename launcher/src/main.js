@@ -973,7 +973,9 @@ servers.setHooks({
 });
 const srvProgress = (text) => send('server:progress', { text });
 handle('servers:list', () => servers.list());
-handle('servers:paperVersions', () => servers.paperVersions());
+handle('servers:paperVersions', (t) => servers.paperVersions(t));
+handle('servers:types', () => servers.softwareTypes());
+handle('servers:changeSoftware', (id, o) => servers.changeSoftware(id, o, srvProgress).then((r) => { panelAgent.pushList(true); return r; }));
 handle('servers:create', (o) => servers.create(o, srvProgress));
 handle('servers:import', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Server-Ordner wählen (mit server.jar)', properties: ['openDirectory'] });

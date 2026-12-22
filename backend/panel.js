@@ -25,6 +25,7 @@ const OPS = {
   'files.rename': 'manager', 'files.delete': 'manager', 'files.download': 'manager', 'files.unzip': 'manager',
   'backups.list': 'manager', 'backups.create': 'manager', 'backups.restore': 'manager', 'backups.delete': 'manager', 'backups.download': 'manager',
   'settings.get': 'manager', 'settings.save': 'manager',
+  'software.types': 'manager', 'software.versions': 'manager', 'software.change': 'manager',
   'plugins.list': 'manager', 'plugins.toggle': 'manager', 'plugins.remove': 'manager',
 };
 const REQ_TIMEOUT = 60_000;
@@ -269,7 +270,7 @@ function create({ data, save, send, readBody, readBigBody, auth, webTokens, G, d
       try { args = await (op === 'files.write' ? readBigBody(req, 6 * 1024 * 1024) : readBody(req)); } catch (e) { return send(res, 400, { error: e.message }), true; }
       try {
         const out = await ask(srv, op, args, id);
-        if (['start', 'stop', 'restart', 'kill', 'command', 'files.write', 'files.delete', 'files.rename', 'backups.restore', 'backups.delete', 'settings.save'].includes(op)) {
+        if (['start', 'stop', 'restart', 'kill', 'command', 'files.write', 'files.delete', 'files.rename', 'backups.restore', 'backups.delete', 'settings.save', 'software.change'].includes(op)) {
           const what = op === 'command' ? '/' + String(args.cmd || '').slice(0, 80) : op;
           if (role !== 'owner') pushLog(sid, `[Panel] ${nameOf(id)}: ${what}`);
         }

@@ -631,7 +631,7 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .mc-preview img{width:48px;height:48px;image-rendering:pixelated}
 .mc-preview div{display:flex;flex-direction:column;gap:3px}.mc-preview b{color:#fff}
 .srv-create .grid2,.st-pane .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-.srv-create label,.st-pane .grid2 label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.srv-create .grid2 label,.st-pane .grid2 label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .switch{position:relative;display:inline-block;width:34px;height:18px}.switch input{display:none}
 .switch span{position:absolute;inset:0;background:#444;border-radius:9px;transition:.15s}
 .switch span:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
@@ -876,3 +876,5 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .sh-card .info { flex:1; min-width:0; }
 .sh-card .info p { margin:2px 0; font-size:12px; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sh-card .by { font-size:11px; opacity:.55; }
+.ss-soft { border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+.ss-soft .grid2 label { display: flex; flex-direction: column; gap: 4px; }

@@ -508,18 +508,20 @@
 
       <!-- SCREENSHOTS -->
       <section class="page pad" id="page-servers">
-        <div class="page-head"><div><h1>Eigener Server</h1><p class="muted">Paper-Server auf deinem PC – deine Granit-Freunde treten ohne Portfreigabe bei.</p></div>
+        <div class="page-head"><div><h1>Eigener Server</h1><p class="muted">Paper, Purpur, Spigot, Fabric, Velocity & mehr auf deinem PC – deine Granit-Freunde treten ohne Portfreigabe bei.</p></div>
           <div class="row"><button class="btn" id="srv-panel" title="Server im Browser verwalten – auch vom Handy"><svg><use href="#i-globe"/></svg>Web-Panel</button><button class="btn" id="srv-import"><svg><use href="#i-folder"/></svg>Vorhandenen Ordner</button><button class="btn primary" id="srv-new"><svg><use href="#i-plus"/></svg>Neuer Server</button></div></div>
         <div class="srv-layout">
           <div class="srv-list" id="srv-list"></div>
           <div class="srv-main" id="srv-main">
             <div class="card srv-create hidden" id="srv-create">
-              <h2>Neuer Paper-Server</h2>
+              <h2>Neuer Server</h2>
               <div class="grid2">
                 <label>Name<input class="field" id="sc-name" maxlength="40" value="Mein Server"></label>
-                <label>Minecraft-Version<select class="field" id="sc-version"><option>Lade …</option></select></label>
+                <label>Server-Software<select class="field" id="sc-type"></select></label>
+                <label>Version<select class="field" id="sc-version"><option>Lade …</option></select></label>
                 <label>Arbeitsspeicher<select class="field" id="sc-ram"><option value="2">2 GB</option><option value="3">3 GB</option><option value="4" selected>4 GB</option><option value="6">6 GB</option><option value="8">8 GB</option><option value="12">12 GB</option><option value="16">16 GB</option><option value="24">24 GB</option><option value="32">32 GB</option><option value="48">48 GB</option><option value="64">64 GB</option><option value="100">100 GB</option></select></label>
               </div>
+              <p class="muted small" id="sc-type-desc" style="margin:-4px 0 10px"></p>
               <label class="check"><input type="checkbox" id="sc-eula"><span></span>Ich akzeptiere die <a href="#" id="sc-eula-link">Minecraft-EULA</a></label>
               <div class="row"><button class="btn" id="sc-cancel">Abbrechen</button><button class="btn primary" id="sc-go">Server erstellen</button><span class="muted small" id="sc-progress"></span></div>
             </div>
@@ -609,6 +611,15 @@
                     <label>Max. Spieler<input class="field" id="ss-max" type="number" min="1" max="500"></label>
                   </div>
                   <label class="check"><input type="checkbox" id="ss-wl"><span></span>Whitelist (nur eingetragene Spieler)</label>
+                  <div class="ss-soft">
+                    <b>Server-Software &amp; Version</b> <span class="muted small" id="ss-soft-cur"></span>
+                    <div class="grid2" style="margin-top:8px">
+                      <label>Software<select class="field" id="ss-type"></select></label>
+                      <label>Version<select class="field" id="ss-ver"><option>Lade …</option></select></label>
+                    </div>
+                    <p class="muted small" id="ss-type-desc"></p>
+                    <div class="row"><button class="btn" id="ss-soft-go">Wechseln</button><span class="muted small" id="ss-soft-prog"></span></div>
+                  </div>
                   <label class="check"><input type="checkbox" id="ss-panel"><span></span>Im Web-Panel steuerbar (granit-client.de/panel – Konsole, Dateien, Backups, Rechte)</label>
                   <label class="check"><input type="checkbox" id="ss-bedrock"><span></span>Handy-Spieler erlauben (Bedrock, über Geyser + Floodgate)</label>
                   <p class="muted small hidden" id="ss-bedrock-info"></p>

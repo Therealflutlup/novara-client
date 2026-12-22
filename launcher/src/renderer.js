@@ -1,4 +1,5 @@
 'use strict';
+const SRV_NAME = { paper: 'Paper', purpur: 'Purpur', folia: 'Folia', spigot: 'Spigot', bukkit: 'CraftBukkit', velocity: 'Velocity', fabric: 'Fabric', vanilla: 'Vanilla' };
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -2199,7 +2200,7 @@ async function renderSrvDetail() {
   const st = s.status || {};
   $('#sd-icon').src = s.icon || DEFAULT_ICON;
   $('#sd-name').textContent = s.name;
-  $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}${s.exists === false ? ' · Ordner fehlt!' : ''}`;
+  $('#sd-sub').textContent = `${SRV_NAME[s.type] || 'Paper'} ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}${s.exists === false ? ' · Ordner fehlt!' : ''}`;
   $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
   $('#sd-start').classList.toggle('danger', !!st.running);
   $('#sd-granit').checked = s.granit !== false;
@@ -2227,7 +2228,7 @@ api.on('server:state', ({ id, status }) => {
   renderSrvList();
   if (id === srvSel) {
     const st = status;
-    $('#sd-sub').textContent = `Paper ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}`;
+    $('#sd-sub').textContent = `${SRV_NAME[s.type] || 'Paper'} ${s.version || '?'} · ${st.running ? (st.ready ? `läuft · ${st.players} Spieler · Granit: ${st.granit === 'an' ? 'verbunden' : st.granit}` : 'startet …') : 'gestoppt'}`;
     $('#sd-start').textContent = st.running ? 'Stoppen' : 'Starten';
     $('#sd-start').classList.toggle('danger', !!st.running);
   }
@@ -2248,13 +2249,25 @@ $('#sd-send').onclick = sendCmd;
 $('#sd-cmd').onkeydown = (e) => { if (e.key === 'Enter') sendCmd(); };
 
 // Neu / Import
+// Server-Software (Paper, Purpur, Folia, Spigot, Bukkit, Velocity, Fabric, Vanilla)
+let srvTypes = null;
+const verCache = {};
+async function srvTypeList() { if (!srvTypes) srvTypes = await api.hosting.types(); return srvTypes; }
+async function fillVersions(sel, type, keep) {
+  sel.innerHTML = '<option>Lade …</option>'; sel.disabled = true;
+  try {
+    const vs = verCache[type] || (verCache[type] = await api.hosting.paperVersions(type));
+    sel.innerHTML = vs.map((v) => `<option ${v === keep ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  } finally { sel.disabled = false; }
+}
+async function fillTypes(sel, cur) {
+  const T = await srvTypeList();
+  sel.innerHTML = Object.entries(T).map(([id, t]) => `<option value="${id}" ${id === cur ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+}
+$('#sc-type').onchange = () => guard(async () => { const T = await srvTypeList(); $('#sc-type-desc').textContent = T[$('#sc-type').value].desc; await fillVersions($('#sc-version'), $('#sc-type').value); });
 $('#srv-new').onclick = () => guard(async () => {
   $('#srv-create').classList.remove('hidden'); $('#srv-detail').classList.add('hidden'); $('#srv-empty').classList.add('hidden');
-  const sel = $('#sc-version');
-  if (sel.options.length <= 1) {
-    const vs = await api.hosting.paperVersions();
-    sel.innerHTML = vs.slice(0, 40).map((v) => `<option>${esc(v)}</option>`).join('');
-  }
+  if (!$('#sc-type').options.length) { await fillTypes($('#sc-type'), 'paper'); $('#sc-type').onchange(); }
 });
 $('#sc-cancel').onclick = () => { $('#srv-create').classList.add('hidden'); renderSrvList(); renderSrvDetail(); };
 $('#sc-eula-link').onclick = (e) => { e.preventDefault(); api.openUrl('https://aka.ms/MinecraftEULA'); };
@@ -2262,7 +2275,7 @@ $('#sc-go').onclick = () => guard(async () => {
   if (!$('#sc-eula').checked) { toast('Bitte die Minecraft-EULA bestätigen', true); return; }
   $('#sc-go').disabled = true;
   try {
-    const s = await api.hosting.create({ name: $('#sc-name').value.trim() || 'Mein Server', version: $('#sc-version').value, ram: Number($('#sc-ram').value), eula: true });
+    const s = await api.hosting.create({ name: $('#sc-name').value.trim() || 'Mein Server', type: $('#sc-type').value, version: $('#sc-version').value, ram: Number($('#sc-ram').value), eula: true });
     $('#srv-create').classList.add('hidden'); srvSel = s.id; srvTab = 'console';
     toast('Server erstellt! Klick auf „Starten“.');
     await loadServers();
@@ -2333,6 +2346,12 @@ async function loadSrvSettings() {
   $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-ram-info').textContent = v.pcRam ? `(dein PC hat ${v.pcRam} GB)` : ''; srvPcRam = v.pcRam || 0; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist; $('#ss-panel').checked = v.panel !== false;
   $('#ss-info').textContent = `Du selbst trittst bei über Multiplayer → Direkt verbinden → localhost${v.port !== 25565 ? ':' + v.port : ''}. Ordner: ${s.dir}`;
   $('#ss-bedrock').checked = !!v.bedrock;
+  srvSoft = { type: v.type, version: v.version };
+  $('#ss-soft-cur').textContent = `– jetzt: ${v.typeName} ${v.version || ''}`;
+  await fillTypes($('#ss-type'), v.type);
+  const T = await srvTypeList(); $('#ss-type-desc').textContent = T[v.type].desc;
+  $('#ss-bedrock').closest('label').classList.toggle('hidden', !T[v.type].bedrock && !v.bedrock);
+  fillVersions($('#ss-ver'), v.type, v.version).catch(() => {});
   $('#ss-bedrock-info').classList.toggle('hidden', !v.bedrock);
   $('#ss-bedrock-info').textContent = `Handy im gleichen WLAN: Minecraft → Spielen → Server → Server hinzufügen → Adresse ${v.lanIp || 'IP dieses PCs'}, Port ${v.bedrockPort}. Von unterwegs: in der FritzBox Port ${v.bedrockPort} (UDP) zu diesem PC freigeben. Handy-Spieler erscheinen mit einem Punkt vor dem Namen (z. B. .Spieler123).`;
 }
@@ -2355,7 +2374,31 @@ $('#sl-pick').onclick = () => {
   });
   inp.click();
 };
-let srvPcRam = 0;
+let srvPcRam = 0, srvSoft = null;
+$('#ss-type').onchange = () => guard(async () => { const T = await srvTypeList(); $('#ss-type-desc').textContent = T[$('#ss-type').value].desc; await fillVersions($('#ss-ver'), $('#ss-type').value, srvSoft && srvSoft.version); });
+$('#ss-soft-go').onclick = () => guard(async () => {
+  const s = curSrv(); if (!s) return;
+  const type = $('#ss-type').value, version = $('#ss-ver').value, T = await srvTypeList();
+  if (!version || version === 'Lade …') return;
+  if (srvSoft && type === srvSoft.type && version === srvSoft.version) { toast('Das ist schon die aktuelle Version.'); return; }
+  if (s.status && s.status.running) { toast('Stoppe den Server zuerst.', true); return; }
+  const mcOld = srvSoft && srvSoft.type !== 'velocity' ? srvSoft.version : '', mcNew = type !== 'velocity' ? version : '';
+  const older = mcOld && mcNew && cmpVer(mcNew, mcOld) < 0;
+  let msg = `Auf ${T[type].name} ${version} wechseln? Vorher wird automatisch ein Backup gemacht.`;
+  if (older) msg += `\n\nAchtung: ${version} ist älter als ${mcOld}. Eine Welt lässt sich nicht auf eine ältere Version zurückstellen – sie kann kaputtgehen. Nimm dafür besser ein altes Backup.`;
+  if (srvSoft && (srvSoft.type === 'fabric') !== (type === 'fabric') && type !== 'vanilla' && srvSoft.type !== 'vanilla') msg += '\n\nPlugins und Fabric-Mods passen nicht zueinander – nach dem Wechsel musst du sie neu installieren.';
+  if (type === 'velocity' || (srvSoft && srvSoft.type === 'velocity')) msg += '\n\nVelocity ist ein Proxy und kein normaler Minecraft-Server – Welt und Plugins passen nicht zum Wechsel.';
+  if (T[type].desc.includes('gebaut')) msg += '\n\nSpigot und Bukkit werden beim ersten Mal auf deinem PC gebaut. Das lädt ein Java-Paket (ca. 200 MB) und dauert 5–15 Minuten.';
+  if (!(await ask(msg, 'Wechseln', 'Server-Software ändern?'))) return;
+  $('#ss-soft-go').disabled = true;
+  const off = api.on('server:progress', ({ text }) => { $('#ss-soft-prog').textContent = text; });
+  try {
+    await api.hosting.changeSoftware(s.id, { type, version });
+    toast(`Fertig – jetzt ${T[type].name} ${version}. Starte den Server.`);
+    await loadServers(); loadSrvSettings();
+  } finally { $('#ss-soft-go').disabled = false; $('#ss-soft-prog').textContent = ''; if (typeof off === 'function') off(); }
+});
+function cmpVer(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; }
 $('#ss-save').onclick = () => guard(async () => {
   const s = curSrv();
   const ramWant = Math.max(1, Math.min(100, Number($('#ss-ram').value) || 4));

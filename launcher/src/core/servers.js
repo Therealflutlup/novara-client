@@ -13,11 +13,11 @@ const WebSocket = globalThis.WebSocket || require('ws');
 const { getJson, download, UA } = require('./http');
 const versions = require('./versions');
 const modrinth = require('./modrinth');
+const software = require('./server-software');
 
 const FILL = process.env.NOVARA_PAPER_API || 'https://fill.papermc.io';
 const META = 'granit-server.json';
 const listFile = () => path.join(P.root(), 'servers.json');
-const PLUGIN_LOADERS = ['paper', 'spigot', 'bukkit', 'purpur', 'folia'];
 
 const running = new Map(); // id -> { proc, log: [], players, bridge }
 let hooks = { log() {}, state() {}, token: async () => null, backend: '', java: async () => 'java' };
@@ -57,36 +57,12 @@ async function list() {
 }
 
 // ---------- Anlegen / Importieren ----------
-async function paperVersions() {
-  const res = await getJson(`${FILL}/v3/projects/paper`);
-  const all = [];
-  for (const group of Object.values(res.versions || {})) for (const v of group) all.push(v);
-  // Neueste zuerst, nur stabile Zahlenversionen
-  return all.filter((v) => /^[0-9][0-9.]*$/.test(v)).sort((a, b) => cmpVersion(b, a));
-}
+async function paperVersions(type = 'paper') { return software.list(type); }
 function cmpVersion(a, b) {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
   return 0;
 }
-async function downloadPaper(version, dir, progress) {
-  progress && progress(`Paper ${version} wird gesucht …`);
-  const builds = await getJson(`${FILL}/v3/projects/paper/versions/${encodeURIComponent(version)}/builds`);
-  const b = (Array.isArray(builds) ? builds : []).find((x) => x.channel === 'STABLE') || (Array.isArray(builds) ? builds[0] : null);
-  if (!b) throw new Error(`Für Minecraft ${version} gibt es noch kein Paper`);
-  const d = (b.downloads && (b.downloads['server:default'] || Object.values(b.downloads)[0])) || null;
-  if (!d || !d.url) throw new Error(`Für Minecraft ${version} gibt es noch kein Paper`);
-  progress && progress(`Paper ${version} (Build ${b.id}) wird geladen …`);
-  const dest = path.join(dir, 'server.jar');
-  await download(d.url, dest + '.part');
-  if (d.checksums && d.checksums.sha256) {
-    const h = crypto.createHash('sha256').update(await fsp.readFile(dest + '.part')).digest('hex');
-    if (h !== d.checksums.sha256) { await fsp.rm(dest + '.part', { force: true }); throw new Error('Paper-Download beschädigt – bitte nochmal versuchen'); }
-  }
-  await fsp.rename(dest + '.part', dest);
-  return b.id;
-}
-
 /** Ersten freien TCP-Port ab start finden (auch Ports anderer Granit-Server auslassen). */
 async function freePort(start) {
   const used = new Set();
@@ -108,17 +84,51 @@ async function freePort(start) {
   return start;
 }
 
-async function create({ name, version, eula, ram }, progress) {
+async function create({ name, version, eula, ram, type }, progress) {
   if (!eula) throw new Error('Bitte die Minecraft-EULA bestätigen');
+  type = software.TYPES[type] ? type : 'paper';
   const id = 'srv-' + crypto.randomBytes(4).toString('hex');
   const dir = path.join(P.root(), 'servers', id);
   await fsp.mkdir(dir, { recursive: true });
-  const build = await downloadPaper(version, dir, progress);
+  let build;
+  try { ({ build } = await software.fetchJar(type, version, path.join(dir, 'server.jar'), progress)); } catch (e) { await fsp.rm(dir, { recursive: true, force: true }); throw e; }
   await fsp.writeFile(path.join(dir, 'eula.txt'), '# Bestätigt im Granit Launcher\neula=true\n');
-  await writeProps(dir, { motd: name, 'server-port': String(await freePort(25565)) });
-  const s = { id, name: String(name || 'Mein Server').slice(0, 40), version, dir, ram: Math.max(1, Math.min(100, (ram | 0) || 4)), build, created: Date.now(), granit: true, managed: true };
+  if (type !== 'velocity') await writeProps(dir, { motd: name, 'server-port': String(await freePort(25565)) });
+  if (type === 'fabric') await fabricApi(dir, version, progress).catch(() => {});
+  const s = { id, name: String(name || 'Mein Server').slice(0, 40), version, type, dir, jar: 'server.jar', ram: Math.max(1, Math.min(100, (ram | 0) || (type === 'velocity' ? 1 : 4))), build, created: Date.now(), granit: true, managed: true };
   const l = await readList(); l.push(s); await writeList(l);
   return s;
+}
+async function fabricApi(dir, version, progress) {
+  progress && progress('Fabric API wird geladen …');
+  const info = await modrinth.resolveVersion('fabric-api', version, 'fabric');
+  const mods = path.join(dir, 'mods');
+  await fsp.mkdir(mods, { recursive: true });
+  for (const f of await fsp.readdir(mods)) if (/^fabric-api-.*\.jar$/i.test(f) && f !== info.filename) await fsp.rm(path.join(mods, f), { force: true });
+  await download(info.url, path.join(mods, info.filename), info.sha1);
+}
+const typeOf = (s) => (s && software.TYPES[s.type] ? s.type : 'paper');
+
+/** Server-Software oder Minecraft-Version wechseln (vorher automatisch Backup). */
+async function changeSoftware(id, { type, version, backup = true }, progress = () => {}) {
+  if (running.has(id)) throw new Error('Stoppe den Server, bevor du Software oder Version änderst');
+  const s = await get(id);
+  if (!software.TYPES[type]) throw new Error('Unbekannte Server-Software');
+  if (!version) throw new Error('Bitte eine Version wählen');
+  if (backup) {
+    progress('Backup vom jetzigen Stand wird erstellt …');
+    await require('./panel-agent').createBackup(s, `vor Wechsel auf ${software.TYPES[type].name} ${version}`);
+  }
+  const tmp = path.join(s.dir, 'server.jar.granit-new');
+  const { build } = await software.fetchJar(type, version, tmp, progress);
+  await fsp.rename(tmp, path.join(s.dir, 'server.jar'));
+  if (type === 'fabric') await fabricApi(s.dir, version, progress).catch(() => {});
+  if (!fs.existsSync(path.join(s.dir, 'eula.txt'))) await fsp.writeFile(path.join(s.dir, 'eula.txt'), '# Bestätigt im Granit Launcher\neula=true\n');
+  if (type !== 'velocity' && !fs.existsSync(path.join(s.dir, 'server.properties'))) await writeProps(s.dir, { motd: s.name, 'server-port': String(await freePort(25565)) });
+  // Handy-Spieler (Geyser-Spigot) passt nur zu Plugin-Servern
+  if (!software.TYPES[type].bedrock && (await bedrockInstalled(s))) await setBedrock(s, false);
+  progress('Fertig.');
+  return update(id, { type, version, build, jar: 'server.jar' });
 }
 
 async function importFolder(dir) {
@@ -128,7 +138,8 @@ async function importFolder(dir) {
   const version = await detectVersion(dir) || '';
   const id = 'srv-' + crypto.randomBytes(4).toString('hex');
   const name = stripColors(props.motd || '') || path.basename(dir);
-  const s = { id, name: name.slice(0, 40), version, dir, jar: path.basename(jar), ram: 4, created: Date.now(), granit: true, managed: false };
+  const type = await software.detect(dir, path.basename(jar));
+  const s = { id, name: name.slice(0, 40), version, type, dir, jar: path.basename(jar), ram: 4, created: Date.now(), granit: true, managed: false };
   const l = await readList(); l.push(s); await writeList(l);
   return s;
 }
@@ -180,7 +191,7 @@ const stripColors = (s) => String(s || '').replace(/[§&][0-9a-fk-or]/gi, '').tr
 async function settings(id) {
   const s = await get(id);
   const p = await readProps(s.dir);
-  return { name: s.name, version: s.version, ram: s.ram, granit: s.granit !== false, panel: s.panel !== false, port: Number(p['server-port'] || 25565), motd: p.motd || '',
+  return { name: s.name, version: s.version, type: typeOf(s), typeName: software.TYPES[typeOf(s)].name, ram: s.ram, granit: s.granit !== false, panel: s.panel !== false, port: await portOf(s), motd: p.motd || '',
     maxPlayers: Number(p['max-players'] || 20), whitelist: p['white-list'] === 'true', onlineMode: p['online-mode'] !== 'false', desc: s.desc || '',
     bedrock: await bedrockInstalled(s), bedrockPort: 19132, lanIp: lanIp(), pcRam: Math.round(require('os').totalmem() / 1073741824) };
 }
@@ -221,10 +232,16 @@ async function patchGeyser(s) {
 async function saveSettings(id, v) {
   const s = await get(id);
   const patch = {};
-  if (v.port) patch['server-port'] = String(Math.max(1024, Math.min(65535, v.port | 0)));
+  if (v.port && typeOf(s) === 'velocity') {
+    const f = path.join(s.dir, 'velocity.toml');
+    const t = await fsp.readFile(f, 'utf8').catch(() => null);
+    const port = Math.max(1024, Math.min(65535, v.port | 0));
+    if (t != null) await fsp.writeFile(f, t.replace(/^(\s*bind\s*=\s*"[^"]*:)\d+(")/m, `$1${port}$2`));
+  } else if (v.port) patch['server-port'] = String(Math.max(1024, Math.min(65535, v.port | 0)));
   if (v.maxPlayers) patch['max-players'] = String(Math.max(1, Math.min(500, v.maxPlayers | 0)));
   if (typeof v.whitelist === 'boolean') patch['white-list'] = String(v.whitelist);
   if (typeof v.motd === 'string') patch.motd = v.motd.replace(/&([0-9a-fk-or])/gi, '§$1').slice(0, 120);
+  if (typeOf(s) === 'velocity') { delete patch['max-players']; delete patch['white-list']; delete patch.motd; }
   if (Object.keys(patch).length) await writeProps(s.dir, patch);
   const meta = {};
   if (v.name) meta.name = String(v.name).slice(0, 40);
@@ -232,6 +249,7 @@ async function saveSettings(id, v) {
   if (typeof v.granit === 'boolean') meta.granit = v.granit;
   if (typeof v.panel === 'boolean') meta.panel = v.panel;
   if (typeof v.desc === 'string') meta.desc = v.desc.slice(0, 140);
+  if (v.bedrock === true && !software.TYPES[typeOf(s)].bedrock) throw new Error(`Handy-Spieler (Geyser) gehen hier nur mit Paper, Purpur, Spigot oder Bukkit – nicht mit ${software.TYPES[typeOf(s)].name}`);
   if (typeof v.bedrock === 'boolean' && v.bedrock !== (await bedrockInstalled(s))) {
     if (running.has(id)) throw new Error('Stoppe den Server, bevor du Handy-Spieler an- oder ausschaltest');
     await setBedrock(s, v.bedrock);
@@ -280,6 +298,15 @@ async function javaFor(version) {
   return hooks.java(component);
 }
 
+async function portOf(s) {
+  if (typeOf(s) === 'velocity') {
+    const t = await fsp.readFile(path.join(s.dir, 'velocity.toml'), 'utf8').catch(() => '');
+    const m = /^\s*bind\s*=\s*"[^"]*:(\d+)"/m.exec(t);
+    return m ? Number(m[1]) : 25565;
+  }
+  return Number((await readProps(s.dir))['server-port'] || 25565);
+}
+
 // ---------- Start / Stop ----------
 function pushLog(id, line) {
   const r = running.get(id);
@@ -296,19 +323,21 @@ async function start(id, progress) {
   if (!fs.existsSync(s.dir)) throw new Error('Der Server-Ordner existiert nicht mehr');
   const jar = s.jar ? path.join(s.dir, s.jar) : await findJar(s.dir);
   if (!jar || !fs.existsSync(jar)) throw new Error('Keine Server-.jar gefunden');
+  const type = typeOf(s);
   const eula = await fsp.readFile(path.join(s.dir, 'eula.txt'), 'utf8').catch(() => '');
-  if (!/eula\s*=\s*true/i.test(eula)) throw new Error('EULA nicht bestätigt (eula.txt)');
+  if (type !== 'velocity' && !/eula\s*=\s*true/i.test(eula)) throw new Error('EULA nicht bestätigt (eula.txt)');
   const version = s.version || (await detectVersion(s.dir)) || '';
-  if (await bedrockInstalled(s)) await patchGeyser(s);
+  if (software.TYPES[type].bedrock && (await bedrockInstalled(s))) await patchGeyser(s);
   progress && progress('Java wird vorbereitet …');
-  let java = await javaFor(version);
+  let java = await javaFor(type === 'velocity' ? '' : version);
   java = java.replace(/javaw\.exe$/i, 'java.exe');
   const ram = Math.max(1, s.ram || 4);
-  const args = [`-Xms${Math.min(2, ram)}G`, `-Xmx${ram}G`, '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=200', '-jar', jar, 'nogui'];
+  const args = [`-Xms${Math.min(2, ram)}G`, `-Xmx${ram}G`, '-XX:+UseG1GC', '-XX:+ParallelRefProcEnabled', '-XX:MaxGCPauseMillis=200', '-jar', jar];
+  if (type !== 'velocity') args.push('nogui');
   const proc = spawn(java, args, { cwd: s.dir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-  const r = { proc, log: [], players: new Set(), ready: false, since: Date.now(), bridge: null, port: 25565 };
+  const r = { proc, log: [], players: new Set(), ready: false, since: Date.now(), bridge: null, port: 25565, type };
   running.set(id, r);
-  r.port = Number((await readProps(s.dir))['server-port'] || 25565);
+  r.port = await portOf(s);
   const onData = (chunk) => {
     for (const line of chunk.toString('utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
@@ -323,7 +352,8 @@ async function start(id, progress) {
       if (vm) { s.version = vm[1]; update(id, { version: vm[1] }).then(() => hooks.state(id, status(id))).catch(() => {}); }
       let m = /: ([A-Za-z0-9_]{2,16}) joined the game/.exec(line);
       if (m) { r.players.add(m[1]); hooks.state(id, status(id)); r.bridge && r.bridge.sendPlayers(); }
-      m = /: ([A-Za-z0-9_]{2,16}) left the game/.exec(line);
+      if (!m && type === 'velocity') { m = /\[connected player\] ([A-Za-z0-9_]{2,16}) \(.*has connected/.exec(line); if (m) { r.players.add(m[1]); hooks.state(id, status(id)); r.bridge && r.bridge.sendPlayers(); } }
+      m = /: ([A-Za-z0-9_]{2,16}) left the game/.exec(line) || (type === 'velocity' && /\[connected player\] ([A-Za-z0-9_]{2,16}) \(.*has disconnected/.exec(line));
       if (m) { r.players.delete(m[1]); hooks.state(id, status(id)); r.bridge && r.bridge.sendPlayers(); }
     }
   };
@@ -352,7 +382,7 @@ function command(id, cmd) {
 function stop(id) {
   const r = running.get(id);
   if (!r) return;
-  try { r.proc.stdin.write('stop\n'); } catch { /* egal */ }
+  try { r.proc.stdin.write((r.type === 'velocity' ? 'end' : 'stop') + '\n'); } catch { /* egal */ }
   setTimeout(() => { if (running.get(id) === r) r.proc.kill(); }, 60000).unref();
 }
 function kill(id) {
@@ -459,11 +489,26 @@ function setGranit(id, on) {
   });
 }
 
-// ---------- Plugins ----------
+// ---------- Plugins (bzw. Mods bei Fabric) ----------
+const ADDONS = {
+  paper: { ptype: 'plugin', loaders: ['paper', 'spigot', 'bukkit'], dir: 'plugins' },
+  purpur: { ptype: 'plugin', loaders: ['purpur', 'paper', 'spigot', 'bukkit'], dir: 'plugins' },
+  folia: { ptype: 'plugin', loaders: ['folia'], dir: 'plugins' },
+  spigot: { ptype: 'plugin', loaders: ['spigot', 'bukkit'], dir: 'plugins' },
+  bukkit: { ptype: 'plugin', loaders: ['bukkit'], dir: 'plugins' },
+  velocity: { ptype: 'plugin', loaders: ['velocity'], dir: 'plugins', anyVersion: true },
+  fabric: { ptype: 'mod', loaders: ['fabric'], dir: 'mods' },
+};
+function addonsOf(s, quiet) {
+  const a = ADDONS[typeOf(s)];
+  if (!a && !quiet) throw new Error('Vanilla-Server haben keine Plugins oder Mods – wechsle unter Einstellungen auf Paper oder Fabric');
+  return a || { ptype: 'plugin', loaders: [], dir: 'plugins' };
+}
 async function pluginSearch(id, query, offset = 0) {
   const s = await get(id);
-  const facets = [['project_type:plugin'], PLUGIN_LOADERS.map((l) => `categories:${l}`)];
-  if (s.version) facets.push([`versions:${s.version}`]);
+  const A = addonsOf(s);
+  const facets = [[`project_type:${A.ptype}`], A.loaders.map((l) => `categories:${l}`)];
+  if (s.version && !A.anyVersion) facets.push([`versions:${s.version}`]);
   const q = new URLSearchParams({ query: query || '', facets: JSON.stringify(facets), offset: String(offset), limit: '20', index: query ? 'relevance' : 'downloads' });
   const res = await getJson(`${modrinth.API}/v2/search?${q}`);
   const installed = new Set((await plugins(id)).map((p) => p.project).filter(Boolean));
@@ -473,13 +518,14 @@ async function pluginInstall(id, projectId, seen = new Set()) {
   const s = await get(id);
   if (seen.has(projectId)) return [];
   seen.add(projectId);
-  const params = new URLSearchParams({ loaders: JSON.stringify(PLUGIN_LOADERS) });
-  if (s.version) params.set('game_versions', JSON.stringify([s.version]));
+  const A = addonsOf(s);
+  const params = new URLSearchParams({ loaders: JSON.stringify(A.loaders) });
+  if (s.version && !A.anyVersion) params.set('game_versions', JSON.stringify([s.version]));
   const vers = await getJson(`${modrinth.API}/v2/project/${encodeURIComponent(projectId)}/version?${params}`);
   if (!vers.length) throw new Error(`Keine Version für Minecraft ${s.version || ''} gefunden`);
   const v = vers.find((x) => x.version_type === 'release') || vers[0];
   const file = v.files.find((f) => f.primary) || v.files[0];
-  const dir = path.join(s.dir, 'plugins');
+  const dir = path.join(s.dir, addonsOf(s, true).dir);
   await fsp.mkdir(dir, { recursive: true });
   await download(file.url, path.join(dir, file.filename), file.hashes && file.hashes.sha1);
   const index = await pluginIndex(s);
@@ -493,11 +539,11 @@ async function pluginInstall(id, projectId, seen = new Set()) {
   return out;
 }
 async function pluginIndex(s) {
-  try { return JSON.parse(await fsp.readFile(path.join(s.dir, 'plugins', '.granit-plugins.json'), 'utf8')); } catch { return {}; }
+  try { return JSON.parse(await fsp.readFile(path.join(s.dir, addonsOf(s, true).dir, '.granit-plugins.json'), 'utf8')); } catch { return {}; }
 }
 async function plugins(id) {
   const s = await get(id);
-  const dir = path.join(s.dir, 'plugins');
+  const dir = path.join(s.dir, addonsOf(s, true).dir);
   const index = await pluginIndex(s);
   let files = [];
   try { files = await fsp.readdir(dir); } catch { return []; }
@@ -512,14 +558,14 @@ async function plugins(id) {
 }
 async function pluginToggle(id, file, enabled) {
   const s = await get(id);
-  const dir = path.join(s.dir, 'plugins');
+  const dir = path.join(s.dir, addonsOf(s, true).dir);
   const base = path.basename(file).replace(/\.disabled$/i, '');
   if (enabled) await fsp.rename(path.join(dir, base + '.disabled'), path.join(dir, base));
   else await fsp.rename(path.join(dir, base), path.join(dir, base + '.disabled'));
 }
 async function pluginRemove(id, file) {
   const s = await get(id);
-  await fsp.rm(path.join(s.dir, 'plugins', path.basename(file)), { force: true });
+  await fsp.rm(path.join(s.dir, addonsOf(s, true).dir, path.basename(file)), { force: true });
 }
 
 // ---------- Eigene Dateien ----------
@@ -564,6 +610,6 @@ async function browse(id, rel = '.') {
 module.exports = {
   freePort,
   runningCount: () => running.size, setHooks, list, create, importFolder, remove, paperVersions, settings, saveSettings, setIcon, start, stop, stopAll, command, logs, status,
-  kill, players, stopAndWait, isRunning: (id) => running.has(id),
+  kill, players, stopAndWait, changeSoftware, softwareTypes: () => software.TYPES, softwareVersions: (t) => software.list(t), isRunning: (id) => running.has(id),
   setGranit, pluginSearch, pluginInstall, plugins, pluginToggle, pluginRemove, addFiles, browse, get, readProps, writeProps,
 };
