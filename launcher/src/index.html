@@ -108,6 +108,7 @@
         <button class="nav-label nav-toggle"><span>Mehr</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
         <div class="nav-group">
           <button class="nav" data-page="ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
+          <button class="nav" data-page="dmod"><svg><use href="#i-discord"/></svg>Discord-Mod</button>
           <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
           <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
           <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
@@ -404,6 +405,35 @@
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
       </section>
+      <section class="page pad" id="page-dmod">
+        <div class="page-head"><div><h1>Discord-Mod</h1><p class="muted">Dein eigener Hintergrund in Discord – von Granit, ohne Zusatzprogramme. Änderungen sind sofort in Discord zu sehen.</p></div></div>
+        <div class="dm-grid">
+          <div class="card">
+            <h3>Installation</h3>
+            <div id="dm-variants" class="dm-variants"><p class="muted">Lädt …</p></div>
+            <label class="check"><input type="checkbox" id="dm-repair"><span></span>Nach Discord-Updates automatisch wieder einbauen</label>
+            <p class="muted small">Nur das Aussehen wird geändert. Die Mod liest keine Nachrichten, Passwörter oder Tokens. Hinweis: Discord erlaubt Änderungen an der App offiziell nicht – Sperren deswegen sind selten, aber möglich.</p>
+          </div>
+          <div class="card">
+            <h3>Hintergrund</h3>
+            <div class="dm-prev" id="dm-prev"><div class="dm-prev-ui"><i></i><i></i><i></i></div><span class="muted small" id="dm-prev-empty">Noch kein Bild</span></div>
+            <div class="row"><button class="btn primary" id="dm-pick">Bild wählen</button><button class="btn" id="dm-noimg">Bild entfernen</button></div>
+            <label class="dm-range">Abdunkeln <b id="dm-dim-v"></b><input type="range" id="dm-dim" min="0" max="90"></label>
+            <label class="dm-range">Unschärfe <b id="dm-blur-v"></b><input type="range" id="dm-blur" min="0" max="30"></label>
+            <label class="dm-range">Durchsichtige Flächen <b id="dm-tr-v"></b><input type="range" id="dm-tr" min="0" max="95"></label>
+            <label class="check"><input type="checkbox" id="dm-on"><span></span>Design in Discord einschalten</label>
+          </div>
+          <div class="card">
+            <h3>Farben</h3>
+            <label class="check"><input type="checkbox" id="dm-acc-on"><span></span>Eigene Akzentfarbe (Knöpfe, Links)</label>
+            <div class="row"><input type="color" id="dm-acc" class="dm-color"><span class="muted small">Flächenfarbe</span><input type="color" id="dm-panel" class="dm-color"></div>
+            <h3 style="margin-top:14px">Eigenes CSS <span class="muted small">(für Profis)</span></h3>
+            <textarea id="dm-css" class="field dm-css" spellcheck="false" placeholder="/* z. B. */&#10;[class*=&quot;username_&quot;] { color: #e8833a !important; }"></textarea>
+            <div class="row"><button class="btn" id="dm-css-save">CSS übernehmen</button></div>
+          </div>
+        </div>
+      </section>
+
       <section class="page pad" id="page-partners">
         <div class="page-head"><div><h1>Partner</h1><p class="muted">Server, Creator und Projekte, mit denen Granit zusammenarbeitet.</p></div>
           <button class="btn" id="pt-become">Partner werden</button></div>
