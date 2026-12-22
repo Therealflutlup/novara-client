@@ -75,8 +75,31 @@ function stagger(sel) {
 function moveNavInd() {
   const a = $('.nav.active'), ind = $('#nav-ind');
   if (!a || !ind) return;
-  ind.style.top = a.offsetTop + (a.offsetHeight - 26) / 2 + 'px';
+  const sec = a.closest('.nav-sec');
+  const visible = !sec || !sec.classList.contains('closed');
+  ind.style.opacity = visible ? '1' : '0';
+  if (visible) ind.style.top = a.offsetTop + (a.offsetHeight - 26) / 2 + 'px';
 }
+// ---- Klappbare Bereiche in der Seitenleiste ----
+const NAV_KEY = 'granit.nav.open';
+function navOpenSet() { try { return new Set(JSON.parse(localStorage.getItem(NAV_KEY) || '["spiel"]')); } catch { return new Set(['spiel']); } }
+function navSave() { try { localStorage.setItem(NAV_KEY, JSON.stringify([...$$('.nav-sec:not(.closed)')].map((s) => s.dataset.sec))); } catch { /* egal */ } }
+function navSecOpen(sec, open) { sec.classList.toggle('closed', !open); setTimeout(moveNavInd, 260); }
+(function initNavSecs() {
+  const open = navOpenSet();
+  $$('.nav-sec').forEach((s) => {
+    s.classList.toggle('closed', !open.has(s.dataset.sec));
+    s.querySelector('.nav-toggle').onclick = () => { navSecOpen(s, s.classList.contains('closed')); navSave(); };
+  });
+})();
+// Roter Punkt am Bereich, wenn darin ein Hinweis (Badge) steht
+function navDots() {
+  $$('.nav-sec').forEach((s) => {
+    const any = [...s.querySelectorAll('.nav-badge')].some((b) => !b.classList.contains('hidden') && !b.closest('.nav.hidden'));
+    s.querySelector('.nav-dot').classList.toggle('hidden', !any || !s.classList.contains('closed'));
+  });
+}
+setInterval(navDots, 1500);
 window.addEventListener('resize', moveNavInd);
 function countUp(el, to, fmtFn = (v) => String(Math.round(v))) {
   const from = Number(el.dataset.v || 0);
@@ -101,6 +124,9 @@ $('#btn-close').onclick = () => api.close();
 
 function showPage(name) {
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
+  const navBtn = [...$$('.nav')].find((x) => x.dataset.page === name);
+  const navSec = navBtn && navBtn.closest('.nav-sec');
+  if (navSec && navSec.classList.contains('closed')) { navSecOpen(navSec, true); navSave(); }
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
   moveNavInd();
   if (name === 'settings') { stagger('#page-settings .card'); renderDcVerify(); }
@@ -120,6 +146,7 @@ function showPage(name) {
   if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
+  if (name === 'partners') loadPartners();
 }
 $$('.nav').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
 
@@ -3079,3 +3106,43 @@ api.on('game:crash', async (c) => {
   const open = await ask(`${c.hint}${mods}${det}`, c.hasCrash ? 'Crash-Report öffnen' : 'Log öffnen', c.title);
   if (open) api.crashOpen(c.hasCrash ? 'crash' : 'log').catch(() => {});
 });
+
+// ---- Partner ----
+let partners = null;
+async function loadPartners() {
+  try { partners = (await api.granit('GET', '/api/partners')).partners || []; } catch (e) { $('#pt-list').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  if (!teamMe) {
+    try { const tr = await api.team('GET', '/api/admin/users'); teamMe = { role: tr.myRole, perms: tr.perms || [] }; } catch { /* kein Team */ }
+  }
+  renderPartners();
+}
+function renderPartners() {
+  const admin = can('news');
+  $('#pt-admin').classList.toggle('hidden', !admin);
+  const list = partners || [];
+  if (!list.length) { $('#pt-list').innerHTML = '<p class="muted">Noch keine Partner. Du willst Partner werden? Klick oben auf „Partner werden“.</p>'; return; }
+  $('#pt-list').innerHTML = list.map((x) => `<div class="pt-card">
+    ${admin ? `<button class="btn ghost small pt-del" data-ptdel="${esc(x.id)}" title="Entfernen">✕</button>` : ''}
+    <div class="pt-top">${x.image ? `<img class="pt-logo" src="${esc(x.image)}" alt="" referrerpolicy="no-referrer">` : `<div class="pt-logo">${esc(x.name.charAt(0).toUpperCase())}</div>`}
+      <div><span class="pt-kind">${esc(x.kind)}</span><b>${esc(x.name)}</b></div></div>
+    ${x.desc ? `<p>${esc(x.desc)}</p>` : ''}
+    ${x.code ? `<p>Code: <span class="pt-code">${esc(x.code)}</span></p>` : ''}
+    <div class="pt-actions">
+      ${x.ip ? `<button class="btn primary small" data-ptplay="${esc(x.ip)}" data-ptname="${esc(x.name)}">Beitreten</button><button class="btn small" data-ptcopy="${esc(x.ip)}">IP kopieren</button>` : ''}
+      ${x.url ? `<button class="btn small" data-pturl="${esc(x.url)}">Öffnen</button>` : ''}
+    </div></div>`).join('');
+  $$('#pt-list [data-pturl]').forEach((b) => (b.onclick = () => api.openUrl(b.dataset.pturl)));
+  $$('#pt-list [data-ptcopy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText(b.dataset.ptcopy).catch(() => {}); toast('Kopiert: ' + b.dataset.ptcopy); }));
+  $$('#pt-list [data-ptplay]').forEach((b) => (b.onclick = () => play({ address: b.dataset.ptplay, name: b.dataset.ptname })));
+  $$('#pt-list [data-ptdel]').forEach((b) => (b.onclick = () => guard(async () => {
+    if (!(await ask('Diesen Partner aus der Liste entfernen?', 'Entfernen', 'Partner entfernen?'))) return;
+    partners = (await api.team('DELETE', '/api/admin/partners/' + b.dataset.ptdel)).partners; renderPartners(); toast('Partner entfernt');
+  })));
+}
+$('#pt-add').onclick = () => guard(async () => {
+  const v = (id) => $('#' + id).value.trim();
+  const r = await api.team('POST', '/api/admin/partners', { name: v('pt-name'), kind: $('#pt-kind').value, ip: v('pt-ip'), url: v('pt-url'), image: v('pt-image'), code: v('pt-code'), desc: v('pt-desc') });
+  partners = r.partners; ['pt-name', 'pt-ip', 'pt-url', 'pt-image', 'pt-code', 'pt-desc'].forEach((id) => { $('#' + id).value = ''; });
+  renderPartners(); toast('Partner hinzugefügt');
+});
+$('#pt-become').onclick = () => { showPage('support'); toast('Schreib uns im Support kurz, wer du bist – dann melden wir uns.'); };

@@ -85,6 +85,27 @@ async function downloadPaper(version, dir, progress) {
   return b.id;
 }
 
+/** Ersten freien TCP-Port ab start finden (auch Ports anderer Granit-Server auslassen). */
+async function freePort(start) {
+  const used = new Set();
+  try {
+    for (const s of await list()) {
+      const p = Number((await readProps(s.dir).catch(() => ({})))['server-port']);
+      if (p) used.add(p);
+    }
+  } catch { /* egal */ }
+  const tryPort = (port) => new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(false));
+    srv.listen(port, '0.0.0.0', () => srv.close(() => resolve(true)));
+  });
+  for (let port = start; port < start + 100; port++) {
+    if (used.has(port)) continue;
+    if (await tryPort(port)) return port;
+  }
+  return start;
+}
+
 async function create({ name, version, eula, ram }, progress) {
   if (!eula) throw new Error('Bitte die Minecraft-EULA bestätigen');
   const id = 'srv-' + crypto.randomBytes(4).toString('hex');
@@ -526,6 +547,7 @@ async function browse(id, rel = '.') {
 }
 
 module.exports = {
+  freePort,
   runningCount: () => running.size, setHooks, list, create, importFolder, remove, paperVersions, settings, saveSettings, setIcon, start, stop, stopAll, command, logs, status,
   setGranit, pluginSearch, pluginInstall, plugins, pluginToggle, pluginRemove, addFiles, browse, get, readProps, writeProps,
 };

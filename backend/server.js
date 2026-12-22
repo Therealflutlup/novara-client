@@ -434,6 +434,34 @@ async function handle(req, res) {
   if (await PARTY.route(req, res, p)) return;
   if (await PLUSH.route(req, res, p)) return;
   if (await CHAT.route(req, res, p)) return;
+  // ---- Partner ----
+  if (!Array.isArray(data.partners)) data.partners = [];
+  if (req.method === 'GET' && p === '/api/partners') {
+    return send(res, 200, { partners: data.partners.map((x) => ({ ...x })) });
+  }
+  if (req.method === 'POST' && p === '/api/admin/partners') {
+    if (!isAdminReq(req)) return send(res, 403, { error: 'Kein Zugriff' });
+    const b = await readBody(req).catch(() => ({}));
+    const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
+    const name = clean(b.name, 40);
+    if (!name) return send(res, 400, { error: 'Name fehlt' });
+    const url = clean(b.url, 300), image = clean(b.image, 300), ip = clean(b.ip, 80);
+    if (url && !/^https:\/\/[^\s"'<>]+$/.test(url)) return send(res, 400, { error: 'Link muss mit https:// beginnen' });
+    if (image && !/^https:\/\/[^\s"'<>]+$/.test(image)) return send(res, 400, { error: 'Bild-Link muss mit https:// beginnen' });
+    if (ip && !/^[A-Za-z0-9.-]+(:\d{2,5})?$/.test(ip)) return send(res, 400, { error: 'Server-Adresse ungültig' });
+    const kinds = ['Server', 'YouTuber', 'Streamer', 'Discord', 'Projekt'];
+    const item = { id: crypto.randomBytes(5).toString('hex'), name, desc: clean(b.desc, 300), kind: kinds.includes(b.kind) ? b.kind : 'Projekt', url, image, ip, code: clean(b.code, 30), added: Date.now() };
+    if (data.partners.length >= 60) return send(res, 400, { error: 'Zu viele Partner (max. 60)' });
+    data.partners.push(item); save();
+    return send(res, 200, { ok: true, partners: data.partners });
+  }
+  const pd = p.match(/^\/api\/admin\/partners\/([a-f0-9]{10})$/);
+  if (req.method === 'DELETE' && pd) {
+    if (!isAdminReq(req)) return send(res, 403, { error: 'Kein Zugriff' });
+    data.partners = data.partners.filter((x) => x.id !== pd[1]); save();
+    return send(res, 200, { ok: true, partners: data.partners });
+  }
+
   if (await G.route(req, res, p)) return;
 
   if (req.method === 'GET' && p === '/') {

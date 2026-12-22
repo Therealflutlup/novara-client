@@ -23,6 +23,7 @@
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-4 4v-4H3zm4 4v2h10V8zm0 4v2h7v-2z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-news" viewBox="0 0 24 24"><path d="M3 4h15v15H3zm2 2v3h11V6zm0 5v2h11v-2zm0 4v2h7v-2zM19 8h2v11a2 2 0 0 1-2 2z" fill="currentColor" fill-rule="evenodd"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 2h4v3h-4zM10 19h4v3h-4zM2 10h3v4H2zM19 10h3v4h-3zM4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3zM7 7h10v10H7zm3 3v4h4v-4z" fill="currentColor" fill-rule="evenodd"/></symbol>
+    <symbol id="i-partner" viewBox="0 0 24 24"><path d="M2 8h4v2h2V8h3v2h2V8h3v2h2V8h4v6h-2v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2H3v-2H2V8zm7 4v2h2v2h2v-2h-2v-2H9zm4-2v2h2v-2h-2z" fill="currentColor"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9h2v2h2v2h4v-2h2V9h2v2h-2v2h-2v2h-4v-2H8v-2H6z" fill="currentColor"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" fill="currentColor"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 5h8l2 2h10v13H2z" fill="currentColor"/></symbol>
@@ -74,28 +75,43 @@
       <div class="nav-group">
         <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen</button>
         <button class="nav" data-page="lobby"><svg><use href="#i-party"/></svg>Lobby <span class="nav-badge hidden" id="party-badge"></span></button>
-        <button class="nav" data-page="profiles"><svg><use href="#i-profiles"/></svg>Profile</button>
-        <button class="nav" data-page="mods"><svg><use href="#i-mods"/></svg>Mods</button>
-        <button class="nav" data-page="packs"><svg><use href="#i-pack"/></svg>Modpacks</button>
-      </div>
-      <div class="nav-label">Aussehen</div>
-      <div class="nav-group">
-        <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
-        <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
-        <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
-        <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
-        <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
         <button class="nav" data-page="chat"><svg><use href="#i-chat"/></svg>Chat <span class="nav-badge hidden" id="chat-badge"></span></button>
+        <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
       </div>
-      <div class="nav-label">Mehr</div>
-      <div class="nav-group">
-        <button class="nav" data-page="ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
-        <button class="nav hidden" data-page="servers" id="nav-servers"><svg><use href="#i-server"/></svg>Server <span class="beta-chip">Beta</span><span class="nav-badge hidden" id="srv-badge"></span></button>
-        <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
-        <button class="nav" data-page="shots"><svg><use href="#i-shots"/></svg>Screenshots</button>
-        <button class="nav" data-page="donate"><svg><use href="#i-heart"/></svg>Spenden</button>
-        <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
-        <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
+      <div class="nav-sec" data-sec="spiel">
+        <button class="nav-label nav-toggle"><span>Spiel</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
+        <div class="nav-group">
+          <button class="nav" data-page="profiles"><svg><use href="#i-profiles"/></svg>Profile</button>
+          <button class="nav" data-page="mods"><svg><use href="#i-mods"/></svg>Mods</button>
+          <button class="nav" data-page="packs"><svg><use href="#i-pack"/></svg>Modpacks</button>
+          <button class="nav hidden" data-page="servers" id="nav-servers"><svg><use href="#i-server"/></svg>Server <span class="beta-chip">Beta</span><span class="nav-badge hidden" id="srv-badge"></span></button>
+          <button class="nav" data-page="shots"><svg><use href="#i-shots"/></svg>Screenshots</button>
+        </div>
+      </div>
+      <div class="nav-sec" data-sec="look">
+        <button class="nav-label nav-toggle"><span>Aussehen</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
+        <div class="nav-group">
+          <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
+          <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
+          <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
+        </div>
+      </div>
+      <div class="nav-sec" data-sec="community">
+        <button class="nav-label nav-toggle"><span>Community</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
+        <div class="nav-group">
+          <button class="nav" data-page="leaders"><svg><use href="#i-trophy"/></svg>Bestenliste</button>
+          <button class="nav" data-page="partners"><svg><use href="#i-partner"/></svg>Partner</button>
+          <button class="nav" data-page="donate"><svg><use href="#i-heart"/></svg>Spenden</button>
+        </div>
+      </div>
+      <div class="nav-sec" data-sec="more">
+        <button class="nav-label nav-toggle"><span>Mehr</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
+        <div class="nav-group">
+          <button class="nav" data-page="ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
+          <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
+          <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
+          <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
+        </div>
       </div>
       <div class="spacer"></div>
       <div class="dropdown">
@@ -377,6 +393,24 @@
             </div>
           </aside>
         </div>
+      </section>
+      <section class="page pad" id="page-partners">
+        <div class="page-head"><div><h1>Partner</h1><p class="muted">Server, Creator und Projekte, mit denen Granit zusammenarbeitet.</p></div>
+          <button class="btn" id="pt-become">Partner werden</button></div>
+        <div class="card hidden" id="pt-admin">
+          <h3>Partner hinzufügen <span class="muted small">(nur Team)</span></h3>
+          <div class="pt-form">
+            <input class="field" id="pt-name" maxlength="40" placeholder="Name *">
+            <select class="field" id="pt-kind"><option>Server</option><option>YouTuber</option><option>Streamer</option><option>Discord</option><option>Projekt</option></select>
+            <input class="field" id="pt-ip" maxlength="80" placeholder="Server-Adresse (optional), z. B. play.beispiel.de">
+            <input class="field" id="pt-url" maxlength="300" placeholder="Link (https://…)">
+            <input class="field" id="pt-image" maxlength="300" placeholder="Logo-Link (https://…, optional)">
+            <input class="field" id="pt-code" maxlength="30" placeholder="Rabattcode (optional)">
+            <textarea class="field" id="pt-desc" maxlength="300" rows="2" placeholder="Kurze Beschreibung"></textarea>
+            <button class="btn primary" id="pt-add">Hinzufügen</button>
+          </div>
+        </div>
+        <div class="pt-grid" id="pt-list"><p class="muted">Lädt …</p></div>
       </section>
       <section class="page pad" id="page-donate">
         <div class="donate-hero">

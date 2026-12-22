@@ -818,3 +818,26 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .phone-url { word-break: break-all; user-select: text; }
 .phone-code { font-size: 26px; font-weight: 800; letter-spacing: 3px; color: var(--accent); margin: 4px 0; user-select: text; }
 #ask-text { white-space: pre-wrap; max-height: 52vh; overflow-y: auto; word-break: break-word; }
+
+/* ---- Klappbare Seitenleiste ---- */
+.nav-toggle { width: 100%; display: flex; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer; text-align: left; border-radius: var(--r); }
+.nav-toggle:hover { color: var(--text); }
+.nav-toggle .chev { width: 14px; height: 14px; margin-left: auto; transition: transform .2s; }
+.nav-sec.closed .nav-toggle .chev { transform: rotate(-90deg); }
+.nav-sec .nav-group { overflow: hidden; transition: max-height .25s ease; max-height: 400px; }
+.nav-sec.closed .nav-group { max-height: 0; }
+.nav-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+.sidebar { overflow-y: auto; }
+/* ---- Partner ---- */
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.pt-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.pt-top { display: flex; gap: 12px; align-items: center; }
+.pt-logo { width: 48px; height: 48px; border-radius: 6px; background: var(--panel2); object-fit: cover; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 20px; color: var(--accent); }
+.pt-top b { display: block; font-size: 15px; }
+.pt-kind { font-size: 11px; color: var(--accent2); text-transform: uppercase; letter-spacing: .08em; }
+.pt-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.pt-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.pt-del { position: absolute; top: 8px; right: 8px; }
+.pt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt-form textarea, .pt-form #pt-add { grid-column: 1 / -1; }
+.pt-code { font-family: var(--pixel); font-size: 11px; background: var(--panel2); padding: 3px 7px; border-radius: 4px; user-select: all; }
