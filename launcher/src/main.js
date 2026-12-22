@@ -106,7 +106,7 @@ function saveAccount(a) {
 }
 function listAccounts() {
   const d = loadStore();
-  return d.accounts.filter((a) => a.mc).map((a) => ({ uuid: a.mc.uuid, name: a.mc.name, active: a.mc.uuid === d.active }));
+  return d.accounts.filter((a) => a.mc).map((a) => ({ uuid: a.mc.uuid, name: a.mc.name, active: a.mc.uuid === d.active, local: !!a.local }));
 }
 function selectAccount(uuid) {
   const d = loadStore();
@@ -119,7 +119,7 @@ function selectAccount(uuid) {
 /** Gueltiges Minecraft-Token holen (erneuert es bei Bedarf). */
 async function getAccount() {
   const a = loadAccount();
-  if (!a) return null;
+  if (!a || a.local) return null; // lokale Granit-Konten haben kein Minecraft
   if (a.mc && a.mc.expiresAt > Date.now()) return a.mc;
   const s = loadSettings();
   const ms = await auth.refresh(s.clientId, a.msRefresh);
@@ -155,7 +155,7 @@ handle('app:init', async () => {
   return {
     settings: loadSettings(),
     profiles: await profiles.list(),
-    account: acc && acc.mc ? { name: acc.mc.name, uuid: acc.mc.uuid } : null,
+    account: acc && acc.mc ? { name: acc.mc.name, uuid: acc.mc.uuid, local: !!acc.local } : null,
     version: app.getVersion(),
     novaraVersion: profiles.NOVARA_VERSION,
     novaraVersions: profiles.NOVARA_VERSIONS,
@@ -189,6 +189,9 @@ handle('curseforge:install', async (profileId, projectId, type) => {
       const i = p.mods.findIndex((x) => x.projectId === m.projectId);
       if (i >= 0) p.mods[i] = m; else p.mods.push(m);
     }
+    // Erstes Shaderpack: Iris einschalten und das Pack gleich auswaehlen
+    const sh = added.find((m) => m.type === 'shader');
+    if (sh && p.loader === 'fabric' && (!p.shaderPack || !p.mods.some((m) => m.filename === p.shaderPack))) { p.shaders = true; p.shaderPack = sh.filename; }
   });
 });
 // Modpack-Datei vom Rechner (.zip von CurseForge, .mrpack von Modrinth)
@@ -238,6 +241,16 @@ handle('modrinth:install', async (profileId, projectId, type) => {
     }
   });
 });
+handle('shaders:set', async (profileId, opts = {}) => profiles.update(profileId, (p) => {
+  if (p.loader !== 'fabric') throw new Error('Shader brauchen ein Fabric-Profil.');
+  if ('enabled' in opts) p.shaders = !!opts.enabled;
+  if ('pack' in opts) {
+    const pack = opts.pack ? String(opts.pack) : null;
+    if (pack && !(p.mods || []).some((m) => m.type === 'shader' && m.filename === pack)) throw new Error('Shader ist nicht installiert.');
+    p.shaderPack = pack;
+    if (pack) p.shaders = true;
+  }
+}));
 handle('mods:toggle', async (profileId, projectId, enabled) => profiles.update(profileId, async (p) => {
   const m = (p.mods || []).find((x) => x.projectId === projectId);
   if (!m) return;
@@ -247,6 +260,7 @@ handle('mods:toggle', async (profileId, projectId, enabled) => profiles.update(p
 handle('mods:remove', async (profileId, projectId) => profiles.update(profileId, async (p) => {
   const m = (p.mods || []).find((x) => x.projectId === projectId);
   if (m) await modrinth.removeFile(P.instance(profileId), m);
+  if (m && m.filename === p.shaderPack) p.shaderPack = null;
   p.mods = (p.mods || []).filter((x) => x.projectId !== projectId);
 }));
 
@@ -286,15 +300,28 @@ handle('auth:login', async () => {
   return { window: true };
 });
 handle('auth:cancel', () => { loginCancelled = true; });
-handle('auth:logout', () => { saveAccount(null); backendToken = null; const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid } : null; });
+// Lokales Granit-Konto (nur Launcher, kein Minecraft)
+handle('auth:local', async (mode, name, password) => {
+  if (!['register', 'login'].includes(mode)) throw new Error('Unbekannt');
+  let r;
+  try { r = await postJson(`${BACKEND}/api/local/${mode}`, { name: String(name || ''), password: String(password || '') }); }
+  catch (e) { let msg = e.message; try { msg = JSON.parse(e.body).error || msg; } catch { /* egal */ } throw new Error(msg); }
+  if (!r || !r.token) throw new Error((r && r.error) || 'Anmeldung fehlgeschlagen');
+  saveAccount({ local: true, granitToken: r.token, mc: { name: r.name, uuid: r.uuid, local: true } });
+  backendToken = r.token;
+  return { name: r.name, uuid: r.uuid, local: true };
+});
+handle('auth:logout', () => { saveAccount(null); backendToken = null; const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local } : null; });
 handle('accounts:list', () => listAccounts());
-handle('accounts:select', (uuid) => { selectAccount(uuid); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid }; });
+handle('accounts:select', (uuid) => { selectAccount(uuid); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local }; });
 
 // ---- Spielen ----
 let lastPlay = null; // { profileId, server } fuer den Neustart beim Konto-Wechsel
 handle('game:play', (profileId, server) => playProfile(profileId, server));
 async function playProfile(profileId, server) {
   if (running) throw new Error('Minecraft läuft bereits');
+  const cur = loadAccount();
+  if (cur && cur.local) throw new Error('Mit einem lokalen Granit-Konto kannst du kein Minecraft spielen. Dafür brauchst du ein Microsoft-Konto mit gekauftem Minecraft – Chat, Freunde, Shop und Lobby gehen aber.');
   lastPlay = { profileId, server };
   const s = loadSettings();
   const profile = await profiles.get(profileId);
@@ -365,6 +392,8 @@ handle('game:crashOpen', (what) => {
 // ---- Granit-Dienst (Neuigkeiten, Cosmetics) ----
 async function backendLogin() {
   if (backendToken) return backendToken;
+  const la = loadAccount();
+  if (la && la.local) { backendToken = la.granitToken; return backendToken; }
   const mc = await getAccount();
   if (!mc) throw new Error('Für Cosmetics im Launcher bitte zuerst anmelden – oder im Spiel: Rechte Shift → Cosmetics');
   const ch = await getJson(`${BACKEND}/api/challenge`);

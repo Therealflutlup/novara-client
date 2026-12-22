@@ -49,6 +49,37 @@ async function ensure(profile, backendUrl, progress = () => {}, opts = {}) {
     }
   }
 
+  // 1b) Shader (Iris + Sodium) – per Schalter im Profil bzw. auf der Shader-Seite
+  if (profile.shaders && profile.loader === 'fabric') {
+    const own = (slug) => (profile.mods || []).some((m) => m.slug === slug);
+    const need = [['iris', '__iris']];
+    if (!(profile.performance && PERFORMANCE_MODS.includes('sodium')) && !own('sodium')) need.unshift(['sodium', '__sodium']);
+    for (const [slug, key] of need) {
+      if (own(slug)) continue;
+      progress(slug === 'iris' ? 'Shader-Unterstützung (Iris) wird geprüft …' : 'Sodium wird geprüft …');
+      try {
+        const info = await modrinth.resolveVersion(slug, profile.version, 'fabric');
+        await download(info.url, path.join(modsDir, info.filename), info.sha1);
+        next.files[key] = info.filename;
+      } catch (e) {
+        if (manifest.files[key] && fs.existsSync(path.join(modsDir, manifest.files[key]))) next.files[key] = manifest.files[key];
+        else problems.push(`Shader (${slug}): ${e.message}`);
+      }
+    }
+  }
+  // Iris-Einstellungen: gewaehltes Shaderpack eintragen
+  if (profile.loader === 'fabric' && (profile.shaders || fs.existsSync(path.join(dir, 'config', 'iris.properties')))) {
+    try {
+      const f = path.join(dir, 'config', 'iris.properties');
+      const lines = fs.existsSync(f) ? (await fsp.readFile(f, 'utf8')).split(/\r?\n/).filter((l) => l && !/^(shaderPack|enableShaders)=/.test(l)) : ['#Iris + Granit'];
+      const on = !!(profile.shaders && profile.shaderPack);
+      lines.push('enableShaders=' + on);
+      if (profile.shaderPack) lines.push('shaderPack=' + String(profile.shaderPack).replace(/[\r\n]/g, ''));
+      await fsp.mkdir(path.dirname(f), { recursive: true });
+      await fsp.writeFile(f, lines.join('\n') + '\n');
+    } catch (e) { console.warn('[shader] iris.properties:', e.message); }
+  }
+
   // 2) Granit Client
   if (profile.novara) {
     progress('Granit Client wird geprüft …');

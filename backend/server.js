@@ -344,6 +344,7 @@ function onlineCount() {
 
 // Einfaches Rate-Limit pro IP
 const hits = new Map();
+const localHits = new Map();
 function limited(ip) {
   const now = Date.now();
   const e = hits.get(ip) || { n: 0, t: now };
@@ -521,6 +522,55 @@ async function handle(req, res) {
     G.startSession(uuid);
     const meNow = G.me(uuid);
     return send(res, 200, { ...meNow, dailyBonus: 0, token: user.token, uuid, name: profile.name, cape: user.cape || null, hat: user.hat || null, wings: user.wings || null, pet: user.pet || null, aura: user.aura || null, trail: user.trail || null });
+  }
+
+  // ---- Lokale Konten: nur fuer den Launcher (Chat, Freunde, Shop, Lobby) – damit kann man KEIN Minecraft spielen ----
+  if (req.method === 'POST' && (p === '/api/local/register' || p === '/api/local/login')) {
+    const ip = (clientIp(req) || 'lokal') + (p.endsWith('register') ? ':r' : ':l');
+    const now = Date.now();
+    const hl = (localHits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+    if (hl.length >= (p.endsWith('register') ? 5 : 12)) return send(res, 429, { error: 'Zu viele Versuche – warte ein paar Minuten.' });
+    hl.push(now); localHits.set(ip, hl);
+    const b = await readBody(req).catch(() => ({}));
+    const base = String(b.name || '').trim().replace(/^~/, '');
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(base)) return send(res, 400, { error: 'Name: 3–16 Zeichen, nur Buchstaben, Zahlen und _' });
+    const pw = String(b.password || '');
+    if (pw.length < 8 || pw.length > 128) return send(res, 400, { error: 'Passwort: mindestens 8 Zeichen' });
+    const name = '~' + base;
+    const low = name.toLowerCase();
+    const found = Object.keys(data.users).find((k) => String(data.users[k].name || '').toLowerCase() === low);
+    const scrypt = (salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? no(e) : ok(k))));
+    let uuid;
+    if (p === '/api/local/register') {
+      if (found) return send(res, 409, { error: 'Diesen Namen gibt es schon' });
+      const salt = crypto.randomBytes(16);
+      const hash = await scrypt(salt);
+      const hex = crypto.randomBytes(16).toString('hex').split('');
+      hex[12] = '0'; // Version 0: nie eine echte Minecraft-UUID
+      uuid = normUuid(hex.join(''));
+      data.users[uuid] = { cape: null, name, local: { salt: salt.toString('hex'), hash: hash.toString('hex') }, created: new Date().toISOString() };
+      console.log(`[lokal] neues Konto ${name}`);
+    } else {
+      const u = found && data.users[found];
+      if (!u || !u.local) return send(res, 401, { error: 'Name oder Passwort falsch' });
+      const hash = await scrypt(Buffer.from(u.local.salt, 'hex'));
+      const ok = crypto.timingSafeEqual(hash, Buffer.from(u.local.hash, 'hex'));
+      if (!ok) return send(res, 401, { error: 'Name oder Passwort falsch' });
+      uuid = found;
+    }
+    if (CHAT.isBanned(uuid)) return send(res, 403, { error: CHAT.banMessage(uuid), banned: true });
+    const user = data.users[uuid];
+    const keep = (Array.isArray(user.tokens) ? user.tokens : []).slice(-5);
+    for (const t of Array.isArray(user.tokens) ? user.tokens : []) if (!keep.includes(t)) tokens.delete(t);
+    user.token = crypto.randomBytes(24).toString('hex');
+    user.tokens = [...keep, user.token];
+    user.lastLogin = new Date().toISOString();
+    tokens.set(user.token, uuid);
+    lastSeen.set(uuid, Date.now());
+    save();
+    econ(user);
+    G.startSession(uuid);
+    return send(res, 200, { ...G.me(uuid), token: user.token, uuid, name, local: true });
   }
 
   // CurseForge fuer den Launcher (der API-Schluessel bleibt auf dem Server)

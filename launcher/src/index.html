@@ -73,8 +73,7 @@
     <nav class="sidebar">
       <div class="nav-ind" id="nav-ind"></div>
       <div class="nav-group">
-        <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen</button>
-        <button class="nav" data-page="lobby"><svg><use href="#i-party"/></svg>Lobby <span class="nav-badge hidden" id="party-badge"></span></button>
+        <button class="nav active" data-page="home"><svg><use href="#i-play"/></svg>Spielen &amp; Lobby <span class="nav-badge hidden" id="home-party-badge"></span></button>
         <button class="nav" data-page="chat"><svg><use href="#i-chat"/></svg>Chat <span class="nav-badge hidden" id="chat-badge"></span></button>
         <button class="nav" data-page="granit"><svg><use href="#i-coin"/></svg>Granit <span class="nav-badge hidden" id="granit-badge"></span></button>
       </div>
@@ -132,11 +131,45 @@
           <div id="home-bg" class="home-bg hidden"></div>
           <div class="home-shade"></div>
           <button class="bg-btn" id="bg-change" title="Hintergrund ändern"><svg><use href="#i-shots"/></svg><span>Hintergrund</span></button>
-          <div class="home-left">
+          <div class="home-left hidden">
             <div class="nametag"><img class="tagicon" src="icon.png" alt=""><span id="nametag-name">Spieler</span></div>
             <canvas id="skin-canvas" width="300" height="380"></canvas>
           </div>
+          <div class="lob-stage home-stage" id="lob-stage">
+            <div class="lob-sky"></div>
+            <div class="lob-floor"></div>
+            <div class="lob-row" id="lob-row"></div>
+            <div class="lob-more" id="lob-more"></div>
+            <div class="lob-top">
+              <div><h1>Lobby</h1><span class="muted small" id="lob-sub">Lade Freunde ein und spielt zusammen.</span></div>
+              <div class="row"><button class="btn" id="lob-leave">Party verlassen</button></div>
+            </div>
+            <div class="lob-dest hidden" id="lob-dest"></div>
+            <div class="lob-emotes" id="lob-emotes"></div>
+          </div>
           <aside class="home-right">
+            <div class="home-tabs"><button class="htab active" data-htab="party">Party <span class="nav-badge hidden" id="party-badge"></span></button><button class="htab" data-htab="news">Neuigkeiten</button></div>
+            <div class="htab-pane" data-hpane="party">
+            <div class="card lob-card">
+              <h2>Party <span class="muted small" id="lob-count"></span></h2>
+              <div id="lob-invites"></div>
+              <div id="lob-members" class="lob-members"></div>
+              <form class="row" id="lob-invite-form"><input class="field grow" id="lob-invite" maxlength="16" placeholder="Minecraft-Name einladen" autocomplete="off"><button class="btn primary" type="submit">Einladen</button></form>
+              <div id="lob-friends" class="lob-friends"></div>
+            </div>
+            <div class="card lob-card hidden" id="lob-play">
+              <h2>Mit der Party spielen</h2>
+              <p class="muted small">Du bist der Leiter. Geh auf einen Server – deine Party bekommt eine Einladung mitzukommen. Öffnest du im Spiel eine Welt für Freunde (Granit-Menü → Welt freigeben), werden sie auch eingeladen.</p>
+              <div id="lob-servers" class="lob-servers"></div>
+              <form class="row" id="lob-go-form"><input class="field grow" id="lob-go-addr" placeholder="Server-Adresse, z. B. hypixel.net" autocomplete="off"><button class="btn primary" type="submit">Los</button></form>
+            </div>
+            <div class="card lob-card lob-chatcard">
+              <h2>Party-Chat</h2>
+              <div class="lob-chat" id="lob-chat"></div>
+              <form class="chat-form" id="lob-chat-form"><input class="field grow" id="lob-chat-input" maxlength="200" placeholder="Nachricht an die Party …" autocomplete="off"><button class="btn primary" type="submit">Senden</button></form>
+            </div>
+                      </div>
+            <div class="htab-pane hidden" data-hpane="news">
             <div class="panel stats-panel">
               <div class="stats">
                 <div class="stat"><b id="st-time">0 h</b><small>Spielzeit</small></div>
@@ -151,6 +184,7 @@
             <div class="panel">
               <div class="panel-head"><b>Quick Join</b><button class="icon-btn" id="qj-add" title="Server hinzufügen"><svg><use href="#i-plus"/></svg></button></div>
               <div id="qj-list"></div>
+            </div>
             </div>
           </aside>
           <div class="launchbar">
@@ -219,6 +253,7 @@
         <div class="tabs" id="mods-tabs">
           <button class="tab active" data-tab="discover">Entdecken</button>
           <button class="tab" data-tab="installed">Installiert</button>
+          <button class="tab" data-tab="shaders">Shader</button>
           <button class="tab" data-tab="exclusive"><svg><use href="#i-lock"/></svg>Exklusiv</button>
         </div>
         <div id="mods-discover">
@@ -244,6 +279,16 @@
         </div>
         <div id="mods-installed" class="hidden">
           <div id="installed-list" class="list"></div>
+        </div>
+        <div id="mods-shaders" class="hidden">
+          <div class="sh-head">
+            <div><b>Shader</b><p class="muted small" id="sh-info">Schöneres Licht, Schatten und Wasser – mit Iris. Granit installiert alles automatisch.</p></div>
+            <label class="switch big"><input type="checkbox" id="sh-on"><span></span></label>
+          </div>
+          <div id="sh-active" class="sh-active"></div>
+          <h3 class="sh-title">Beliebte Shader</h3>
+          <div id="sh-list" class="sh-grid"></div>
+          <p class="muted small" style="margin-top:10px">Im Spiel: Optionen → Grafik → Shaderpakete (oder Taste O) zum Wechseln und Einstellen. Shader brauchen eine gute Grafikkarte – bei Rucklern einen leichteren wählen.</p>
         </div>
         <div id="mods-exclusive" class="hidden">
           <p class="muted small" style="margin-bottom:12px">Mods, die es nur über Granit gibt – gemacht vom Granit-Team.</p>
@@ -357,42 +402,6 @@
         </div>
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
-      </section>
-      <section class="page" id="page-lobby">
-        <div class="lobby">
-          <div class="lob-stage" id="lob-stage">
-            <div class="lob-sky"></div>
-            <div class="lob-floor"></div>
-            <div class="lob-row" id="lob-row"></div>
-            <div class="lob-more" id="lob-more"></div>
-            <div class="lob-top">
-              <div><h1>Lobby</h1><span class="muted small" id="lob-sub">Lade Freunde ein und spielt zusammen.</span></div>
-              <div class="row"><button class="btn" id="lob-leave">Party verlassen</button></div>
-            </div>
-            <div class="lob-dest hidden" id="lob-dest"></div>
-            <div class="lob-emotes" id="lob-emotes"></div>
-          </div>
-          <aside class="lob-side">
-            <div class="card lob-card">
-              <h2>Party <span class="muted small" id="lob-count"></span></h2>
-              <div id="lob-invites"></div>
-              <div id="lob-members" class="lob-members"></div>
-              <form class="row" id="lob-invite-form"><input class="field grow" id="lob-invite" maxlength="16" placeholder="Minecraft-Name einladen" autocomplete="off"><button class="btn primary" type="submit">Einladen</button></form>
-              <div id="lob-friends" class="lob-friends"></div>
-            </div>
-            <div class="card lob-card hidden" id="lob-play">
-              <h2>Mit der Party spielen</h2>
-              <p class="muted small">Du bist der Leiter. Geh auf einen Server – deine Party bekommt eine Einladung mitzukommen. Öffnest du im Spiel eine Welt für Freunde (Granit-Menü → Welt freigeben), werden sie auch eingeladen.</p>
-              <div id="lob-servers" class="lob-servers"></div>
-              <form class="row" id="lob-go-form"><input class="field grow" id="lob-go-addr" placeholder="Server-Adresse, z. B. hypixel.net" autocomplete="off"><button class="btn primary" type="submit">Los</button></form>
-            </div>
-            <div class="card lob-card lob-chatcard">
-              <h2>Party-Chat</h2>
-              <div class="lob-chat" id="lob-chat"></div>
-              <form class="chat-form" id="lob-chat-form"><input class="field grow" id="lob-chat-input" maxlength="200" placeholder="Nachricht an die Party …" autocomplete="off"><button class="btn primary" type="submit">Senden</button></form>
-            </div>
-          </aside>
-        </div>
       </section>
       <section class="page pad" id="page-partners">
         <div class="page-head"><div><h1>Partner</h1><p class="muted">Server, Creator und Projekte, mit denen Granit zusammenarbeitet.</p></div>
@@ -818,6 +827,7 @@
     </div>
     <label class="check" id="pm-novara-row"><input type="checkbox" id="pm-novara"><span></span>Granit Client (HUD, Zoom, Cosmetics …)</label>
     <label class="check" id="pm-voice-row"><input type="checkbox" id="pm-voice"><span></span>Voice-Chat (Simple Voice Chat – Taste V, geht auf Servern mit dem Voice-Chat-Plugin und in deiner Welt)</label>
+    <label class="check" id="pm-shaders-row"><input type="checkbox" id="pm-shaders"><span></span>Shader-Unterstützung (Iris – Shader auswählen unter Mods → Shader)</label>
     <label class="check" id="pm-perf-row"><input type="checkbox" id="pm-performance"><span></span>FPS-Paket (Sodium, Lithium, Entity Culling …)</label>
     <label class="lbl">Arbeitsspeicher: <b id="pm-ram-value">4 GB</b> <input type="range" id="pm-ram" min="2" max="16" step="1"></label>
     <label class="lbl">Eigene Java-Argumente <input type="text" id="pm-jvm" class="field" placeholder="optional"></label>
@@ -835,6 +845,18 @@
 </div>
 
 <!-- Server hinzufuegen -->
+<div class="modal hidden" id="local-modal">
+  <div class="modal-box small">
+    <h2>Lokales Granit-Konto</h2>
+    <p class="muted small">Ohne Minecraft-Kauf: Chat, Freunde, Lobby, Shop und Cosmetics im Launcher. <b>Minecraft spielen geht damit nicht</b> – dafür brauchst du ein Microsoft-Konto mit Minecraft.</p>
+    <div class="seg" id="lc-mode"><button data-lcm="register" class="on">Neu erstellen</button><button data-lcm="login">Anmelden</button></div>
+    <label class="lbl">Name <input type="text" id="lc-name" class="field" maxlength="16" placeholder="3–16 Zeichen" autocomplete="username" spellcheck="false"></label>
+    <label class="lbl">Passwort <input type="password" id="lc-pw" class="field" maxlength="128" placeholder="mindestens 8 Zeichen" autocomplete="new-password"></label>
+    <label class="lbl" id="lc-pw2-row">Passwort wiederholen <input type="password" id="lc-pw2" class="field" maxlength="128" autocomplete="new-password"></label>
+    <p class="muted small">Dein Name erscheint mit „~“ davor, damit man lokale Konten von echten Minecraft-Namen unterscheiden kann.</p>
+    <div class="row space"><span></span><div class="row"><button class="btn" id="lc-cancel">Abbrechen</button><button class="btn primary" id="lc-ok">Erstellen</button></div></div>
+  </div>
+</div>
 <div class="modal hidden" id="server-modal">
   <div class="modal-box small">
     <h2>Server hinzufügen</h2>

@@ -123,6 +123,7 @@ $('#btn-max').onclick = () => api.maximize();
 $('#btn-close').onclick = () => api.close();
 
 function showPage(name) {
+  if (name === 'lobby') { name = 'home'; homeTab('party'); }
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   const navBtn = [...$$('.nav')].find((x) => x.dataset.page === name);
   const navSec = navBtn && navBtn.closest('.nav-sec');
@@ -139,7 +140,7 @@ function showPage(name) {
   if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'ext') { renderExt(); loadExt(); }
   if (name === 'plush') { showPage('cosmetics'); const t = $('#cosm-tabs [data-slot="plush"]'); if (t) t.click(); return; }
-  if (name === 'lobby') { lbLoadFriends().then(() => lbRender()); lbLoad(); lbRender(); }
+  if (name === 'home') { lbLoadFriends().then(() => lbRender()).catch(() => {}); lbLoad(); lbRender(); }
   if (name === 'donate') { if (!teamMe) api.team('GET', '/api/admin/users').then((r) => { teamMe = { role: r.myRole, perms: r.perms || [] }; loadDonate(); }).catch(() => {}); loadDonate(); }
   if (name === 'support') { loadTickets(); renderTicketList(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
@@ -214,6 +215,7 @@ function setRunning(r) {
   const b = $('#play');
   b.classList.toggle('running', r);
   $('#play-label').textContent = r ? 'BEENDEN' : 'SPIELEN';
+  updatePlayLocal();
   b.disabled = false;
 }
 
@@ -235,6 +237,10 @@ api.on('game:state', (s) => {
 
 async function play(server) {
   if (state.running) { api.stop(); return; }
+  if (state.account && state.account.local) {
+    toast('Mit einem lokalen Granit-Konto kannst du kein Minecraft spielen. Melde dich dafür mit einem Microsoft-Konto an (Konto-Menü unten links).', true, 7000);
+    return;
+  }
   const b = $('#play');
   b.disabled = true;
   $('#play-label').textContent = 'BITTE WARTEN';
@@ -328,6 +334,7 @@ async function openProfileEditor(p) {
   $('#pm-novara').checked = !!editing.novara;
   $('#pm-performance').checked = !!editing.performance;
   $('#pm-voice').checked = editing.voiceChat !== false;
+  $('#pm-shaders').checked = !!editing.shaders;
   $('#pm-delete').classList.toggle('hidden', !p);
   $('#pm-duplicate').classList.toggle('hidden', !p);
   renderSwatches();
@@ -379,6 +386,7 @@ function updateNovaraRow() {
   const novaraOk = fabric && (state.novaraVersions || [state.novaraVersion]).includes($('#pm-version').value);
   $('#pm-novara-row').classList.toggle('hidden', !novaraOk);
   $('#pm-perf-row').classList.toggle('hidden', !fabric);
+  $('#pm-shaders-row').classList.toggle('hidden', !fabric);
   $('#pm-voice-row').classList.toggle('hidden', !novaraOk || !$('#pm-novara').checked);
 }
 $('#pm-loader').addEventListener('change', updateNovaraRow);
@@ -392,7 +400,7 @@ $('#pm-save').onclick = () => guard(async () => {
   const old = state.profiles.profiles.find((p) => p.id === editing.id);
   const next = {
     ...editing, name: $('#pm-name').value.trim() || 'Profil', version: $('#pm-version').value, loader: $('#pm-loader').value,
-    novara: $('#pm-novara').checked, performance: $('#pm-performance').checked, voiceChat: $('#pm-voice').checked, ram: Number($('#pm-ram').value), jvmArgs: $('#pm-jvm').value.trim(),
+    novara: $('#pm-novara').checked, performance: $('#pm-performance').checked, voiceChat: $('#pm-voice').checked, shaders: $('#pm-shaders').checked, ram: Number($('#pm-ram').value), jvmArgs: $('#pm-jvm').value.trim(),
   };
   if (old && (old.version !== next.version || old.loader !== next.loader) && (old.mods || []).length) {
     if (!await ask('Durch den Versionswechsel werden die eigenen Mods dieses Profils entfernt. Fortfahren?')) return;
@@ -435,7 +443,8 @@ function renderMods() {
   $('#mods-discover').classList.toggle('hidden', modTab !== 'discover');
   $('#mods-installed').classList.toggle('hidden', modTab !== 'installed');
   $('#mods-exclusive').classList.toggle('hidden', modTab !== 'exclusive');
-  if (modTab === 'discover') searchMods(true); else if (modTab === 'exclusive') renderExclusive(); else renderInstalled();
+  $('#mods-shaders').classList.toggle('hidden', modTab !== 'shaders');
+  if (modTab === 'discover') searchMods(true); else if (modTab === 'exclusive') renderExclusive(); else if (modTab === 'shaders') renderShaders(); else renderInstalled();
 }
 
 $('#mods-profile').addEventListener('change', (e) => { modProfileId = e.target.value; renderMods(); });
@@ -585,6 +594,7 @@ function renderInstalled() {
   let html = '';
   if (p.novara) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Granit Client</b><p>Wird automatisch installiert und aktuell gehalten</p></div><span class="tag acc">Automatisch</span></div>`;
   if (p.novara && p.voiceChat !== false) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Simple Voice Chat</b><p>Sprachchat – Taste V. Granit zeigt an, wer gerade spricht.</p></div><span class="tag acc">Automatisch</span></div>`;
+  if (p.shaders) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>Iris Shaders</b><p>Shader-Unterstützung${p.shaderPack ? ' – aktiv: ' + esc(p.shaderPack) : ''}</p></div><span class="tag acc">Automatisch</span></div>`;
   if (p.performance) html += `<div class="item"><img src="icon.png" alt=""><div class="info"><b>FPS-Paket</b><p>Fabric API, Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Mod Menu</p></div><span class="tag acc">Automatisch</span></div>`;
   html += mods.map((m) => `
     <div class="item">
@@ -605,6 +615,71 @@ function renderInstalled() {
     renderInstalled();
   })));
 }
+
+// ---------- Shader ----------
+const SHADER_PICKS = [
+  { slug: 'complementary-reimagined', note: 'Allrounder – schön und schnell' },
+  { slug: 'bsl-shaders', note: 'Klassiker, warme Farben' },
+  { slug: 'complementary-unbound', note: 'Kräftiger Look' },
+  { slug: 'makeup-ultra-fast-shaders', note: 'Sehr leicht – für schwache PCs' },
+  { slug: 'sildurs-vibrant-shaders', note: 'Bunt und lebendig' },
+  { slug: 'photon-shader', note: 'Realistisches Licht' },
+  { slug: 'solas-shader', note: 'Weiche Schatten, schöner Himmel' },
+  { slug: 'miniature-shader', note: 'Gemütlich, leicht' },
+];
+let shaderSearch = null;
+async function renderShaders() {
+  const p = modProfile();
+  const fabric = p.loader === 'fabric';
+  const packs = (p.mods || []).filter((m) => m.type === 'shader');
+  $('#sh-on').checked = !!p.shaders;
+  $('#sh-on').disabled = !fabric;
+  $('#sh-info').textContent = fabric
+    ? 'Schöneres Licht, Schatten und Wasser – mit Iris. Granit installiert alles automatisch beim nächsten Start.'
+    : 'Shader brauchen ein Fabric-Profil. Wähle oben ein Granit-/Fabric-Profil.';
+  $('#sh-active').innerHTML = packs.length ? `<div class="sh-chips">
+      <button class="sh-chip ${!p.shaderPack || !p.shaders ? 'on' : ''}" data-pack="">Aus</button>
+      ${packs.map((m) => `<button class="sh-chip ${p.shaders && p.shaderPack === m.filename ? 'on' : ''}" data-pack="${esc(m.filename)}"><img src="${esc(m.icon || 'icon.png')}" alt="">${esc(m.title)}</button>`).join('')}
+    </div>` : '<p class="muted small">Noch kein Shader installiert – such dir unten einen aus.</p>';
+  $$('#sh-active [data-pack]').forEach((b) => (b.onclick = () => guard(async () => {
+    const pack = b.dataset.pack;
+    await api.shaders.set(p.id, pack ? { pack } : { enabled: false });
+    state.profiles = await api.profiles.list();
+    toast(pack ? 'Shader ausgewählt – gilt beim nächsten Start' : 'Shader ausgeschaltet');
+    renderShaders();
+  })));
+  const box = $('#sh-list');
+  if (!shaderSearch || shaderSearch.v !== p.version) {
+    box.innerHTML = '<p class="muted">Lädt …</p>';
+    try {
+      const r = await api.modrinth.search({ query: '', type: 'shader', gameVersion: p.version, sort: 'downloads', limit: 30 });
+      shaderSearch = { v: p.version, hits: r.hits };
+    } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  }
+  const bySlug = Object.fromEntries(shaderSearch.hits.map((h) => [h.slug, h]));
+  const picks = SHADER_PICKS.filter((x) => bySlug[x.slug]).map((x) => ({ ...bySlug[x.slug], note: x.note }));
+  for (const h of shaderSearch.hits) if (picks.length < 12 && !picks.some((x) => x.id === h.id)) picks.push({ ...h, note: '' });
+  const have = new Set(packs.map((m) => m.projectId));
+  box.innerHTML = picks.map((h) => `<div class="sh-card">
+      <img src="${esc(h.icon || 'icon.png')}" alt="">
+      <div class="info"><b>${esc(h.title)}</b><p>${esc(h.note || h.description || '')}</p><span class="by">${(h.downloads / 1e6).toFixed(1).replace('.', ',')} Mio. Downloads</span></div>
+      ${have.has(h.id) ? '<button class="btn small" disabled>Installiert</button>' : `<button class="btn primary small" data-sh="${esc(h.id)}" ${fabric ? '' : 'disabled'}>Installieren</button>`}
+    </div>`).join('') || '<p class="muted">Für diese Version gibt es keine Shader auf Modrinth.</p>';
+  $$('#sh-list [data-sh]').forEach((b) => (b.onclick = () => guard(async () => {
+    b.disabled = true; b.textContent = 'Lädt …';
+    await api.modrinth.install(p.id, b.dataset.sh, 'shader');
+    state.profiles = await api.profiles.list();
+    toast('Shader installiert und ausgewählt');
+    renderShaders();
+  }).finally(() => { if (b.textContent === 'Lädt …') { b.disabled = false; b.textContent = 'Installieren'; } })));
+}
+$('#sh-on').addEventListener('change', (e) => guard(async () => {
+  const p = modProfile();
+  await api.shaders.set(p.id, { enabled: e.target.checked });
+  state.profiles = await api.profiles.list();
+  toast(e.target.checked ? 'Shader an – Iris wird beim nächsten Start installiert' : 'Shader aus');
+  renderShaders();
+}));
 
 async function renderExclusive() {
   const p = modProfile();
@@ -1188,7 +1263,8 @@ function renderAccount() {
   const a = state.account;
   $('#account-name').textContent = a ? a.name : 'Anmelden';
   $('#account-avatar').src = a ? `https://mc-heads.net/avatar/${a.uuid}/64` : 'icon.png';
-  $('#account-sub').textContent = a ? (accountList.length > 1 ? `${accountList.length} Konten` : 'Angemeldet') : 'Nicht angemeldet';
+  $('#account-sub').textContent = a ? (a.local ? 'Lokales Konto' : accountList.length > 1 ? `${accountList.length} Konten` : 'Angemeldet') : 'Nicht angemeldet';
+  updatePlayLocal();
   const others = accountList.filter((x) => !a || x.uuid !== a.uuid);
   $('#account-menu').innerHTML = (a
     ? `<button disabled><span class="mi"><img src="https://mc-heads.net/avatar/${esc(a.uuid)}/32" alt="" style="width:28px;height:28px;image-rendering:pixelated"></span><span>${esc(a.name)}<small>aktives Konto</small></span></button>`
@@ -1196,8 +1272,10 @@ function renderAccount() {
       + `<button id="menu-add"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Konto hinzufügen<small>weiteres Microsoft-Konto</small></span></button>`
       + `<hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>${esc(a.name)} abmelden</span></button>`
     : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
+    + `<button id="menu-local"><span class="mi"><svg><use href="#i-profiles"/></svg></span><span>Lokales Granit-Konto<small>ohne Minecraft – nur Launcher</small></span></button>`
     + `<hr><button id="menu-settings"><span class="mi"><svg><use href="#i-settings"/></svg></span><span>Einstellungen</span></button>`;
   $('#menu-settings').onclick = () => showPage('settings');
+  $('#menu-local').onclick = () => openLocalModal();
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
   const ma = $('#menu-add');
@@ -2895,16 +2973,17 @@ async function lbLoad() {
     lb.data = d;
     lbBadge();
     lbCheckDest();
-    if ($('#page-lobby').classList.contains('active')) lbRender();
+    if ($('#page-home').classList.contains('active')) lbRender();
   } catch { /* offline */ } finally { lb.busy = false; }
 }
 function lbBadge() {
   const n = lb.data ? lb.data.invites.length : 0;
   const b = $('#party-badge');
   if (b) { b.textContent = n; b.classList.toggle('hidden', !n); }
+  const hb = $('#home-party-badge'); if (hb) { hb.textContent = n; hb.classList.toggle('hidden', !n); }
   if (n && lb.lastInv !== lb.data.invites.map((x) => x.pid).join()) {
     lb.lastInv = lb.data.invites.map((x) => x.pid).join();
-    if (!$('#page-lobby').classList.contains('active')) toast(`🎉 ${lb.data.invites[0].fromName} lädt dich in die Party ein – öffne die Lobby`, false, 8000);
+    if (!$('#page-home').classList.contains('active')) toast(`🎉 ${lb.data.invites[0].fromName} lädt dich in die Party ein – öffne „Spielen & Lobby“`, false, 8000);
   }
 }
 async function lbCheckDest() {
@@ -3077,7 +3156,7 @@ $('#lob-invite-form').onsubmit = (e) => { e.preventDefault(); const t = $('#lob-
 $('#lob-go-form').onsubmit = (e) => { e.preventDefault(); const a = $('#lob-go-addr').value.trim(); if (!a) return; lbGo({ name: a, address: a }); };
 $('#lob-chat-form').onsubmit = (e) => { e.preventDefault(); const t = $('#lob-chat-input').value.trim(); if (!t) return; $('#lob-chat-input').value = ''; lbPost('/api/party/chat', { text: t }); };
 $('#lob-leave').onclick = () => guard(async () => { if (await ask('Party wirklich verlassen?', 'Verlassen', 'Party')) lbPost('/api/party/leave'); });
-setInterval(() => { if ($('#page-lobby').classList.contains('active') || !document.hidden) lbLoad(); }, 2500);
+setInterval(() => { if ($('#page-home').classList.contains('active') || !document.hidden) lbLoad(); }, 2500);
 setTimeout(lbLoad, 3000);
 
 
@@ -3146,3 +3225,50 @@ $('#pt-add').onclick = () => guard(async () => {
   renderPartners(); toast('Partner hinzugefügt');
 });
 $('#pt-become').onclick = () => { showPage('support'); toast('Schreib uns im Support kurz, wer du bist – dann melden wir uns.'); };
+
+// ---- Spielen & Lobby: Tabs rechts ----
+function homeTab(t) {
+  $$('.htab').forEach((b) => b.classList.toggle('active', b.dataset.htab === t));
+  $$('.htab-pane').forEach((p) => p.classList.toggle('hidden', p.dataset.hpane !== t));
+}
+$$('.htab').forEach((b) => (b.onclick = () => homeTab(b.dataset.htab)));
+setTimeout(() => { try { lbLoadFriends().then(() => lbRender()).catch(() => {}); lbLoad(); } catch { /* egal */ } }, 1500);
+
+// ---- Lokale Granit-Konten (nur Launcher) ----
+let lcMode = 'register';
+function updatePlayLocal() {
+  const loc = !!(state.account && state.account.local) && !state.running;
+  $('#play').classList.toggle('play-local', loc);
+  if (loc) $('#play-label').textContent = 'NUR LAUNCHER';
+  else if (!state.running && $('#play-label').textContent === 'NUR LAUNCHER') $('#play-label').textContent = 'SPIELEN';
+}
+function lcSetMode(m) {
+  lcMode = m;
+  $$('#lc-mode [data-lcm]').forEach((b) => b.classList.toggle('on', b.dataset.lcm === m));
+  $('#lc-pw2-row').classList.toggle('hidden', m !== 'register');
+  $('#lc-ok').textContent = m === 'register' ? 'Erstellen' : 'Anmelden';
+  $('#lc-pw').autocomplete = m === 'register' ? 'new-password' : 'current-password';
+}
+function openLocalModal() {
+  $('#account-menu').classList.add('hidden');
+  ['lc-name', 'lc-pw', 'lc-pw2'].forEach((id) => { $('#' + id).value = ''; });
+  lcSetMode('register');
+  $('#local-modal').classList.remove('hidden');
+  setTimeout(() => $('#lc-name').focus(), 50);
+}
+$$('#lc-mode [data-lcm]').forEach((b) => (b.onclick = () => lcSetMode(b.dataset.lcm)));
+$('#lc-cancel').onclick = () => $('#local-modal').classList.add('hidden');
+$('#lc-ok').onclick = () => guard(async () => {
+  const name = $('#lc-name').value.trim().replace(/^~/, ''), pw = $('#lc-pw').value;
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new Error('Name: 3–16 Zeichen, nur Buchstaben, Zahlen und _');
+  if (pw.length < 8) throw new Error('Passwort: mindestens 8 Zeichen');
+  if (lcMode === 'register' && pw !== $('#lc-pw2').value) throw new Error('Die Passwörter sind nicht gleich');
+  const acc = await api.auth.local(lcMode, name, pw);
+  $('#lc-pw').value = ''; $('#lc-pw2').value = '';
+  $('#local-modal').classList.add('hidden');
+  state.account = acc; ownCosmetics = null; granitData = null;
+  await refreshAccounts(); loadSkin();
+  toast(lcMode === 'register' ? `Willkommen, ${acc.name}! Chat, Freunde und Shop sind frei – Spielen geht nur mit Minecraft.` : `Angemeldet als ${acc.name}`);
+});
+$('#lc-pw2').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#lc-ok').click(); });
+$('#lc-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter' && lcMode === 'login') $('#lc-ok').click(); });
