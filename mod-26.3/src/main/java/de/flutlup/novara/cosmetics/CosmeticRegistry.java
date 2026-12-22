@@ -151,7 +151,7 @@ public final class CosmeticRegistry {
         aura("reverse", new Aura("Rückportal", ParticleTypes.REVERSE_PORTAL, 2));
         aura("tears", new Aura("Weinende Tränen", ParticleTypes.FALLING_OBSIDIAN_TEAR, 3));
         aura("dolphin", new Aura("Delfin", ParticleTypes.DOLPHIN, 1));
-        aura("trial", new Aura("Prüfungsfeuer", ParticleTypes.TRIAL_SPAWNER_DETECTION, 3));
+        aura("trial", new Aura("Prüfungsfeuer", ParticleTypes.TRIAL_SPAWNER_DETECTED_PLAYER, 3));
         aura("mist", new Aura("Nebel", ParticleTypes.WHITE_SMOKE, 3));
 
         // ---------------- Spuren (beim Laufen) ----------------
