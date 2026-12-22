@@ -2388,7 +2388,7 @@ $('#ss-soft-go').onclick = () => guard(async () => {
   if (older) msg += `\n\nAchtung: ${version} ist älter als ${mcOld}. Eine Welt lässt sich nicht auf eine ältere Version zurückstellen – sie kann kaputtgehen. Nimm dafür besser ein altes Backup.`;
   if (srvSoft && (srvSoft.type === 'fabric') !== (type === 'fabric') && type !== 'vanilla' && srvSoft.type !== 'vanilla') msg += '\n\nPlugins und Fabric-Mods passen nicht zueinander – nach dem Wechsel musst du sie neu installieren.';
   if (type === 'velocity' || (srvSoft && srvSoft.type === 'velocity')) msg += '\n\nVelocity ist ein Proxy und kein normaler Minecraft-Server – Welt und Plugins passen nicht zum Wechsel.';
-  if (T[type].desc.includes('gebaut')) msg += '\n\nSpigot und Bukkit werden beim ersten Mal auf deinem PC gebaut. Das lädt ein Java-Paket (ca. 200 MB) und dauert 5–15 Minuten.';
+  if (T[type].desc.includes('gebaut')) msg += '\n\nSpigot und Bukkit werden beim ersten Mal auf deinem PC gebaut. Das lädt ein Java-Paket (ca. 200 MB) und dauert 10–30 Minuten.';
   if (!(await ask(msg, 'Wechseln', 'Server-Software ändern?'))) return;
   $('#ss-soft-go').disabled = true;
   const off = api.on('server:progress', ({ text }) => { $('#ss-soft-prog').textContent = text; });

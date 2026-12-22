@@ -30,6 +30,7 @@ const DISCORD_REDIRECT = 'http://localhost:53134/discord';
 const rpc = new DiscordRpc(/^\d+$/.test(DISCORD_CLIENT_ID) ? DISCORD_CLIENT_ID : '');
 const launcherStart = Date.now();
 const WEBSITE_URL = 'https://granit-client.de';
+const STATUS_LOGO = 'https://granit-client.de/img/granit-status.png'; // Bild im Discord-Status (Rich Presence erlaubt Bild-Links)
 const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/latest';
 
 // Adresse des Granit-Dienstes – bewusst nicht in der Oberflaeche sichtbar
@@ -693,7 +694,7 @@ async function launcherPresence() {
     details: 'Im Granit Launcher',
     state: prof ? `Profil: ${prof.name} (${prof.version})` : 'Wählt ein Profil',
     timestamps: { start: Math.floor(launcherStart / 1000) },
-    assets: { large_image: 'logo', large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
+    assets: { large_image: STATUS_LOGO, large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
     buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }
@@ -703,7 +704,7 @@ function gamePresence(profile, server) {
     details: server ? `Spielt auf ${server.name || server.address}` : `Spielt Minecraft ${profile.version}`,
     state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : profile.loader === 'quilt' ? 'Quilt' : 'Vanilla'} • ${profile.name}`,
     timestamps: { start: Math.floor(Date.now() / 1000) },
-    assets: { large_image: 'logo', large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
+    assets: { large_image: STATUS_LOGO, large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
     buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }

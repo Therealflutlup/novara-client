@@ -21,8 +21,8 @@ const TYPES = {
   paper: { name: 'Paper', desc: 'Schnell, mit Plugins – für die meisten Server die beste Wahl', plugins: true, bedrock: true },
   purpur: { name: 'Purpur', desc: 'Wie Paper, mit vielen zusätzlichen Einstellungen', plugins: true, bedrock: true },
   folia: { name: 'Folia', desc: 'Paper für sehr viele Spieler (nutzt alle CPU-Kerne) – nicht jedes Plugin läuft', plugins: true },
-  spigot: { name: 'Spigot', desc: 'Der Klassiker für Plugins – wird beim ersten Mal gebaut (5–15 Minuten)', plugins: true, bedrock: true, build: 'spigot' },
-  bukkit: { name: 'CraftBukkit (Bukkit)', desc: 'Original-Bukkit ohne Extras – wird beim ersten Mal gebaut (5–15 Minuten)', plugins: true, bedrock: true, build: 'craftbukkit' },
+  spigot: { name: 'Spigot', desc: 'Der Klassiker für Plugins – wird beim ersten Mal gebaut (10–30 Minuten)', plugins: true, bedrock: true, build: 'spigot' },
+  bukkit: { name: 'CraftBukkit (Bukkit)', desc: 'Original-Bukkit ohne Extras – wird beim ersten Mal gebaut (10–30 Minuten)', plugins: true, bedrock: true, build: 'craftbukkit' },
   velocity: { name: 'Velocity', desc: 'Proxy: verbindet mehrere Server zu einem Netzwerk (kein eigenes Spiel)', plugins: true, proxy: true },
   fabric: { name: 'Fabric', desc: 'Mods statt Plugins (z. B. Lithium, Carpet) – Fabric API wird mitinstalliert', mods: true },
   vanilla: { name: 'Vanilla', desc: 'Das Original von Mojang, ohne Plugins und Mods' },
@@ -174,7 +174,7 @@ async function buildSpigot(kind, version, dest, progress) {
     progress('BuildTools wird geladen …');
     await download(BUILDTOOLS, path.join(work, 'BuildTools.jar.part'));
     await fsp.rename(path.join(work, 'BuildTools.jar.part'), path.join(work, 'BuildTools.jar'));
-    progress(`${name} ${version} wird gebaut – das dauert beim ersten Mal 5–15 Minuten …`);
+    progress(`${name} ${version} wird gebaut – das dauert beim ersten Mal 10–30 Minuten …`);
     let last = 0;
     await run(java, ['-Xmx2G', '-jar', 'BuildTools.jar', '--rev', version, '--compile', kind, '--output-dir', path.join(work, 'out'), '--disable-java-check'], work, (l) => {
       if (Date.now() - last > 1500) { last = Date.now(); progress(`${name} wird gebaut: ${l.slice(0, 90)}`); }
