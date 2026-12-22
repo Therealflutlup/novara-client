@@ -92,8 +92,7 @@
         <button class="nav-label nav-toggle"><span>Aussehen</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
         <div class="nav-group">
           <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
-          <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
-          <button class="nav" data-page="shop"><svg><use href="#i-shop"/></svg>Shop</button>
+          <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics &amp; Shop</button>
         </div>
       </div>
       <div class="nav-sec" data-sec="community">
@@ -337,7 +336,9 @@
 
       <!-- COSMETICS -->
       <section class="page pad" id="page-cosmetics">
-        <div class="page-head"><div><h1>Cosmetics</h1><p class="muted" id="cosm-hint"></p></div><span class="count" id="cosm-count"></span></div>
+        <div class="page-head"><div><h1>Cosmetics &amp; Shop</h1><p class="muted" id="cosm-hint"></p></div>
+          <div class="row cs-head"><div class="seg" id="cs-mode"><button class="active" data-cs="mine"><svg><use href="#i-cosmetics"/></svg>Meine Cosmetics</button><button data-cs="shop"><svg><use href="#i-shop"/></svg>Shop</button></div><span class="count" id="cosm-count"></span><span class="count coins-pill" id="shop-coins">–</span></div></div>
+        <div id="cs-mine">
         <div class="tabs" id="cosm-tabs">
           <button class="tab active" data-slot="cape"><svg><use href="#i-cape"/></svg>Capes</button>
           <button class="tab" data-slot="emote"><svg><use href="#i-emote"/></svg>Emotes</button>
@@ -391,11 +392,9 @@
         <div id="pl-belts" class="pl-styles"></div>
         <div id="pl-belt-custom" class="pl-belt-custom hidden"></div>
               </div>
-      </section>
-
-      <!-- GRANIT -->
-      <section class="page pad" id="page-shop">
-        <div class="page-head"><div><h1>Shop</h1><p class="muted">Alles, was es für Coins gibt. Gekauftes legst du unter Cosmetics an.</p></div><span class="count coins-pill" id="shop-coins">–</span></div>
+        </div>
+        <div id="cs-shop" class="hidden">
+        <p class="muted" style="margin:-6px 0 12px">Alles, was es für Coins gibt. Gekauftes kannst du direkt unter „Meine Cosmetics“ anlegen.</p>
         <div class="creator-box" id="creator-box">
           <div class="cb-text"><b>Creator-Code</b><span class="muted" id="cb-state">Unterstütze einen Creator und spar bei jedem Kauf.</span></div>
           <input id="cb-input" maxlength="20" placeholder="Code eingeben" spellcheck="false">
@@ -404,7 +403,9 @@
         </div>
         <div class="tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-grid"></div>
+        </div>
       </section>
+
       <section class="page pad" id="page-dmod">
         <div class="page-head"><div><h1>Discord-Mod</h1><p class="muted">Dein eigener Hintergrund in Discord – von Granit, ohne Zusatzprogramme. Änderungen sind sofort in Discord zu sehen.</p></div></div>
         <div class="dm-grid">

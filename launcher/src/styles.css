@@ -895,3 +895,8 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .dm-range b { float: right; }
 .dm-color { width: 44px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
 .dm-css { width: 100%; min-height: 120px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+/* Cosmetics & Shop */
+.cs-head { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+#cs-mode button { display: inline-flex; align-items: center; gap: 6px; }
+#cs-mode svg { width: 16px; height: 16px; }

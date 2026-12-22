@@ -123,8 +123,19 @@ $('#btn-min').onclick = () => api.minimize();
 $('#btn-max').onclick = () => api.maximize();
 $('#btn-close').onclick = () => api.close();
 
+// Cosmetics & Shop auf einer Seite
+let csCur = 'mine';
+function csMode(m) {
+  csCur = m === 'shop' ? 'shop' : 'mine';
+  $$('#cs-mode button').forEach((b) => b.classList.toggle('active', b.dataset.cs === csCur));
+  $('#cs-mine').classList.toggle('hidden', csCur !== 'mine');
+  $('#cs-shop').classList.toggle('hidden', csCur !== 'shop');
+  $('#cosm-count').classList.toggle('hidden', csCur !== 'mine');
+  $('#cosm-hint').classList.toggle('hidden', csCur !== 'mine');
+}
 function showPage(name) {
   if (name === 'lobby') { name = 'home'; homeTab('party'); }
+  if (name === 'shop') { name = 'cosmetics'; csMode('shop'); }
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   const navBtn = [...$$('.nav')].find((x) => x.dataset.page === name);
   const navSec = navBtn && navBtn.closest('.nav-sec');
@@ -135,7 +146,7 @@ function showPage(name) {
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
   if (name === 'packs' && !$('#pack-results').children.length) searchPacks(true);
-  if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
+  if (name === 'cosmetics') { if (csCur === 'shop') { renderShop(); loadGranit(false).then(renderShop); } else { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); } }
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
@@ -145,7 +156,6 @@ function showPage(name) {
   if (name === 'donate') { if (!teamMe) api.team('GET', '/api/admin/users').then((r) => { teamMe = { role: r.myRole, perms: r.perms || [] }; loadDonate(); }).catch(() => {}); loadDonate(); }
   if (name === 'support') { loadTickets(); renderTicketList(); }
   if (name === 'chat') { chat.unread[chat.sel] = 0; updateChatBadge(); loadChat(); }
-  if (name === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
   if (name === 'partners') loadPartners();
@@ -2579,6 +2589,12 @@ $('#chat-form').addEventListener('submit', (e) => {
 });
 setInterval(() => { pollChat(); }, 4000);
 setTimeout(pollChat, 3000);
+
+$$('#cs-mode button').forEach((b) => (b.onclick = () => {
+  csMode(b.dataset.cs);
+  if (csCur === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
+  else { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
+}));
 
 // ---------------- Granit Discord-Mod ----------------
 let dm = null;
