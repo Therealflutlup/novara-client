@@ -2445,7 +2445,48 @@ function renderAddr() {
   $('#sa-copy').classList.toggle('hidden', !a.name);
   $('#sa-friends').classList.toggle('on', !a.public);
   $('#sa-all').classList.toggle('on', !!a.public);
+  renderDom(a);
 }
+function renderDom(a) {
+  const box = $('#sa-own'), st = $('#sd-dom-state');
+  box.classList.toggle('hidden', !a.name);
+  if (!a.name) return;
+  const c = a.custom;
+  if (document.activeElement !== $('#sd-dom')) $('#sd-dom').value = c ? c.domain : '';
+  $('#sd-dom-save').textContent = c ? 'Ändern' : 'Verbinden';
+  $('#sd-dom-check').classList.toggle('hidden', !c || c.ok);
+  $('#sd-dom-del').classList.toggle('hidden', !c);
+  st.className = 'sa-dom-state small' + (c ? (c.ok ? ' ok' : ' wait') : '');
+  if (!c) { st.innerHTML = `<span class="muted">Du hast eine eigene Domain? Dann können Spieler auch darüber joinen.</span>`; return; }
+  const parts = c.domain.split('.');
+  const sub = parts.length > 2 ? parts.slice(0, -2).join('.') : null;
+  const target = c.target || a.address;
+  const rec = sub
+    ? `Typ <code>CNAME</code> · Name <code>${esc(sub)}</code> · Ziel <code>${esc(target)}</code>`
+    : `Typ <code>A</code> · Name <code>@</code> · Ziel <code>${esc(c.ip || 'IP von ' + target)}</code>`;
+  st.innerHTML = c.ok
+    ? `✓ <b>${esc(c.domain)}</b> ist verbunden. Spieler können darüber joinen.`
+    : `Noch nicht verbunden: ${esc(c.why || '')}<br>Lege bei deinem Domain-Anbieter diesen DNS-Eintrag an: ${rec}<br>Danach auf „Prüfen“ klicken.`;
+}
+$('#sd-dom-save').onclick = () => guard(async () => {
+  const domain = $('#sd-dom').value.trim().toLowerCase();
+  if (!domain) return;
+  myAddr = await api.granit('POST', '/api/me/address/domain', { domain });
+  renderAddr();
+  toast(myAddr.custom && myAddr.custom.ok ? `${domain} ist verbunden` : 'Domain gespeichert – jetzt den DNS-Eintrag anlegen');
+});
+$('#sd-dom').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#sd-dom-save').click(); });
+$('#sd-dom-check').onclick = () => guard(async () => {
+  myAddr = await api.granit('POST', '/api/me/address/domain/check', {});
+  renderAddr();
+  toast(myAddr.custom && myAddr.custom.ok ? 'Verbunden!' : 'Noch nicht – DNS braucht manchmal etwas Zeit');
+});
+$('#sd-dom-del').onclick = () => guard(async () => {
+  if (!(await ask('Die eigene Domain wird von deinem Server getrennt. Deine Granit-Adresse bleibt.', 'Entfernen', 'Domain entfernen?'))) return;
+  myAddr = await api.granit('DELETE', '/api/me/address/domain', {});
+  renderAddr();
+  toast('Eigene Domain entfernt');
+});
 async function loadAddr() {
   try { myAddr = await api.granit('GET', '/api/me/address'); } catch { myAddr = null; }
   renderAddr();

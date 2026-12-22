@@ -502,6 +502,16 @@
                   <span class="muted small">Wer darf joinen?</span>
                   <div class="seg"><button data-pub="0" id="sa-friends">Nur Freunde</button><button data-pub="1" id="sa-all">Alle</button></div>
                 </div>
+                <div class="sa-own hidden" id="sa-own">
+                  <span class="muted small">Eigene Domain (optional) – z. B. play.meinserver.de</span>
+                  <div class="row">
+                    <input class="field grow" id="sd-dom" maxlength="253" placeholder="play.meinserver.de" spellcheck="false">
+                    <button class="btn" id="sd-dom-save">Verbinden</button>
+                    <button class="btn ghost hidden" id="sd-dom-check">Prüfen</button>
+                    <button class="btn ghost hidden" id="sd-dom-del" title="Eigene Domain entfernen">Entfernen</button>
+                  </div>
+                  <div class="sa-dom-state small" id="sd-dom-state"></div>
+                </div>
               </div>
               <div class="tabs" id="sd-tabs">
                 <button class="tab active" data-st="console">Konsole</button>

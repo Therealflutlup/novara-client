@@ -678,6 +678,11 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 /* ---------- Granit-Adresse ---------- */
 .srv-addr { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; background: var(--panel); border-radius: 6px; padding: 12px 14px; margin: 10px 0 4px; }
 .srv-addr .sa-main { display: flex; flex-direction: column; gap: 6px; }
+.srv-addr .sa-own { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); padding-top: 10px; }
+.sa-dom-state { line-height: 1.5; }
+.sa-dom-state.ok { color: #6fd38a; }
+.sa-dom-state.wait { color: #f0b45a; }
+.sa-dom-state code { background: rgba(255,255,255,.07); padding: 1px 6px; border-radius: 4px; user-select: all; }
 .sa-input { display: flex; align-items: center; background: var(--panel2); border-radius: 4px; padding-right: 10px; }
 .sa-input input { background: transparent; border: 0; width: 150px; text-align: right; padding-right: 0; }
 .sa-input span { color: var(--muted); font-weight: 600; }

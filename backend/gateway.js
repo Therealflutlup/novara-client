@@ -4,6 +4,7 @@
 // Granit-Freigabe (relay.js) an den Server des Besitzers weiter. Keine Portfreigabe beim Besitzer noetig.
 'use strict';
 const net = require('net');
+const dns = require('dns').promises;
 
 const RESERVED = new Set(['www', 'mail', 'smtp', 'imap', 'pop', 'ftp', 'api', 'team', 'admin', 'play', 'mc', 'granit', 'novara', 'server',
   'shop', 'status', 'cdn', 'static', 'dev', 'test', 'staging', 'support', 'help', 'discord', 'download', 'downloads', 'blog', 'news', 'ns1', 'ns2']);
@@ -50,6 +51,7 @@ function create(ctx) {
   const { data, save, send, readBody, auth, relay, G, domain } = ctx;
   const DOMAIN = String(domain || 'granit-client.de').toLowerCase();
   if (!data.addresses || typeof data.addresses !== 'object') data.addresses = {}; // name -> uuid
+  if (!data.domains || typeof data.domains !== 'object') data.domains = {}; // eigene Domain -> uuid
   const user = (id) => (id && data.users[id]) || null;
   const nameOf = (id) => (user(id) && user(id).name) || '?';
   const addressOf = (id) => { const u = user(id); return u && u.address && data.addresses[u.address] === id ? u.address : null; };
@@ -62,15 +64,85 @@ function create(ctx) {
     if (RESERVED.has(name)) return { error: 'Diese Adresse ist reserviert' };
     return { name };
   }
+  // ---------- Eigene Domain (z. B. play.meinserver.de) ----------
+  function checkDomain(d) {
+    const dom = String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '').replace(/\.$/, '');
+    if (!dom) return { error: 'Bitte eine Domain eingeben' };
+    if (dom.length > 253 || !/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(dom)) return { error: 'Das ist keine gültige Domain (z. B. play.meinserver.de)' };
+    if (dom === DOMAIN || dom.endsWith('.' + DOMAIN)) return { error: `Für ${DOMAIN} nutzt du einfach deine Granit-Adresse` };
+    return { dom };
+  }
+  const domainOf = (id) => { const u = user(id); return u && u.customDomain && data.domains[u.customDomain] === id ? u.customDomain : null; };
+  let lastIp = process.env.MC_PUBLIC_IP || null;
+  dns.resolve4('granit-test-x.' + DOMAIN).then((l) => { if (l.length && !lastIp) lastIp = l[0]; }).catch(() => {});
+  /** Prüft, ob die Domain per CNAME auf name.granit-client.de oder per A-Eintrag auf dieselbe IP zeigt. */
+  async function verifyDomain(dom, sub) {
+    const target = fullOf(sub);
+    try {
+      const c = await dns.resolveCname(dom);
+      if (c.some((x) => x.replace(/\.$/, '').toLowerCase() === target)) return { ok: true, how: 'CNAME' };
+    } catch { /* kein CNAME */ }
+    let mine = [];
+    try { mine = await dns.resolve4(target); } catch { /* Wildcard fehlt */ }
+    if (mine.length) lastIp = mine[0];
+    if (!mine.length) return { ok: false, why: `${target} ist im DNS noch nicht eingerichtet.` };
+    let theirs = [];
+    try { theirs = await dns.resolve4(dom); } catch { /* noch nichts */ }
+    if (!theirs.length) return { ok: false, why: `${dom} zeigt noch nirgendwo hin. DNS-Änderungen brauchen manchmal bis zu einer Stunde.` };
+    if (theirs.some((ip) => mine.includes(ip))) return { ok: true, how: 'A' };
+    return { ok: false, why: `${dom} zeigt auf ${theirs.join(', ')} statt auf ${mine.join(', ')}.` };
+  }
+  async function recheck(id) {
+    const u = user(id), dom = domainOf(id), sub = addressOf(id);
+    if (!u || !dom) return;
+    if (!sub) { u.domainOk = false; u.domainWhy = 'Erst eine Granit-Adresse sichern.'; return; }
+    const r = await verifyDomain(dom, sub);
+    u.domainOk = !!r.ok; u.domainWhy = r.ok ? '' : r.why; u.domainChecked = Date.now();
+  }
+  // Alle 6 Stunden neu prüfen, damit eine umgezogene Domain nicht weiter auf einen fremden Server zeigt
+  setInterval(async () => {
+    for (const id of new Set(Object.values(data.domains))) { try { await recheck(id); } catch { /* weiter */ } }
+    save();
+  }, 6 * 3600_000).unref();
+
   function view(id) {
     const a = addressOf(id), u = user(id);
     const room = relay.rooms.get(id);
-    return { address: a ? fullOf(a) : null, name: a, public: !!(u && u.addressPublic), domain: DOMAIN, online: !!(room && !room.ws.closed) };
+    const cd = domainOf(id);
+    return { address: a ? fullOf(a) : null, name: a, public: !!(u && u.addressPublic), domain: DOMAIN, online: !!(room && !room.ws.closed),
+      custom: cd ? { domain: cd, ok: !!u.domainOk, why: u.domainWhy || '', target: a ? fullOf(a) : null, ip: lastIp } : null };
   }
 
   // ---------- HTTP ----------
   async function route(req, res, p) {
     const M = req.method;
+    if (p === '/api/me/address/domain' || p === '/api/me/address/domain/check') {
+      const id = auth(req);
+      if (!id || !data.users[id]) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      if (M === 'DELETE' && p === '/api/me/address/domain') {
+        const old = domainOf(id);
+        if (old) delete data.domains[old];
+        delete u.customDomain; delete u.domainOk; delete u.domainWhy; save();
+        return send(res, 200, view(id)), true;
+      }
+      if (M !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' }), true;
+      if (!addressOf(id)) return send(res, 400, { error: 'Sichere zuerst deine Granit-Adresse.' }), true;
+      if (p === '/api/me/address/domain') {
+        const b = await readBody(req).catch(() => ({}));
+        const c = checkDomain(b.domain);
+        if (c.error) return send(res, 400, { error: c.error }), true;
+        const owner = data.domains[c.dom];
+        if (owner && owner !== id) return send(res, 409, { error: `${c.dom} nutzt schon ein anderer Granit-Spieler` }), true;
+        const old = domainOf(id);
+        if (old && old !== c.dom) delete data.domains[old];
+        data.domains[c.dom] = id; u.customDomain = c.dom;
+        console.log(`[domain] ${u.name} -> ${c.dom}`);
+      }
+      await recheck(id).catch(() => {});
+      save();
+      return send(res, 200, view(id)), true;
+    }
     if (p === '/api/me/address' || p === '/api/me/address/public') {
       const id = auth(req);
       if (!id || !data.users[id]) return send(res, 401, { error: 'Nicht angemeldet' }), true;
@@ -90,6 +162,7 @@ function create(ctx) {
         data.addresses[c.name] = id; u.address = c.name;
         save();
         console.log(`[adresse] ${u.name} -> ${fullOf(c.name)}`);
+        if (domainOf(id)) recheck(id).then(save).catch(() => {});
         return send(res, 200, view(id)), true;
       }
       if (M === 'DELETE' && p === '/api/me/address') {
@@ -148,14 +221,14 @@ function create(ctx) {
     void protocol;
   }
 
-  function onConnection(sock) {
-    const ip = String(sock.remoteAddress || '').replace(/^::ffff:/, '');
+  function onConnection(sock, viaProxy) {
+    const ip = (viaProxy && viaProxy.ip) || String(sock.remoteAddress || '').replace(/^::ffff:/, '');
     if (tooMany(ip)) { sock.destroy(); return; }
     sock.setNoDelay(true);
     sock.setTimeout(8000, () => sock.destroy());
     let buf = Buffer.alloc(0), done = false;
     sock.on('error', () => {});
-    sock.on('data', (d) => {
+    const onData = (d) => {
       if (done) return;
       buf = Buffer.concat([buf, d]);
       if (buf.length > 4096) { sock.destroy(); return; }
@@ -173,6 +246,11 @@ function create(ctx) {
         const raw = host.value.split('\0')[0].replace(/\.$/, '').toLowerCase();
         let sub = null;
         if (raw.endsWith('.' + DOMAIN)) { const s = raw.slice(0, -DOMAIN.length - 1); if (!s.includes('.')) sub = s; }
+        else if (data.domains[raw]) {
+          // Eigene Domain: nur wenn sie geprüft auf diesen Server zeigt
+          const did = data.domains[raw], du = user(did);
+          if (du && du.domainOk && du.customDomain === raw) sub = addressOf(did);
+        }
         if (state === 1) {
           done = true;
           const ownerId = sub && data.addresses[sub];
@@ -205,7 +283,30 @@ function create(ctx) {
         console.log(`[adresse] ${player} -> ${fullOf(sub)} (${nameOf(ownerId)})`);
         if (!relay.openTcp(ownerId, sock, buf, 'join', player)) kickLogin(sock, 'Server nicht erreichbar');
       } catch { sock.destroy(); }
-    });
+    };
+    sock.on('data', onData);
+    if (viaProxy && viaProxy.rest && viaProxy.rest.length) onData(viaProxy.rest);
+  }
+
+  // Verbindungen ueber den Weiterleitungs-Server (VPS): dort setzt nginx einen PROXY-Header (v1)
+  // davor, damit hier die echte Spieler-IP ankommt. Nur von 127.0.0.1 (SSH-Tunnel) angenommen.
+  function onProxyConnection(sock) {
+    const from = String(sock.remoteAddress || '').replace(/^::ffff:/, '');
+    if (from !== '127.0.0.1' && from !== '::1') { sock.destroy(); return; }
+    let head = Buffer.alloc(0);
+    sock.setTimeout(8000, () => sock.destroy());
+    sock.on('error', () => {});
+    const first = (d) => {
+      head = Buffer.concat([head, d]);
+      const nl = head.indexOf('\r\n');
+      if (nl < 0) { if (head.length > 107) sock.destroy(); return; }
+      sock.removeListener('data', first);
+      const line = head.subarray(0, nl).toString('latin1').split(' ');
+      if (line[0] !== 'PROXY') { sock.destroy(); return; }
+      const ip = line[1] === 'TCP4' || line[1] === 'TCP6' ? line[2] : null;
+      onConnection(sock, { ip: ip || from, rest: head.subarray(nl + 2) });
+    };
+    sock.on('data', first);
   }
 
   function listen(port) {
@@ -216,7 +317,15 @@ function create(ctx) {
     return srv;
   }
 
-  return { route, listen, view, addressOf, fullOf };
+  function listenProxy(port) {
+    if (!port) return null;
+    const srv = net.createServer(onProxyConnection);
+    srv.on('error', (e) => console.error(`[adresse] Tunnel-Port ${port} geht nicht: ${e.message}`));
+    srv.listen(port, '127.0.0.1', () => console.log(`[adresse] Tunnel-Eingang (PROXY-Protokoll) auf 127.0.0.1:${port}`));
+    return srv;
+  }
+
+  return { route, listen, listenProxy, view, addressOf, fullOf };
 }
 
 module.exports = { create, readVarInt, writeVarInt, packet, mcString };

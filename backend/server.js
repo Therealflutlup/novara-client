@@ -404,6 +404,9 @@ const GATEWAY = require('./gateway').create({
   isAdminKey: (req) => !!ADMIN_KEY && req.headers.authorization === `Bearer ${ADMIN_KEY}`,
 });
 GATEWAY.listen(Number(process.env.MC_GATEWAY_PORT || 25565));
+GATEWAY.listenProxy(Number(process.env.MC_TUNNEL_PORT || 25566));
+const TUNNEL = require('./tunnel').start(__dirname);
+process.on('exit', () => { if (TUNNEL) TUNNEL.stop(); });
 
 const EXT = require('./ext').create({ data, save, send, readBody, readBigBody, auth, G, dir: process.env.MODELS_DIR || path.join(path.dirname(DATA_FILE), 'models') });
 const TICKETS = require('./tickets').create({ data, save, send, readBody, auth, G, isBot: G.isBot });
