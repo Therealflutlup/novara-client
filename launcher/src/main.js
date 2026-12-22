@@ -30,7 +30,12 @@ const DISCORD_REDIRECT = 'http://localhost:53134/discord';
 const rpc = new DiscordRpc(/^\d+$/.test(DISCORD_CLIENT_ID) ? DISCORD_CLIENT_ID : '');
 const launcherStart = Date.now();
 const WEBSITE_URL = 'https://granit-client.de';
-const STATUS_LOGO = 'https://granit-client.de/img/granit-status.png'; // Bild im Discord-Status (Rich Presence erlaubt Bild-Links)
+// Eigenes Status-Bild nur fuer flutlups Konten (StarCometX2, Therealflutlup), alle anderen sehen das Granit-Logo
+const STATUS_LOGO = 'https://granit-client.de/img/granit-status.png';
+const STATUS_LOGO_OWNERS = new Set(['ee5b0c1e121e465c8f3d63d20fe99e1d', '3abaeecff31f44eea90b9f99faaefa4c']);
+function statusLogo() {
+  try { const a = loadAccount(); const id = a && !a.local && a.mc && String(a.mc.uuid || '').replace(/-/g, '').toLowerCase(); return id && STATUS_LOGO_OWNERS.has(id) ? STATUS_LOGO : 'logo'; } catch { return 'logo'; }
+}
 const RELEASES_URL = 'https://github.com/Therealflutlup/novara-client/releases/latest';
 
 // Adresse des Granit-Dienstes – bewusst nicht in der Oberflaeche sichtbar
@@ -96,6 +101,7 @@ function loadAccount() {
 /** Konto speichern und aktiv setzen; null = aktives Konto entfernen. */
 function saveAccount(a) {
   setTimeout(restartPanel, 1500);
+  setTimeout(() => { launcherPresence().catch(() => {}); }, 1600);
   const d = loadStore();
   if (!a) {
     d.accounts = d.accounts.filter((x) => !(x.mc && x.mc.uuid === d.active));
@@ -316,7 +322,7 @@ handle('auth:local', async (mode, name, password) => {
 });
 handle('auth:logout', () => { saveAccount(null); backendToken = null; setTimeout(restartPanel, 1500); const a = loadAccount(); return a && a.mc ? { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local } : null; });
 handle('accounts:list', () => listAccounts());
-handle('accounts:select', (uuid) => { selectAccount(uuid); setTimeout(restartPanel, 1500); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local }; });
+handle('accounts:select', (uuid) => { selectAccount(uuid); setTimeout(restartPanel, 1500); setTimeout(() => { launcherPresence().catch(() => {}); }, 1600); const a = loadAccount(); return { name: a.mc.name, uuid: a.mc.uuid, local: !!a.local }; });
 
 // ---- Spielen ----
 let lastPlay = null; // { profileId, server } fuer den Neustart beim Konto-Wechsel
@@ -694,7 +700,7 @@ async function launcherPresence() {
     details: 'Im Granit Launcher',
     state: prof ? `Profil: ${prof.name} (${prof.version})` : 'Wählt ein Profil',
     timestamps: { start: Math.floor(launcherStart / 1000) },
-    assets: { large_image: STATUS_LOGO, large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
+    assets: { large_image: statusLogo(), large_text: 'Granit Client', small_image: 'play', small_text: 'Launcher' },
     buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }
@@ -704,7 +710,7 @@ function gamePresence(profile, server) {
     details: server ? `Spielt auf ${server.name || server.address}` : `Spielt Minecraft ${profile.version}`,
     state: `${profile.novara ? 'Granit Client' : profile.loader === 'fabric' ? 'Fabric' : profile.loader === 'quilt' ? 'Quilt' : 'Vanilla'} • ${profile.name}`,
     timestamps: { start: Math.floor(Date.now() / 1000) },
-    assets: { large_image: STATUS_LOGO, large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
+    assets: { large_image: statusLogo(), large_text: 'Granit Client', small_image: server ? 'server' : 'play', small_text: server ? (server.name || server.address) : 'Minecraft ' + profile.version },
     buttons: [{ label: 'Zur Granit-Website', url: WEBSITE_URL }],
   });
 }
