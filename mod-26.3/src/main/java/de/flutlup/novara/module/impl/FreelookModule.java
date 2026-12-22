@@ -78,6 +78,9 @@ public class FreelookModule extends Module {
         } else finish();
     }
 
+    /** Sofort beenden (z. B. wenn das Spielfenster den Fokus verliert). */
+    public void reset() { toggled = false; prevPressed = false; if (active || returning) finish(); }
+
     private void finish() {
         active = false;
         returning = false;

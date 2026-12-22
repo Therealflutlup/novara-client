@@ -71,6 +71,7 @@ public final class ModuleManager {
         add(new DiscordStatusModule());
         // Werkzeuge
         add(new AutoGGModule());
+        add(new de.flutlup.novara.module.impl.ReconnectModule());
         // Cosmetics
         add(new CapeModule());
         add(new BadgeModule());

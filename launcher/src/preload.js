@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('novara', {
   exmods: { install: (profileId, mod) => ipcRenderer.invoke('exmods:install', profileId, mod) },
   play: call('game:play'),
   stop: call('game:stop'),
+  crashOpen: call('game:crashOpen'),
   overview: call('backend:overview'),
   cosmetics: { own: call('cosmetics:own'), select: call('cosmetics:select'), cape: call('cosmetics:cape'), petTexture: call('cosmetics:petTexture') },
   openUrl: call('open:url'),

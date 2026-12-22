@@ -55,7 +55,7 @@ public final class Platform {
         }
     }
 
-    private static void connect(String address) {
+    public static void connect(String address) {
         Minecraft m = mc();
         ConnectScreen.startConnecting(new TitleScreen(), m, ServerAddress.parseString(address), new ServerData(address, address, ServerData.Type.OTHER), false, null);
     }

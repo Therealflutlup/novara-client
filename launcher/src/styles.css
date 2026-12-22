@@ -457,6 +457,7 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .daily-last { margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
 .daily-last b { color: var(--text); font-weight: 600; }
 .daily-reward { position: fixed; inset: 0; background: rgba(8, 8, 10, .6); display: grid; place-items: center; z-index: 90; opacity: 0; transition: opacity .2s; }
+.daily-reward:not(.open) { pointer-events: none; }
 .daily-reward.open { opacity: 1; }
 .dr-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 22px 30px; text-align: center; display: grid; gap: 8px; justify-items: center; min-width: 260px; transform: scale(.9); transition: transform .25s cubic-bezier(.2, 1.4, .4, 1); }
 .daily-reward.open .dr-card { transform: scale(1); }
@@ -816,3 +817,4 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .phone-qr svg { width: 160px; height: 160px; background: #fff; border-radius: 8px; flex: none; }
 .phone-url { word-break: break-all; user-select: text; }
 .phone-code { font-size: 26px; font-weight: 800; letter-spacing: 3px; color: var(--accent); margin: 4px 0; user-select: text; }
+#ask-text { white-space: pre-wrap; max-height: 52vh; overflow-y: auto; word-break: break-word; }

@@ -255,7 +255,7 @@ handle('auth:login', async () => {
   const s = loadSettings();
   const req = auth.createAuthRequest(s.clientId);
   const loginWin = new BrowserWindow({
-    width: 520, height: 680, parent: win, modal: true, autoHideMenuBar: true, title: 'Mit Microsoft anmelden',
+    width: 520, height: 680, parent: win, modal: false, autoHideMenuBar: true, title: 'Mit Microsoft anmelden',
     backgroundColor: '#ffffff', webPreferences: { partition: 'msauth', contextIsolation: true, nodeIntegration: false },
   });
   let finished = false;
@@ -340,12 +340,27 @@ async function playProfile(profileId, server) {
     const secs = Math.round((Date.now() - startedAt) / 1000);
     await profiles.update(profileId, (p) => { p.playTime = (p.playTime || 0) + secs; p.launches = (p.launches || 0) + 1; }).catch(() => {});
     send('game:state', { running: false, code, profileId });
+    // Absturz? (nicht, wenn der Spieler selbst auf Stopp gedrueckt hat)
+    if (code && code !== 0 && !stopRequested) {
+      try {
+        const c = require('./core/crash').analyze(P.instance(profileId), startedAt);
+        if (c) { lastCrash = c; send('game:crash', { title: c.title, hint: c.hint, mods: c.mods, details: c.details, hasCrash: !!c.crash }); }
+      } catch { /* egal */ }
+    }
+    stopRequested = false;
     launcherPresence();
     if (win && s.afterLaunch === 'minimize') win.restore();
   });
   return { mode: 'own', problems };
 }
-handle('game:stop', () => { if (running) running.kill(); });
+let stopRequested = false, lastCrash = null;
+handle('game:stop', () => { if (running) { stopRequested = true; running.kill(); } });
+handle('game:crashOpen', (what) => {
+  if (!lastCrash) return false;
+  const f = what === 'crash' && lastCrash.crash ? lastCrash.crash : lastCrash.log;
+  if (what === 'folder') shell.showItemInFolder(f); else shell.openPath(f);
+  return true;
+});
 
 // ---- Granit-Dienst (Neuigkeiten, Cosmetics) ----
 async function backendLogin() {
@@ -683,7 +698,7 @@ handle('discord:login', () => new Promise((resolve, reject) => {
   const url = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&response_type=token&scope=identify&prompt=consent`
     + `&redirect_uri=${encodeURIComponent(DISCORD_REDIRECT)}&state=${state}`;
   const w = new BrowserWindow({
-    width: 520, height: 760, parent: win, modal: true, autoHideMenuBar: true, title: 'Mit Discord anmelden',
+    width: 520, height: 760, parent: win, modal: false, autoHideMenuBar: true, title: 'Mit Discord anmelden',
     backgroundColor: '#313338', webPreferences: { partition: 'discordauth', contextIsolation: true, nodeIntegration: false },
   });
   let done = false;

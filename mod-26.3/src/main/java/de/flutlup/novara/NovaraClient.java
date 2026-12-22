@@ -159,6 +159,29 @@ public class NovaraClient implements ClientModInitializer {
                     b -> client.gui.setScreen(new de.flutlup.novara.gui.GranitHubScreen(screen)))
                     .bounds(room ? w / 2 - 102 : 6, room ? top - 24 : 6, room ? 204 : 110, 20).build());
         });
+
+        // Neu verbinden nach Verbindungsabbruch
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            var e = client.getCurrentServer();
+            de.flutlup.novara.module.impl.ReconnectModule.lastAddress = e != null && !client.isLocalServer() ? e.ip : null;
+        });
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)) return;
+            var rm = de.flutlup.novara.module.ModuleManager.get(de.flutlup.novara.module.impl.ReconnectModule.class);
+            String addr = de.flutlup.novara.module.impl.ReconnectModule.lastAddress;
+            if (rm == null || !rm.isEnabled() || addr == null) return;
+            final long until = System.currentTimeMillis() + rm.delay.getInt() * 1000L;
+            final boolean[] done = { false };
+            var btn = net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal("Neu verbinden"), b -> { done[0] = true; de.flutlup.novara.social.Platform.connect(addr); })
+                    .bounds(w / 2 - 100, h - 28, 200, 20).build();
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(btn);
+            if (rm.auto.isOn()) net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterTick(screen).register(s -> {
+                if (done[0]) return;
+                long left = until - System.currentTimeMillis();
+                if (left <= 0) { done[0] = true; de.flutlup.novara.social.Platform.connect(addr); }
+                else btn.setMessage(net.minecraft.network.chat.Component.literal("Neu verbinden in " + (left / 1000 + 1) + " s"));
+            });
+        });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> WaypointCommand.register(dispatcher));
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -178,8 +201,16 @@ public class NovaraClient implements ClientModInitializer {
     }
 
     private static int standTicks;
+    private static boolean wasFocused = true;
 
     private static void tick(Minecraft mc) {
+        // Fenster verlassen (Alt+Tab, Rausklicken): gedrueckte Tasten loslassen, damit nichts haengen bleibt
+        boolean focusedNow = mc.isWindowActive();
+        if (wasFocused && !focusedNow) {
+            try { net.minecraft.client.KeyMapping.releaseAll(); } catch (Throwable ignored) { }
+            de.flutlup.novara.module.ModuleManager.get(de.flutlup.novara.module.impl.FreelookModule.class).reset();
+        }
+        wasFocused = focusedNow;
         if (!started) return;
         de.flutlup.novara.util.CombatTracker.tick();
         de.flutlup.novara.social.Platform.tick();

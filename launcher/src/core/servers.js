@@ -93,7 +93,7 @@ async function create({ name, version, eula, ram }, progress) {
   const build = await downloadPaper(version, dir, progress);
   await fsp.writeFile(path.join(dir, 'eula.txt'), '# Bestätigt im Granit Launcher\neula=true\n');
   await writeProps(dir, { motd: name, 'server-port': String(await freePort(25565)) });
-  const s = { id, name: String(name || 'Mein Server').slice(0, 40), version, dir, ram: ram || 4, build, created: Date.now(), granit: true, managed: true };
+  const s = { id, name: String(name || 'Mein Server').slice(0, 40), version, dir, ram: Math.max(1, Math.min(100, (ram | 0) || 4)), build, created: Date.now(), granit: true, managed: true };
   const l = await readList(); l.push(s); await writeList(l);
   return s;
 }
@@ -159,7 +159,7 @@ async function settings(id) {
   const p = await readProps(s.dir);
   return { name: s.name, version: s.version, ram: s.ram, granit: s.granit !== false, port: Number(p['server-port'] || 25565), motd: p.motd || '',
     maxPlayers: Number(p['max-players'] || 20), whitelist: p['white-list'] === 'true', onlineMode: p['online-mode'] !== 'false', desc: s.desc || '',
-    bedrock: await bedrockInstalled(s), bedrockPort: 19132, lanIp: lanIp() };
+    bedrock: await bedrockInstalled(s), bedrockPort: 19132, lanIp: lanIp(), pcRam: Math.round(require('os').totalmem() / 1073741824) };
 }
 
 // ---------- Handy-Spieler (Bedrock) ueber Geyser + Floodgate ----------
@@ -205,7 +205,7 @@ async function saveSettings(id, v) {
   if (Object.keys(patch).length) await writeProps(s.dir, patch);
   const meta = {};
   if (v.name) meta.name = String(v.name).slice(0, 40);
-  if (v.ram) meta.ram = Math.max(1, Math.min(32, v.ram | 0));
+  if (v.ram) meta.ram = Math.max(1, Math.min(100, v.ram | 0));
   if (typeof v.granit === 'boolean') meta.granit = v.granit;
   if (typeof v.desc === 'string') meta.desc = v.desc.slice(0, 140);
   if (typeof v.bedrock === 'boolean' && v.bedrock !== (await bedrockInstalled(s))) {

@@ -24,6 +24,7 @@ const CATALOG = {
     { id: 'cap', name: 'Basecap' }, { id: 'chefhat', name: 'Kochmütze' }, { id: 'antenna', name: 'Antennen' },
     { id: 'pirate', name: 'Piratenhut' }, { id: 'beanie', name: 'Wollmütze' }, { id: 'unicorn', name: 'Einhorn' },
     { id: 'headband', name: 'Ninja-Stirnband' }, { id: 'frog', name: 'Froschhut' }, { id: 'astronaut', name: 'Astronautenhelm' },
+    { id: 'cowboy', name: 'Cowboyhut' }, { id: 'mushroom', name: 'Pilzhut' }, { id: 'propeller', name: 'Propellermütze' }, { id: 'witch', name: 'Hexenhut' }, { id: 'graduation', name: 'Doktorhut' }, { id: 'reindeer', name: 'Rentiergeweih' }, { id: 'dino', name: 'Dino-Kamm' }, { id: 'sombrero', name: 'Sombrero' }, { id: 'samurai', name: 'Samurai-Helm' },
   ],
   wings: [
     { id: 'angel', name: 'Engelsflügel' }, { id: 'dragon', name: 'Drachenflügel' },
@@ -31,6 +32,7 @@ const CATALOG = {
     { id: 'butterfly', name: 'Schmetterlingsflügel' }, { id: 'bat', name: 'Fledermausflügel' }, { id: 'phoenix', name: 'Phönixflügel' },
     { id: 'ice', name: 'Eisflügel' }, { id: 'mech', name: 'Mech-Flügel' }, { id: 'neonshadow', name: 'Neon-Schatten-Flügel' },
     { id: 'crystal', name: 'Kristallflügel' }, { id: 'golden', name: 'Goldflügel' }, { id: 'sakura', name: 'Kirschblütenflügel' }, { id: 'toxic', name: 'Giftflügel' },
+    { id: 'emerald', name: 'Smaragdflügel' }, { id: 'rainbow', name: 'Regenbogenflügel' }, { id: 'void', name: 'Leerenflügel' }, { id: 'lava', name: 'Lavaflügel' }, { id: 'leaf', name: 'Blätterflügel' }, { id: 'starlight', name: 'Sternenflügel' },
   ],
   pets: [
     { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
@@ -50,6 +52,7 @@ const CATALOG = {
     { id: 'portal', name: 'Ender' }, { id: 'totem', name: 'Totem' }, { id: 'glow', name: 'Glitzer' },
     { id: 'happy', name: 'Glück' }, { id: 'sculk', name: 'Sculk' },
     { id: 'nautilus', name: 'Meeresleuchten' }, { id: 'crits', name: 'Volltreffer' }, { id: 'spores', name: 'Sporen' }, { id: 'ash', name: 'Asche' }, { id: 'wax', name: 'Bienenwachs' },
+    { id: 'fireworks', name: 'Feuerwerk' }, { id: 'ink', name: 'Tinte' }, { id: 'glowink', name: 'Leuchttinte' }, { id: 'reverse', name: 'Rückportal' }, { id: 'tears', name: 'Weinende Tränen' }, { id: 'dolphin', name: 'Delfin' }, { id: 'trial', name: 'Prüfungsfeuer' }, { id: 'mist', name: 'Nebel' },
   ],
   trails: [
     { id: 'flame', name: 'Feuerspur' }, { id: 'soul', name: 'Seelenspur' }, { id: 'snow', name: 'Schneespur' },
@@ -57,6 +60,7 @@ const CATALOG = {
     { id: 'notes', name: 'Notenspur' }, { id: 'cloud', name: 'Wolkenspur' }, { id: 'enchant', name: 'Zauberspur' },
     { id: 'bubbles', name: 'Blubberspur' },
     { id: 'honey', name: 'Honigspur' }, { id: 'crit', name: 'Kampfspur' }, { id: 'leaf', name: 'Grünspur' },
+    { id: 'fireworks', name: 'Feuerwerkspur' }, { id: 'ink', name: 'Tintenspur' }, { id: 'smallflame', name: 'Kerzenspur' }, { id: 'copper', name: 'Kupferspur' }, { id: 'mycel', name: 'Pilzspur' }, { id: 'tears', name: 'Tränenspur' }, { id: 'glowink', name: 'Leuchtspur' },
   ],
 };
 const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
@@ -315,7 +319,7 @@ const CAPE_NAMES = {
   novara: 'Novara', sunset: 'Sonnenuntergang', ocean: 'Ozean', forest: 'Wald', midnight: 'Mitternacht', gold: 'Gold',
   regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
   tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
-  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten', granitadmin: 'Granit Team', cyber: 'Cyber', sakura: 'Sakura', drachenschuppen: 'Drachenschuppen', ozeanwelle: 'Ozeanwelle', pixelherz: 'Pixelherz',
+  schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten', granitadmin: 'Granit Team', cyber: 'Cyber', sakura: 'Sakura', drachenschuppen: 'Drachenschuppen', ozeanwelle: 'Ozeanwelle', pixelherz: 'Pixelherz', granitblock: 'Granit-Block', plasma: 'Plasma', herbst: 'Herbstlaub', diamant: 'Diamanterz', tiger: 'Tiger', tiefsee: 'Tiefsee', feuerwerk: 'Feuerwerk', zuckerstange: 'Zuckerstange', lebkuchen: 'Lebkuchen', glitch: 'Glitch', honig: 'Honigwabe',
 };
 
 function listCapes() {

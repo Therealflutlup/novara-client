@@ -1006,7 +1006,9 @@ function showDailyReward(r) {
   el.innerHTML = `<div class="dr-card"><small>${esc(title)}</small><div class="dr-box">${pic}</div><b>${esc(what)}</b><span class="muted">+${fmtNum(r.amount)} Coins</span><button class="btn primary">Super!</button></div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('open'));
-  el.querySelector('button').onclick = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 250); };
+  const close = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 250); };
+  el.querySelector('button').onclick = close;
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
 }
 let granitError = null;
 const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
@@ -2223,7 +2225,7 @@ async function loadSrvSettings() {
   $('#sl-icon').src = $('#sl-prev-icon').src = s.icon || DEFAULT_ICON;
   $('#sl-motd').value = v.motd.replace(/§/g, '&'); $('#sl-desc').value = v.desc;
   $('#sl-prev-name').textContent = v.name; $('#sl-prev-motd').innerHTML = motdHtml(v.motd);
-  $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist;
+  $('#ss-name').value = v.name; $('#ss-ram').value = v.ram; $('#ss-ram-info').textContent = v.pcRam ? `(dein PC hat ${v.pcRam} GB)` : ''; srvPcRam = v.pcRam || 0; $('#ss-port').value = v.port; $('#ss-max').value = v.maxPlayers; $('#ss-wl').checked = v.whitelist;
   $('#ss-info').textContent = `Du selbst trittst bei über Multiplayer → Direkt verbinden → localhost${v.port !== 25565 ? ':' + v.port : ''}. Ordner: ${s.dir}`;
   $('#ss-bedrock').checked = !!v.bedrock;
   $('#ss-bedrock-info').classList.toggle('hidden', !v.bedrock);
@@ -2248,8 +2250,12 @@ $('#sl-pick').onclick = () => {
   });
   inp.click();
 };
+let srvPcRam = 0;
 $('#ss-save').onclick = () => guard(async () => {
   const s = curSrv();
+  const ramWant = Math.max(1, Math.min(100, Number($('#ss-ram').value) || 4));
+  $('#ss-ram').value = ramWant;
+  if (srvPcRam && ramWant > srvPcRam - 2 && !(await ask(`Dein PC hat ${srvPcRam} GB RAM. Mit ${ramWant} GB für den Server bleibt für Windows und Minecraft zu wenig übrig – der PC kann einfrieren oder der Server startet nicht.`, 'Trotzdem speichern', 'So viel RAM?'))) return;
   if ($('#ss-bedrock').checked) toast('Geyser und Floodgate werden geladen …');
   await api.hosting.saveSettings(s.id, { name: $('#ss-name').value.trim(), ram: Number($('#ss-ram').value), port: Number($('#ss-port').value), maxPlayers: Number($('#ss-max').value), whitelist: $('#ss-wl').checked, bedrock: $('#ss-bedrock').checked });
   toast('Gespeichert – Port und Spieler gelten nach dem nächsten Neustart.'); loadServers();
@@ -3046,3 +3052,30 @@ $('#lob-chat-form').onsubmit = (e) => { e.preventDefault(); const t = $('#lob-ch
 $('#lob-leave').onclick = () => guard(async () => { if (await ask('Party wirklich verlassen?', 'Verlassen', 'Party')) lbPost('/api/party/leave'); });
 setInterval(() => { if ($('#page-lobby').classList.contains('active') || !document.hidden) lbLoad(); }, 2500);
 setTimeout(lbLoad, 3000);
+
+
+// ---- Notausgang: nichts darf den Launcher dauerhaft blockieren ----
+// Escape schliesst offene Fenster/Overlays; beim Zurueckkehren ins Fenster werden haengende Overlays entfernt.
+function closeOverlays() {
+  let closed = false;
+  document.querySelectorAll('.media-viewer, .daily-reward').forEach((el) => { el.remove(); closed = true; });
+  if (!closed) {
+    const open = [...document.querySelectorAll('.modal:not(.hidden)')].filter((mm) => mm.id !== 'ask-modal');
+    const top = open[open.length - 1];
+    if (top && $('#ask-modal').classList.contains('hidden')) { top.classList.add('hidden'); closed = true; }
+  }
+  return closed;
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) closeOverlays(); });
+window.addEventListener('focus', () => {
+  document.querySelectorAll('.daily-reward:not(.open)').forEach((el) => el.remove());
+  document.body.style.pointerEvents = '';
+});
+
+// ---- Crash-Helfer ----
+api.on('game:crash', async (c) => {
+  const mods = c.mods && c.mods.length ? `\n\nBetroffen: ${c.mods.join(', ')}` : '';
+  const det = c.details ? `\n\nLetzte Fehler:\n${c.details}` : '';
+  const open = await ask(`${c.hint}${mods}${det}`, c.hasCrash ? 'Crash-Report öffnen' : 'Log öffnen', c.title);
+  if (open) api.crashOpen(c.hasCrash ? 'crash' : 'log').catch(() => {});
+});
