@@ -855,19 +855,8 @@ handle('panel:code', async () => {
   panelAgent.pushList(true);
   return j;
 });
-// Granit Discord-Mod (eigener Hintergrund in Discord)
-handle('dmod:status', () => discordMod.status());
-handle('dmod:install', (id) => discordMod.install(id));
-handle('dmod:uninstall', (id) => discordMod.uninstall(id));
-handle('dmod:save', (patch) => discordMod.saveSettings(patch || {}));
-handle('dmod:restart', (id) => discordMod.restart(id));
-handle('dmod:preview', () => discordMod.preview(require('electron').nativeImage));
-handle('dmod:pickImage', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Hintergrund für Discord wählen', properties: ['openFile'], filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] });
-  if (r.canceled || !r.filePaths[0]) return null;
-  return discordMod.setImage(r.filePaths[0], require('electron').nativeImage);
-});
-app.whenReady().then(() => setTimeout(() => discordMod.repairAll().catch(() => {}), 8000));
+// Discord-Mod wurde entfernt: frühere Installationen beim Start rückstandslos aufräumen
+app.whenReady().then(() => setTimeout(() => discordMod.cleanup().catch(() => {}), 6000));
 handle('team:weblogin', async () => {
   const r = await fetch(BACKEND + '/api/admin/weblogin', { method: 'POST', headers: { Authorization: `Bearer ${await granitToken()}` } });
   const j = await r.json().catch(() => ({}));

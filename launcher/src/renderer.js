@@ -159,7 +159,6 @@ function showPage(name) {
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
   if (name === 'partners') loadPartners();
-  if (name === 'dmod') loadDmod();
 }
 $$('.nav').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
 
@@ -2595,65 +2594,6 @@ $$('#cs-mode button').forEach((b) => (b.onclick = () => {
   if (csCur === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
   else { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
 }));
-
-// ---------------- Granit Discord-Mod ----------------
-let dm = null;
-function dmVals() {
-  $('#dm-dim-v').textContent = $('#dm-dim').value + ' %';
-  $('#dm-blur-v').textContent = $('#dm-blur').value + ' px';
-  $('#dm-tr-v').textContent = $('#dm-tr').value + ' %';
-  const box = $('#dm-prev');
-  box.style.setProperty('--dim', $('#dm-dim').value / 100);
-  box.style.setProperty('--blur', $('#dm-blur').value / 4 + 'px');
-  box.style.setProperty('--panel-a', 1 - $('#dm-tr').value / 100);
-  box.style.setProperty('--panel', $('#dm-panel').value);
-}
-function renderDmod() {
-  const st = dm.settings;
-  $('#dm-variants').innerHTML = dm.variants.length ? dm.variants.map((v) => `<div class="dm-var">
-      <div><b>${esc(v.name)}</b> <span class="muted small">${esc(v.version)}</span><br><span class="small ${v.installed ? 'dm-ok' : 'muted'}">${v.installed ? '● Granit-Mod eingebaut' : 'Nicht eingebaut'}${v.installed && v.running ? ' – nach dem Einbauen Discord neu starten' : ''}</span></div>
-      <div class="row">${v.installed ? `<button class="btn" data-dm-un="${v.id}">Entfernen</button>` : `<button class="btn primary" data-dm-in="${v.id}">Einbauen</button>`}${v.running ? `<button class="btn" data-dm-rs="${v.id}">Discord neu starten</button>` : ''}</div></div>`).join('')
-    : `<p class="muted">${dm.windows ? 'Discord wurde nicht gefunden. Installiere die Discord-App für Windows (nicht die Browser-Version).' : 'Die Discord-Mod gibt es nur für die Discord-App unter Windows.'}</p>`;
-  $('#dm-repair').checked = st.autoRepair !== false;
-  $('#dm-on').checked = st.enabled !== false;
-  $('#dm-dim').value = st.dim; $('#dm-blur').value = st.blur; $('#dm-tr').value = st.transparency;
-  $('#dm-acc-on').checked = !!st.accentOn; $('#dm-acc').value = st.accent; $('#dm-panel').value = st.panelColor;
-  if (document.activeElement !== $('#dm-css')) $('#dm-css').value = st.customCss || '';
-  dmVals();
-  $$('#dm-variants [data-dm-in]').forEach((b) => (b.onclick = () => guard(async () => {
-    dm = await api.dmod.install(b.dataset.dmIn); renderDmod();
-    const v = dm.variants.find((x) => x.id === b.dataset.dmIn);
-    if (v && v.running && (await ask('Die Granit-Mod ist eingebaut. Damit Discord sie lädt, muss Discord einmal neu starten. Jetzt neu starten?', 'Neu starten', 'Discord neu starten?'))) { await api.dmod.restart(v.id); toast('Discord startet neu …'); setTimeout(loadDmod, 6000); }
-    else toast('Eingebaut – beim nächsten Discord-Start ist dein Design da.');
-  })));
-  $$('#dm-variants [data-dm-un]').forEach((b) => (b.onclick = () => guard(async () => {
-    dm = await api.dmod.uninstall(b.dataset.dmUn); renderDmod(); toast('Entfernt – nach einem Discord-Neustart ist alles wie vorher.');
-  })));
-  $$('#dm-variants [data-dm-rs]').forEach((b) => (b.onclick = () => guard(async () => { await api.dmod.restart(b.dataset.dmRs); toast('Discord startet neu …'); setTimeout(loadDmod, 6000); })));
-}
-async function loadDmod() {
-  dm = await guard(() => api.dmod.status());
-  if (!dm) return;
-  renderDmod();
-  const p = await api.dmod.preview().catch(() => null);
-  $('#dm-prev').style.backgroundImage = p ? `url("${p}")` : '';
-  $('#dm-prev').classList.toggle('has-img', !!p);
-}
-let dmTimer = null;
-const dmSave = (patch, quiet) => guard(async () => { dm.settings = await api.dmod.save(patch); if (!quiet) toast('Gespeichert – in Discord sofort sichtbar'); });
-['#dm-dim', '#dm-blur', '#dm-tr'].forEach((id) => { $(id).oninput = () => { dmVals(); clearTimeout(dmTimer); dmTimer = setTimeout(() => dmSave({ dim: +$('#dm-dim').value, blur: +$('#dm-blur').value, transparency: +$('#dm-tr').value }, true), 300); }; });
-$('#dm-panel').oninput = () => { dmVals(); clearTimeout(dmTimer); dmTimer = setTimeout(() => dmSave({ panelColor: $('#dm-panel').value }, true), 300); };
-$('#dm-acc').onchange = () => dmSave({ accent: $('#dm-acc').value, accentOn: true }).then(() => { $('#dm-acc-on').checked = true; });
-$('#dm-acc-on').onchange = () => dmSave({ accentOn: $('#dm-acc-on').checked }, true);
-$('#dm-on').onchange = () => dmSave({ enabled: $('#dm-on').checked });
-$('#dm-repair').onchange = () => dmSave({ autoRepair: $('#dm-repair').checked }, true);
-$('#dm-css-save').onclick = () => dmSave({ customCss: $('#dm-css').value });
-$('#dm-pick').onclick = () => guard(async () => {
-  const r = await api.dmod.pickImage(); if (!r) return;
-  $('#dm-prev').style.backgroundImage = `url("${r.preview}")`; $('#dm-prev').classList.add('has-img');
-  dm.settings.image = r.image; toast('Hintergrund gesetzt – in Discord sofort sichtbar');
-});
-$('#dm-noimg').onclick = () => guard(async () => { await dmSave({ image: null }, true); $('#dm-prev').style.backgroundImage = ''; $('#dm-prev').classList.remove('has-img'); toast('Bild entfernt'); });
 
 // Server-Panel auf der Website (Anmeldung mit Einmal-Code)
 $('#srv-panel').onclick = () => guard(async () => {

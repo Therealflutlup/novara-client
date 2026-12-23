@@ -879,23 +879,6 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .ss-soft { border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
 .ss-soft .grid2 label { display: flex; flex-direction: column; gap: 4px; }
 
-/* Discord-Mod */
-.dm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
-.dm-grid h3 { margin: 0 0 10px; }
-.dm-variants { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-.dm-var { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 8px; flex-wrap: wrap; }
-.dm-ok { color: #3ddc84; }
-.dm-prev { position: relative; height: 170px; border-radius: 10px; margin-bottom: 10px; overflow: hidden; background: #1b1c20 center/cover no-repeat; display: grid; place-items: center; }
-.dm-prev::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,var(--dim, .45)); backdrop-filter: blur(var(--blur, 0)); }
-.dm-prev-ui { position: absolute; inset: 12px; display: grid; grid-template-columns: 26px 70px 1fr; gap: 6px; }
-.dm-prev-ui i { border-radius: 6px; background: var(--panel, #141518); opacity: var(--panel-a, .45); }
-.dm-prev.has-img #dm-prev-empty { display: none; }
-#dm-prev-empty { position: relative; }
-.dm-range { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-size: 13px; }
-.dm-range b { float: right; }
-.dm-color { width: 44px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
-.dm-css { width: 100%; min-height: 120px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-
 /* Cosmetics & Shop */
 .cs-head { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 #cs-mode button { display: inline-flex; align-items: center; gap: 6px; }
