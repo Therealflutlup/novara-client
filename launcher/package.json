@@ -52,7 +52,8 @@
     },
     "portable": {
       "artifactName": "Granit-Launcher-Portable-${version}.${ext}"
-    }
+    },
+    "asar": true
   },
   "repository": {
     "type": "git",

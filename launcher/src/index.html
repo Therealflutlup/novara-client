@@ -92,7 +92,8 @@
         <button class="nav-label nav-toggle"><span>Aussehen</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
         <div class="nav-group">
           <button class="nav" data-page="skins"><svg><use href="#i-skin"/></svg>Skins</button>
-          <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics &amp; Shop</button>
+          <button class="nav" data-page="cosmetics"><svg><use href="#i-cosmetics"/></svg>Cosmetics</button>
+          <button class="nav" data-page="shop" id="nav-shop"><svg><use href="#i-shop"/></svg>Shop</button>
         </div>
       </div>
       <div class="nav-sec" data-sec="community">
@@ -106,7 +107,7 @@
       <div class="nav-sec" data-sec="more">
         <button class="nav-label nav-toggle"><span>Mehr</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
         <div class="nav-group">
-          <button class="nav" data-page="ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
+          <button class="nav hidden" data-page="ext" id="nav-ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
           <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
           <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
           <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
@@ -209,7 +210,7 @@
       <section class="page pad" id="page-profiles">
         <div class="page-head">
           <div><h1>Profile</h1><p class="muted">Jedes Profil hat eine eigene Version, eigene Mods und einen eigenen Spielordner.</p></div>
-          <button class="btn primary" id="new-profile"><svg><use href="#i-plus"/></svg>Neues Profil</button>
+          <div class="row"><button class="btn" id="import-profile">Importieren</button><button class="btn primary" id="new-profile"><svg><use href="#i-plus"/></svg>Neues Profil</button></div>
         </div>
         <div class="card more-versions">
           <div>
@@ -335,8 +336,8 @@
 
       <!-- COSMETICS -->
       <section class="page pad" id="page-cosmetics">
-        <div class="page-head"><div><h1>Cosmetics &amp; Shop</h1><p class="muted" id="cosm-hint"></p></div>
-          <div class="row cs-head"><div class="seg" id="cs-mode"><button class="active" data-cs="mine"><svg><use href="#i-cosmetics"/></svg>Meine Cosmetics</button><button data-cs="shop"><svg><use href="#i-shop"/></svg>Shop</button></div><span class="count" id="cosm-count"></span><span class="count coins-pill" id="shop-coins">–</span></div></div>
+        <div class="page-head"><div><h1>Meine Cosmetics</h1><p class="muted" id="cosm-hint"></p></div>
+          <div class="row"><span class="count" id="cosm-count"></span><span class="count coins-pill" id="cosm-coins">–</span></div></div>
         <div id="cs-mine">
         <div class="tabs" id="cosm-tabs">
           <button class="tab active" data-slot="cape"><svg><use href="#i-cape"/></svg>Capes</button>
@@ -392,16 +393,29 @@
         <div id="pl-belt-custom" class="pl-belt-custom hidden"></div>
               </div>
         </div>
-        <div id="cs-shop" class="hidden">
-        <p class="muted" style="margin:-6px 0 12px">Alles, was es für Coins gibt. Gekauftes kannst du direkt unter „Meine Cosmetics“ anlegen.</p>
-        <div class="creator-box" id="creator-box">
-          <div class="cb-text"><b>Creator-Code</b><span class="muted" id="cb-state">Unterstütze einen Creator und spar bei jedem Kauf.</span></div>
-          <input id="cb-input" maxlength="20" placeholder="Code eingeben" spellcheck="false">
-          <button class="btn" id="cb-save">Übernehmen</button>
-          <button class="btn ghost hidden" id="cb-clear" title="Code entfernen">Entfernen</button>
+      </section>
+
+      <section class="page pad" id="page-shop">
+        <div class="shop2-hero">
+          <div class="shop2-hero-bg"></div>
+          <div class="shop2-hero-in">
+            <div><h1>Shop</h1><p class="muted" id="shop-sub">Jeden Tag frische Angebote. Was weg ist, ist weg – schau morgen wieder rein.</p></div>
+            <div class="shop2-coins"><span class="count coins-pill" id="shop-coins">–</span><span class="muted small" id="shop-reset"></span></div>
+          </div>
         </div>
-        <div class="tabs" id="shop-tabs"></div>
-        <div class="shop-grid" id="shop-grid"></div>
+        <div id="shop-body">
+          <h2 class="shop2-h">🎁 Lootboxen <span class="muted small">— kleine Chance auf etwas Legendäres</span></h2>
+          <div class="box-grid" id="box-grid"></div>
+          <h2 class="shop2-h">✨ Heutige Auswahl <span class="muted small" id="shop-daydate"></span></h2>
+          <div class="feat-grid" id="feat-grid"><p class="muted">Lädt …</p></div>
+          <h2 class="shop2-h">★ VIP</h2>
+          <div class="vip-grid" id="vip-grid"></div>
+          <div class="creator-box" id="creator-box">
+            <div class="cb-text"><b>Creator-Code</b><span class="muted" id="cb-state">Unterstütze einen Creator und spar bei jedem Kauf.</span></div>
+            <input id="cb-input" maxlength="20" placeholder="Code eingeben" spellcheck="false">
+            <button class="btn" id="cb-save">Übernehmen</button>
+            <button class="btn ghost hidden" id="cb-clear" title="Code entfernen">Entfernen</button>
+          </div>
         </div>
       </section>
 
@@ -859,6 +873,35 @@
 </div>
 
 <!-- Server hinzufuegen -->
+<div class="modal hidden" id="import-modal">
+  <div class="modal-box">
+    <h2>Profil importieren</h2>
+    <div id="im-step1">
+      <p class="muted small">Übernimm ein Profil aus einem anderen Launcher – mit Mods, Einstellungen, Serverliste und auf Wunsch deinen Welten. Das Original bleibt unverändert.</p>
+      <div id="im-list" class="im-list"><p class="muted">Suche …</p></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="im-folder">Anderen Ordner wählen …</button><button class="btn" id="im-pack">Modpack-Datei (.mrpack / .zip) …</button></div>
+      <div class="row space" style="margin-top:14px"><span></span><button class="btn" id="im-close">Schließen</button></div>
+    </div>
+    <div id="im-step2" class="hidden">
+      <p class="muted small" id="im-from"></p>
+      <div class="grid2">
+        <label class="lbl">Name <input type="text" id="im-name" class="field" maxlength="40"></label>
+        <label class="lbl">Minecraft-Version <input type="text" id="im-version" class="field" list="im-versions" placeholder="z. B. 1.21.4"><datalist id="im-versions"></datalist></label>
+      </div>
+      <p class="small im-warn hidden" id="im-forge"></p>
+      <div class="im-parts">
+        <label class="check"><input type="checkbox" id="im-mods" checked><span></span>Mods <i class="im-n" id="im-mods-n"></i></label>
+        <label class="check"><input type="checkbox" id="im-rp" checked><span></span>Ressourcenpakete &amp; Shader</label>
+        <label class="check"><input type="checkbox" id="im-cfg" checked><span></span>Einstellungen, Tastenbelegung &amp; Mod-Configs</label>
+        <label class="check"><input type="checkbox" id="im-servers" checked><span></span>Serverliste</label>
+        <label class="check"><input type="checkbox" id="im-saves"><span></span>Welten <i class="im-n" id="im-saves-n"></i></label>
+        <label class="check" id="im-granit-row"><input type="checkbox" id="im-granit" checked><span></span>Granit Client dazu (HUD, Cosmetics, FPS-Paket)</label>
+      </div>
+      <p class="muted small" id="im-prog"></p>
+      <div class="row space"><button class="btn" id="im-back">Zurück</button><button class="btn primary" id="im-go">Importieren</button></div>
+    </div>
+  </div>
+</div>
 <div class="modal hidden" id="local-modal">
   <div class="modal-box small">
     <h2>Lokales Granit-Konto</h2>

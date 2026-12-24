@@ -316,7 +316,8 @@ async function launch(prep, profile, account, opts, onLog) {
   }
   const args = buildArgs(prep, profile, account, opts);
   const logFile = fs.createWriteStream(path.join(instanceDir, 'logs', 'novara-launcher.log'));
-  const child = spawn(prep.javaPath, args, { cwd: instanceDir, windowsHide: false });
+  // detached: Minecraft laeuft in einer eigenen Prozessgruppe weiter, auch wenn der Launcher geschlossen wird.
+  const child = spawn(prep.javaPath, args, { cwd: instanceDir, windowsHide: false, detached: true });
   const forward = (d) => {
     // Zugangsdaten nie ins Log schreiben
     const text = d.toString().split(account.accessToken).join('***');
@@ -326,6 +327,7 @@ async function launch(prep, profile, account, opts, onLog) {
   child.stdout.on('data', forward);
   child.stderr.on('data', forward);
   child.on('close', () => logFile.end());
+  child.unref(); // der Launcher darf sich beenden, ohne das Spiel mitzunehmen
   return child;
 }
 

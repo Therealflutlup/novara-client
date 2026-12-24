@@ -883,3 +883,98 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .cs-head { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 #cs-mode button { display: inline-flex; align-items: center; gap: 6px; }
 #cs-mode svg { width: 16px; height: 16px; }
+
+/* Profil-Import */
+.im-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.im-item { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,.08)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.im-item:hover { border-color: var(--acc); }
+.im-item .tag { grid-row: 1 / 3; }
+.im-parts { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; }
+.im-warn { color: #ffcf6b; margin: 6px 0; }
+.im-n { font-style: normal; font-size: 12px; opacity: .6; margin-left: 6px; }
+
+/* ===== Shop (neues Layout) ===== */
+#page-shop { padding-top: 0; }
+.shop2-hero { position: relative; margin: -4px -4px 18px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.shop2-hero-bg { position: absolute; inset: 0; background:
+  radial-gradient(900px 300px at 15% -40%, rgba(232,131,58,.45), transparent 70%),
+  radial-gradient(700px 300px at 90% 140%, rgba(245,176,65,.35), transparent 70%),
+  linear-gradient(120deg, #201712, #16171b 60%); }
+.shop2-hero-in { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 26px 24px 20px; flex-wrap: wrap; }
+.shop2-hero-in h1 { margin: 0 0 4px; font-size: 40px; }
+.shop2-coins { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.coins-pill { background: rgba(0,0,0,.35); border: 1px solid var(--line2); padding: 6px 14px; border-radius: 999px; font-weight: 700; color: var(--accent2); font-size: 15px; }
+.shop2-h { font-size: 20px; margin: 22px 0 12px; }
+.shop2-h:first-child { margin-top: 6px; }
+
+.box-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.box-card { position: relative; text-align: center; padding: 20px 16px 18px; border-radius: 14px; border: 1px solid var(--line2);
+  background: linear-gradient(180deg, var(--panel2), var(--panel)); overflow: hidden; }
+.box-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #8a8f98, #cfd3da); }
+.box-card.box-rare::before { background: linear-gradient(90deg, #4aa3ff, #a7d4ff); }
+.box-card.box-legendary::before { background: linear-gradient(90deg, #ffb02e, #ffe08a); }
+.box-ico { font-size: 54px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); animation: boxFloat 3s ease-in-out infinite; }
+@keyframes boxFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+.box-card b { display: block; margin: 8px 0 4px; font-size: 17px; }
+.box-odds { font-size: 11px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; min-height: 2.6em; }
+.box-card .btn { width: 100%; justify-content: center; }
+
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.feat-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 10px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--panel); border-top: 3px solid var(--rar, var(--line2)); }
+.feat-card.is-owned { opacity: .72; }
+.rar-badge { position: absolute; top: 8px; left: 8px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #11131a; padding: 2px 6px; border-radius: 999px; }
+.feat-pic { width: 72px; height: 72px; display: grid; place-items: center; margin: 6px 0 8px; }
+.feat-pic img { max-width: 72px; max-height: 72px; image-rendering: pixelated; }
+.feat-pic .cape { width: 50px; height: 80px; image-rendering: pixelated; }
+.feat-pic .sglyph { font-size: 44px; }
+.feat-card b { font-size: 14px; }
+.feat-card small { font-size: 11px; margin-bottom: 8px; }
+.feat-card .btn, .feat-card .owned { margin-top: auto; }
+.feat-card .owned { color: var(--accent); font-weight: 700; font-size: 13px; }
+
+.vip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.vip-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 12px;
+  border: 1px solid var(--accent2); background: linear-gradient(120deg, rgba(245,176,65,.12), var(--panel)); }
+.vip-card .sv { font-size: 34px; color: var(--accent2); }
+.vip-card .vip-txt { flex: 1; display: flex; flex-direction: column; }
+.vip-card .btn { white-space: nowrap; }
+
+/* ===== Lootbox-Aufdecken ===== */
+.lootbox-ov { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(6,7,9,.82); backdrop-filter: blur(4px); opacity: 0; transition: opacity .25s; }
+.lootbox-ov.shake { opacity: 1; }
+.lb-card { position: relative; width: 300px; min-height: 300px; display: grid; place-items: center; text-align: center; }
+.lb-box { font-size: 120px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); animation: lbShake .12s linear infinite; }
+@keyframes lbShake { 0%,100% { transform: rotate(-6deg) scale(1) } 50% { transform: rotate(6deg) scale(1.06) } }
+.lb-reveal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; opacity: 0; transform: scale(.6); pointer-events: none; }
+.lootbox-ov.open .lb-box { opacity: 0; transform: scale(2.4); transition: all .4s ease-out; }
+.lootbox-ov.open .lb-reveal { opacity: 1; transform: scale(1); pointer-events: auto; transition: all .45s cubic-bezier(.2,1.4,.5,1) .15s; }
+.lb-card::after { content: ""; position: absolute; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, var(--rar), transparent 68%); opacity: 0; z-index: -1; }
+.lootbox-ov.open .lb-card::after { opacity: .5; animation: lbGlow 2s ease-in-out infinite; }
+@keyframes lbGlow { 0%,100% { transform: scale(.9); opacity: .35 } 50% { transform: scale(1.1); opacity: .6 } }
+.lb-rar { font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }
+.lb-pic { width: 120px; height: 120px; display: grid; place-items: center; }
+.lb-pic img { max-width: 110px; max-height: 110px; image-rendering: pixelated; }
+.lb-pic .cape { width: 70px; height: 112px; image-rendering: pixelated; }
+.lb-reveal b { font-size: 22px; }
+
+/* ===== Season-Intro ===== */
+.season-ov { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(1200px 700px at 50% 40%, #241a12, #0a0b0d 75%); opacity: 0; transition: opacity .4s; }
+.season-ov.show { opacity: 1; }
+.season-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.season-mid { position: relative; text-align: center; }
+.season-label { font-family: var(--head); letter-spacing: .5em; font-size: 20px; color: var(--accent2); opacity: 0; transform: translateY(14px); animation: seasonIn .7s ease-out .2s forwards; }
+.season-num { position: relative; height: 240px; display: grid; place-items: center; }
+.season-num span { position: absolute; font-family: var(--head); font-weight: 900; font-size: 220px; line-height: 1;
+  background: linear-gradient(180deg, #ffd79a, #e8833a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 30px rgba(232,131,58,.5)); }
+.season-num .s-from { opacity: 0; transform: scale(.8); animation: seasonIn .5s ease-out .5s forwards; }
+.season-num .s-to { opacity: 0; transform: scale(2.4) rotate(-8deg); }
+.season-ov.flip .s-from { opacity: 0; transform: scale(.4) rotate(12deg); transition: all .3s ease-in; }
+.season-ov.flip .s-to { opacity: 1; transform: scale(1) rotate(0); transition: all .5s cubic-bezier(.2,1.5,.4,1); }
+.season-ov.burst .s-to { animation: seasonPulse 1.6s ease-in-out .1s infinite; }
+@keyframes seasonPulse { 0%,100% { filter: drop-shadow(0 8px 30px rgba(232,131,58,.5)) } 50% { filter: drop-shadow(0 8px 46px rgba(255,210,63,.9)) } }
+.season-sub { font-size: 22px; margin-top: 6px; opacity: 0; animation: seasonIn .6s ease-out 1.9s forwards; }
+.season-skip { margin-top: 22px; opacity: 0; animation: seasonIn .5s ease-out 2.4s forwards; }
+@keyframes seasonIn { to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .box-ico, .lb-box, .lb-card::after, .season-num .s-to { animation: none !important; } }

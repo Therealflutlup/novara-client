@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('novara', {
     pluginToggle: call('servers:pluginToggle'), pluginRemove: call('servers:pluginRemove'), addFiles: call('servers:addFiles'),
     browse: call('servers:browse'), openFolder: call('servers:openFolder'),
   },
+  profileImport: { detect: call('profiles:importDetect'), folder: call('profiles:importFolder'), size: call('profiles:importSize'), run: call('profiles:import') },
   modpacks: { search: call('modpacks:search'), install: call('modpacks:install'), installFile: call('modpacks:installFile') },
   mods: { toggle: call('mods:toggle'), remove: call('mods:remove') },
   shaders: { set: call('shaders:set') },

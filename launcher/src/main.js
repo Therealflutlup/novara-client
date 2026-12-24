@@ -20,6 +20,7 @@ const updater = require('./core/updater');
 const servers = require('./core/servers');
 const panelAgent = require('./core/panel-agent');
 const discordMod = require('./core/discord-mod');
+const profileImport = require('./core/profile-import');
 // Einstellungen bleiben nach der Umbenennung (Novara -> Granit) im alten Ordner erhalten
 app.setPath('userData', path.join(app.getPath('appData'), 'Novara Launcher'));
 const { DiscordRpc } = require('./core/discordrpc');
@@ -203,6 +204,34 @@ handle('curseforge:install', async (profileId, projectId, type) => {
     const sh = added.find((m) => m.type === 'shader');
     if (sh && p.loader === 'fabric' && (!p.shaderPack || !p.mods.some((m) => m.filename === p.shaderPack))) { p.shaders = true; p.shaderPack = sh.filename; }
   });
+});
+// Profile aus anderen Launchern uebernehmen
+let importSrc = new Map(); // key -> erkannte Quelle (Pfade kommen nie vom Renderer)
+handle('profiles:importDetect', async () => {
+  const list = await profileImport.detect();
+  importSrc = new Map(list.map((x) => [x.key, x]));
+  return list.map(({ gameDir, ...x }) => ({ ...x, where: gameDir }));
+});
+handle('profiles:importFolder', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Minecraft-Ordner oder Instanz wählen', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const x = profileImport.inspectFolder(r.filePaths[0]);
+  x.key = 'dir-' + crypto.randomBytes(4).toString('hex');
+  importSrc.set(x.key, x);
+  const { gameDir, ...rest } = x;
+  return { ...rest, where: gameDir };
+});
+handle('profiles:importSize', async (key) => {
+  const x = importSrc.get(key);
+  return x ? profileImport.sizeOf(path.join(x.gameDir, 'saves')) : 0;
+});
+handle('profiles:import', async (key, opts) => {
+  const x = importSrc.get(key);
+  if (!x) throw new Error('Quelle nicht mehr gefunden – bitte neu suchen');
+  const r = await profileImport.importProfile(x, opts || {}, (text) => send('import:progress', text));
+  await profiles.select(r.profileId);
+  send('import:progress', null);
+  return r;
 });
 // Modpack-Datei vom Rechner (.zip von CurseForge, .mrpack von Modrinth)
 handle('modpacks:installFile', async (file) => {

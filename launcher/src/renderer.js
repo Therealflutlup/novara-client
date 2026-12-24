@@ -123,19 +123,8 @@ $('#btn-min').onclick = () => api.minimize();
 $('#btn-max').onclick = () => api.maximize();
 $('#btn-close').onclick = () => api.close();
 
-// Cosmetics & Shop auf einer Seite
-let csCur = 'mine';
-function csMode(m) {
-  csCur = m === 'shop' ? 'shop' : 'mine';
-  $$('#cs-mode button').forEach((b) => b.classList.toggle('active', b.dataset.cs === csCur));
-  $('#cs-mine').classList.toggle('hidden', csCur !== 'mine');
-  $('#cs-shop').classList.toggle('hidden', csCur !== 'shop');
-  $('#cosm-count').classList.toggle('hidden', csCur !== 'mine');
-  $('#cosm-hint').classList.toggle('hidden', csCur !== 'mine');
-}
 function showPage(name) {
   if (name === 'lobby') { name = 'home'; homeTab('party'); }
-  if (name === 'shop') { name = 'cosmetics'; csMode('shop'); }
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   const navBtn = [...$$('.nav')].find((x) => x.dataset.page === name);
   const navSec = navBtn && navBtn.closest('.nav-sec');
@@ -146,7 +135,8 @@ function showPage(name) {
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
   if (name === 'packs' && !$('#pack-results').children.length) searchPacks(true);
-  if (name === 'cosmetics') { if (csCur === 'shop') { renderShop(); loadGranit(false).then(renderShop); } else { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); } }
+  if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
+  if (name === 'shop') { renderShop(); loadDailyShop(); }
   if (name === 'granit') loadGranit(true);
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
@@ -406,6 +396,72 @@ $('#pm-version').addEventListener('change', updateNovaraRow);
 $('#pm-ram').addEventListener('input', () => ($('#pm-ram-value').textContent = $('#pm-ram').value + ' GB'));
 $('#pm-cancel').onclick = () => $('#profile-modal').classList.add('hidden');
 $('#new-profile').onclick = () => openProfileEditor(null);
+
+// ---------- Profil importieren ----------
+let imSel = null;
+function imShow(step) { $('#im-step1').classList.toggle('hidden', step !== 1); $('#im-step2').classList.toggle('hidden', step !== 2); }
+async function openImport() {
+  $('#import-modal').classList.remove('hidden'); imShow(1);
+  $('#im-list').innerHTML = '<p class="muted">Suche nach Profilen anderer Launcher …</p>';
+  let list = [];
+  try { list = await api.profileImport.detect(); } catch (e) { toast(e.message, true); }
+  $('#im-list').innerHTML = list.length ? list.map((x) => `<button class="im-item" data-k="${esc(x.key)}">
+      <span class="tag">${esc(x.source)}</span><b>${esc(x.name)}</b>
+      <span class="muted small">${esc(x.version || 'Version?')} · ${esc(x.loader ? x.loader[0].toUpperCase() + x.loader.slice(1) : '?')}${x.mods ? ` · ${x.mods} Mods` : ''}${x.worlds ? ` · ${x.worlds} Welten` : ''}</span></button>`).join('')
+    : '<p class="muted">Keine anderen Launcher gefunden (Prism, MultiMC, CurseForge, Modrinth App, Minecraft Launcher). Wähle unten einen Ordner oder eine Modpack-Datei.</p>';
+  $$('#im-list [data-k]').forEach((b) => (b.onclick = () => imPick(list.find((x) => x.key === b.dataset.k))));
+}
+function imPick(x) {
+  imSel = x; imShow(2);
+  $('#im-from').textContent = `Aus ${x.source}: ${x.where}`;
+  $('#im-name').value = x.name;
+  $('#im-version').value = x.version || '';
+  $('#im-versions').innerHTML = (versionList || []).filter((v) => v.type === 'release').slice(0, 60).map((v) => `<option value="${esc(v.id)}">`).join('');
+  const forge = x.loader === 'forge' || x.loader === 'neoforge';
+  $('#im-forge').classList.toggle('hidden', !forge);
+  $('#im-forge').textContent = forge ? `Das ist ein ${x.loader === 'forge' ? 'Forge' : 'NeoForge'}-Profil. Granit startet Fabric und Vanilla – Welten, Ressourcenpakete, Einstellungen und Server werden übernommen, die Forge-Mods nicht.` : '';
+  $('#im-mods').checked = !forge && x.mods > 0; $('#im-mods').disabled = forge || !x.mods;
+  $('#im-mods-n').textContent = x.mods ? `(${x.mods})` : '(keine)';
+  $('#im-saves').checked = false; $('#im-saves').disabled = !x.worlds;
+  $('#im-saves-n').textContent = x.worlds ? `(${x.worlds}${x.worlds === 1 ? ' Welt' : ' Welten'})` : '(keine)';
+  if (x.worlds) api.profileImport.size(x.key).then((b) => { if (imSel === x && b) $('#im-saves-n').textContent = `(${x.worlds} ${x.worlds === 1 ? 'Welt' : 'Welten'}, ${b > 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB'})`; }).catch(() => {});
+  imGranit();
+  $('#im-prog').textContent = '';
+}
+function imGranit() {
+  const ok = (state.novaraVersions || []).includes($('#im-version').value.trim()) && !(imSel && (imSel.loader === 'forge' || imSel.loader === 'neoforge'));
+  $('#im-granit-row').classList.toggle('hidden', !ok);
+}
+$('#im-version').oninput = imGranit;
+$('#import-profile').onclick = () => openImport();
+$('#im-close').onclick = () => $('#import-modal').classList.add('hidden');
+$('#im-back').onclick = () => imShow(1);
+$('#im-folder').onclick = () => guard(async () => { const x = await api.profileImport.folder(); if (x) imPick(x); });
+$('#im-pack').onclick = () => guard(async () => {
+  $('#import-modal').classList.add('hidden');
+  const r = await api.modpacks.installFile();
+  if (r) { state.profiles = await api.profiles.list(); renderProfiles(); toast('Modpack importiert'); }
+});
+api.on('import:progress', (t) => { if (t) $('#im-prog').textContent = t; });
+$('#im-go').onclick = () => guard(async () => {
+  if (!imSel) return;
+  const version = $('#im-version').value.trim();
+  if (!/^\d[\w.\-]*$/.test(version)) throw new Error('Bitte die Minecraft-Version eintragen');
+  const btn = $('#im-go'); btn.disabled = true; btn.textContent = 'Importiert …';
+  try {
+    const granit = !$('#im-granit-row').classList.contains('hidden') && $('#im-granit').checked;
+    const r = await api.profileImport.run(imSel.key, {
+      name: $('#im-name').value.trim() || imSel.name, version, loader: imSel.loader === 'vanilla' && !$('#im-mods').checked ? 'vanilla' : imSel.loader,
+      granit,
+      parts: { mods: $('#im-mods').checked, resourcepacks: $('#im-rp').checked, shaderpacks: $('#im-rp').checked, config: $('#im-cfg').checked, options: $('#im-cfg').checked, servers: $('#im-servers').checked, saves: $('#im-saves').checked, screenshots: false, schematics: $('#im-mods').checked },
+    });
+    $('#import-modal').classList.add('hidden');
+    state.profiles = await api.profiles.list(); renderProfiles();
+    let msg = `„${r.name}“ importiert`;
+    if (r.modsKnown || r.modsOther) msg += ` – ${r.modsKnown + r.modsOther} Mods${r.modsOther ? ` (${r.modsOther} davon als eigene Dateien)` : ''}`;
+    toast(msg);
+  } finally { btn.disabled = false; btn.textContent = 'Importieren'; }
+});
 
 $('#pm-save').onclick = () => guard(async () => {
   const old = state.profiles.profiles.find((p) => p.id === editing.id);
@@ -971,9 +1027,10 @@ async function renderCosmetics() {
   }
   const canSelect = !!state.account || !!granitData;
   const slotAtStart = cosmSlot;
+  if ($('#cosm-coins')) $('#cosm-coins').textContent = granitData && granitData.me ? `● ${fmtNum(granitData.me.coins)} Coins` : '';
   $('#cosm-hint').textContent = canSelect
-    ? 'Klick zum Anprobieren, dann anlegen oder mit Coins kaufen – alle Granit-Spieler sehen deine Auswahl.'
-    : 'Klick zum Anprobieren. Zum Kaufen und Anlegen melde dich an oder starte einmal das Spiel mit Granit.';
+    ? 'Nur deine eigenen Cosmetics. Klick zum Anlegen – alle Granit-Spieler sehen deine Auswahl. Neues gibt es im Shop.'
+    : 'Melde dich an oder starte einmal das Spiel mit Granit, um deine Cosmetics zu sehen.';
   if (canSelect && ownCosmetics === null) ownCosmetics = (await api.cosmetics.own().catch(() => ({}))) || {};
   if (cosmSlot !== slotAtStart) return; // inzwischen anderer Reiter
   const own = wornCosmetics(false)[cosmSlot] || '';
@@ -990,7 +1047,21 @@ async function renderCosmetics() {
     const approved = (myCapes || []).filter((x) => x.status === 'approved' && !items.some((i) => i.id === x.id));
     items = [items[0], ...approved.map((x) => ({ id: x.id, name: x.title, own: true })), ...items.slice(1)];
   }
-  if (cosmSlot === 'emote') $('#cosm-count').textContent = `${items.length} Emotes`;
+  // Nur Eigenes anzeigen (Wardrobe vom Server). Ohne Anmeldung: alles zum Anschauen.
+  const ward = granitData && granitData.me && granitData.me.wardrobe;
+  if (ward && canSelect) {
+    const owned = new Set(ward[key] || []);
+    if (cosmSlot === 'emote') items = items.filter((it) => owned.has(it.id));
+    else items = items.filter((it) => !it.id || it.own || owned.has(it.id));
+  }
+  $('#cosm-count').textContent = cosmSlot === 'emote'
+    ? `${items.length} ${items.length === 1 ? 'Emote' : 'Emotes'}`
+    : `${Math.max(0, items.length - 1)} in Besitz`;
+  if (items.length <= (cosmSlot === 'emote' ? 0 : 1) && ward && canSelect) {
+    $('#cosm-grid').innerHTML = `<p class="muted" style="padding:10px">Hier hast du noch nichts. Im <a href="#" id="to-shop-${cosmSlot}">Shop</a> gibt es ${cosmSlot === 'emote' ? 'Emotes' : 'neue Sachen'}.</p>`;
+    const link = $('#to-shop-' + cosmSlot); if (link) link.onclick = (e) => { e.preventDefault(); showPage('shop'); };
+    if (cosmSlot !== 'emote') { /* 'Nichts' trotzdem erlauben */ } else { updateCosmStage(); return; }
+  }
   const prev = cosmPreview && cosmPreview.slot === cosmSlot ? cosmPreview.id || '' : null;
   $('#cosm-grid').innerHTML = items.map((it) => {
     let visual;
@@ -1024,67 +1095,134 @@ async function renderCosmetics() {
 }
 
 
-// ---------------- Shop ----------------
-let shopTab = 'emotes';
+// ---------------- Shop (eigene Seite, täglich wechselnd + Lootboxen) ----------------
 const SHOP_SLOT = { emotes: 'emote', capes: 'cape', hats: 'hat', wings: 'wings', pets: 'pet', auras: 'aura', trails: 'trail' };
+const RARITY = {
+  common: { name: 'Gewöhnlich', color: '#9aa0aa' }, uncommon: { name: 'Ungewöhnlich', color: '#3ddc84' },
+  rare: { name: 'Selten', color: '#4aa3ff' }, epic: { name: 'Episch', color: '#b06bff' },
+  legendary: { name: 'Legendär', color: '#ffb02e' }, limited: { name: 'Limitiert', color: '#ff5470' },
+  team: { name: 'Team', color: '#2dd4bf' }, vip: { name: 'VIP', color: '#ffd23f' },
+};
+const BOX_ICON = { common: '📦', rare: '🧰', legendary: '💎' };
 function shopPrice(price, base) {
   if (!price && price !== 0) return '';
   const old = base && base > price ? `<s>${fmtNum(base)}</s> ` : '';
   return `${old}● ${fmtNum(price)}`;
 }
+function shopPic(category, id, glyph) {
+  if (category === 'capes') return `<canvas class="cape" width="10" height="16" data-cape="${esc((overview ? overview.capeBase : '') + id)}.png"></canvas>`;
+  if (category === 'icons') return `<div class="sglyph">${esc(glyph || '?')}</div>`;
+  const slot = SHOP_SLOT[category] || category;
+  return `<img src="cosm/${esc(slot)}/${esc(id)}.png" alt="" onerror="this.style.visibility='hidden'">`;
+}
+let dailyShop = null, shopResetTimer = null;
+async function loadDailyShop() {
+  try { dailyShop = await api.granit('GET', '/api/shop/daily'); granitError = null; }
+  catch (e) { dailyShop = null; granitError = e.message; }
+  renderShop();
+}
 function renderShop() {
-  const grid = $('#shop-grid');
-  if (!granitData) {
+  if (!dailyShop) {
     $('#shop-coins').textContent = '–';
-    $('#shop-tabs').innerHTML = '';
-    grid.innerHTML = `<p class="muted">${esc(granitError || 'Lade …')}</p>`;
+    $('#feat-grid').innerHTML = `<p class="muted">${esc(granitError || 'Lade …')}</p>`;
+    $('#box-grid').innerHTML = ''; $('#vip-grid').innerHTML = '';
     return;
   }
-  const { shop } = granitData;
-  $('#shop-coins').textContent = `● ${fmtNum(shop.coins)} Coins`;
+  const d = dailyShop;
+  $('#shop-coins').textContent = `● ${fmtNum(d.coins)} Coins`;
+  const dt = new Date(d.day + 'T00:00:00');
+  $('#shop-daydate').textContent = '— ' + dt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Countdown bis zum Wechsel
+  clearInterval(shopResetTimer);
+  let left = d.resetsIn;
+  const tick = () => {
+    left -= 1000;
+    if (left <= 0) { clearInterval(shopResetTimer); $('#shop-reset').textContent = 'Neue Angebote …'; loadDailyShop(); return; }
+    const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), sec = Math.floor(left % 60000 / 1000);
+    $('#shop-reset').textContent = `Neue Auswahl in ${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  };
+  tick(); shopResetTimer = setInterval(tick, 1000);
+  // Lootboxen
+  $('#box-grid').innerHTML = d.boxes.map((b) => {
+    const best = Object.entries(b.odds).sort((x, y) => (RARITY_ORDER_I[y[0]] || 0) - (RARITY_ORDER_I[x[0]] || 0));
+    const odds = best.filter(([, v]) => v >= 0.1).slice(0, 3).map(([r, v]) => `<span style="color:${(RARITY[r] || {}).color || '#aaa'}">${(RARITY[r] || {}).name || r} ${v}%</span>`).join(' · ');
+    return `<div class="box-card box-${esc(b.id)}">
+      <div class="box-ico">${BOX_ICON[b.id] || '🎁'}</div>
+      <b>${esc(b.name)}</b>
+      <div class="box-odds">${odds}</div>
+      <button class="btn primary" data-box="${esc(b.id)}" ${d.coins < b.price ? 'disabled' : ''}>${shopPrice(b.price, b.basePrice)}</button>
+    </div>`;
+  }).join('');
+  $$('#box-grid [data-box]').forEach((b) => (b.onclick = () => openBoxReveal(b.dataset.box)));
+  // Heutige Auswahl
+  $('#feat-grid').innerHTML = d.items.map((it) => {
+    const rar = RARITY[it.rarity] || RARITY.common;
+    const act = it.owned ? '<span class="owned">Gehört dir</span>'
+      : `<button class="btn primary" data-buy="${esc(it.category)}|${esc(it.id)}" ${d.coins < it.price ? 'disabled' : ''}>${shopPrice(it.price, it.basePrice)}</button>`;
+    return `<div class="feat-card ${it.owned ? 'is-owned' : ''}" style="--rar:${rar.color}">
+      <span class="rar-badge" style="background:${rar.color}">${esc(rar.name)}</span>
+      <div class="feat-pic">${shopPic(it.category, it.id, it.glyph)}</div>
+      <b>${esc(it.name)}</b><small class="muted">${esc(CATN[it.category] || it.category)}</small>${act}</div>`;
+  }).join('') || '<p class="muted">Heute ist alles ausverkauft – morgen gibt es Neues.</p>';
+  $$('#feat-grid canvas[data-cape]').forEach(drawCapePreview);
+  $$('#feat-grid [data-buy]').forEach((b) => {
+    const [category, id] = b.dataset.buy.split('|');
+    const it = d.items.find((x) => x.category === category && x.id === id);
+    b.onclick = () => buyShop(category, id, it.name, it.price);
+  });
+  // VIP
+  const v = d.vip;
+  const pass = (id, title, sub) => `<div class="vip-card"><div class="sv">★</div><div class="vip-txt"><b>${title}</b><span class="muted">${sub}</span></div>
+    <button class="btn primary" data-vip="${id}" ${v.lifetime ? 'disabled' : ''}>${v.lifetime ? 'Hast du schon' : shopPrice(v.prices[id], v.basePrices && v.basePrices[id])}</button></div>`;
+  $('#vip-grid').innerHTML = pass('30d', '30 Tage VIP', 'Goldener Name, alle Logos, VIP-Cape, mehr Coins') + pass('lifetime', 'VIP für immer', 'Einmal zahlen, nie wieder ablaufen');
+  $$('#vip-grid [data-vip]').forEach((b) => (b.onclick = () => buyShop('vip', b.dataset.vip, b.dataset.vip === '30d' ? '30 Tage VIP' : 'VIP für immer', v.prices[b.dataset.vip])));
   // Creator-Code
-  const cr = shop.creator;
+  const cr = d.creator;
   $('#cb-state').innerHTML = cr ? `Du unterstützt <b>${esc(cr.name)}</b> (${esc(cr.code)}) – ${cr.discount} % Rabatt auf alles.` : 'Unterstütze einen Creator und spar bei jedem Kauf.';
   if (document.activeElement !== $('#cb-input')) $('#cb-input').value = cr ? cr.code : '';
   $('#cb-clear').classList.toggle('hidden', !cr);
-  const cats = [...shop.categories.map((c) => ({ id: c.id, name: c.name })), { id: 'vip', name: 'VIP' }];
-  $('#shop-tabs').innerHTML = cats.map((c) => `<button class="tab ${c.id === shopTab ? 'active' : ''}" data-st="${c.id}">${esc(c.name)}</button>`).join('');
-  $$('#shop-tabs .tab').forEach((b) => { b.onclick = () => { shopTab = b.dataset.st; renderShop(); }; });
-  if (shopTab === 'vip') {
-    const v = shop.vip;
-    const pass = (id, title, sub) => `<div class="sitem vip"><div class="sv">★</div><b>${title}</b><span class="muted">${sub}</span>
-      <button class="btn primary" data-vip="${id}" ${v.lifetime ? 'disabled' : ''}>${v.lifetime ? 'Hast du schon' : shopPrice(v.prices[id], v.basePrices && v.basePrices[id])}</button></div>`;
-    grid.innerHTML = pass('30d', '30 Tage VIP', 'Goldener Name, alle Logos, VIP-Cape, mehr Coins') + pass('lifetime', 'VIP für immer', 'Einmal zahlen, nie wieder ablaufen');
-    $$('#shop-grid [data-vip]').forEach((b) => { b.onclick = () => buyShop('vip', b.dataset.vip, b.dataset.vip === '30d' ? '30 Tage VIP' : 'VIP für immer', v.prices[b.dataset.vip]); });
-    return;
-  }
-  const cat = shop.categories.find((c) => c.id === shopTab) || shop.categories[0];
-  const slot = SHOP_SLOT[cat.id];
-  grid.innerHTML = cat.items.map((it) => {
-    let pic;
-    if (cat.id === 'capes') pic = `<canvas class="cape" width="10" height="16" data-cape="${esc(overview ? overview.capeBase + it.id : '')}.png"></canvas>`;
-    else if (cat.id === 'icons') pic = `<div class="sglyph">${esc(it.glyph || '?')}</div>`;
-    else pic = `<img src="cosm/${slot}/${esc(it.id)}.png" alt="">`;
-    let action;
-    if (it.owned) action = '<span class="owned">Gehört dir</span>';
-    else if (it.teamOnly) action = '<span class="owned vip">Nur für das Team</span>';
-    else if (it.vipOnly) action = '<span class="owned vip">Nur mit VIP</span>';
-    else action = `<button class="btn primary" data-buy="${esc(it.id)}" ${shop.coins < it.price ? 'disabled' : ''}>${shopPrice(it.price, it.basePrice)}</button>`;
-    return `<div class="sitem ${it.owned ? 'is-owned' : ''}">${pic}<b>${esc(it.name)}</b>${action}</div>`;
-  }).join('') || '<p class="muted">Hier gibt es gerade nichts.</p>';
-  $$('#shop-grid canvas[data-cape]').forEach(drawCapePreview);
-  $$('#shop-grid [data-buy]').forEach((b) => {
-    const it = cat.items.find((x) => x.id === b.dataset.buy);
-    b.onclick = () => buyShop(cat.id, it.id, it.name, it.price);
-  });
 }
+const CATN = { capes: 'Cape', hats: 'Hut', wings: 'Flügel', pets: 'Haustier', auras: 'Aura', trails: 'Spur', icons: 'Nametag-Logo', emotes: 'Emote' };
+const RARITY_ORDER_I = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 };
+
+// Lootbox öffnen – mit Aufdeck-Animation
+const openBoxReveal = (boxId) => guard(async () => {
+  const box = dailyShop.boxes.find((b) => b.id === boxId);
+  if (!box) return;
+  if (dailyShop.coins < box.price) { toast('Zu wenig Coins.', true); return; }
+  if (!(await ask(`${box.name} für ${fmtNum(box.price)} Coins öffnen?`, 'Öffnen', 'Lootbox öffnen?'))) return;
+  let r;
+  try { r = await api.granit('POST', '/api/shop/lootbox', { id: boxId }); }
+  catch (e) { toast(e.message, true); return; }
+  const res = r.result;
+  const rar = RARITY[res.rarity] || RARITY.common;
+  const el = document.createElement('div');
+  el.className = 'lootbox-ov';
+  const inner = res.item
+    ? `<div class="lb-pic">${shopPic(res.item.category, res.item.id, res.item.glyph)}</div><b>${esc(res.item.name)}</b><span class="muted">${esc(CATN[res.item.category] || '')}</span>`
+    : `<div class="lb-pic">●</div><b>+${fmtNum(res.coins)} Coins</b><span class="muted">Alles aus dieser Stufe hast du schon</span>`;
+  el.innerHTML = `<div class="lb-card" style="--rar:${rar.color}">
+      <div class="lb-box" id="lb-box">${BOX_ICON[boxId] || '🎁'}</div>
+      <div class="lb-reveal">
+        <span class="lb-rar" style="color:${rar.color}">${esc(rar.name)}</span>
+        ${inner}
+        <button class="btn primary" id="lb-ok">Super!</button>
+      </div></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('shake'));
+  setTimeout(() => { el.classList.add('open'); el.querySelectorAll('canvas[data-cape]').forEach(drawCapePreview); }, 1100);
+  const close = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 250); dailyShop.coins = r.coins; ownCosmetics = null; loadGranit(false); renderShop(); };
+  el.querySelector('#lb-ok').onclick = close;
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+});
+
 const buyShop = (category, id, name, price) => guard(async () => {
   if (!(await ask(`„${name}“ für ${fmtNum(price)} Coins kaufen?`, 'Kaufen', 'Kaufen?'))) return;
   await api.granit('POST', '/api/shop/buy', { category, id });
   toast(`„${name}“ gekauft.`);
   ownCosmetics = null;
   await loadGranit(false);
-  renderShop();
+  await loadDailyShop();
 });
 async function saveCreator(code) {
   await guard(async () => {
@@ -1092,7 +1230,7 @@ async function saveCreator(code) {
     const r = await api.granit('POST', '/api/me/creator', { code: code || null });
     toast(r.creator ? `Danke! Du unterstützt jetzt ${r.creator.name}.` : 'Creator-Code entfernt.');
     await loadGranit(false);
-    renderShop();
+    await loadDailyShop();
   });
 }
 $('#cb-save').onclick = () => saveCreator($('#cb-input').value.trim().toUpperCase());
@@ -1139,7 +1277,65 @@ async function loadGranit(render) {
   updateGranitBadge();
   checkAdmin();
   if (render || $('#page-granit').classList.contains('active')) renderGranit();
+  if (granitData && granitData.me && granitData.me.season && granitData.me.season.intro) playSeasonIntro(granitData.me.season.current);
   return granitData;
+}
+
+// ---------------- Season-Intro (Startanimation Season 0 -> 1) ----------------
+let seasonShown = false;
+function playSeasonIntro(season) {
+  if (seasonShown) return; seasonShown = true;
+  const ov = document.createElement('div');
+  ov.className = 'season-ov';
+  ov.innerHTML = `<canvas class="season-cv"></canvas>
+    <div class="season-mid">
+      <div class="season-label">GRANIT · SEASON</div>
+      <div class="season-num"><span class="s-from">0</span><span class="s-to">${season}</span></div>
+      <div class="season-sub">Willkommen in Season ${season}</div>
+      <button class="btn primary season-skip">Los geht's</button>
+    </div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('show'));
+  setTimeout(() => ov.classList.add('flip'), 1400);   // 0 -> 1 Umschlag
+  setTimeout(() => ov.classList.add('burst'), 1700);
+  // Partikel
+  const cv = ov.querySelector('canvas'); const ctx = cv.getContext('2d');
+  let W, H, raf, parts = [], t0 = performance.now(), burstAt = 1700;
+  const resize = () => { W = cv.width = ov.clientWidth; H = cv.height = ov.clientHeight; };
+  resize(); window.addEventListener('resize', resize);
+  const COLORS = ['#e8833a', '#ffb02e', '#ffd23f', '#ffffff', '#ff7a3c'];
+  function spawnBurst() {
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 7;
+      parts.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 1, c: COLORS[i % COLORS.length], r: 1 + Math.random() * 3 });
+    }
+  }
+  let bursted = false;
+  function frame(now) {
+    const el = now - t0;
+    ctx.clearRect(0, 0, W, H);
+    // sanfter Sternenhimmel-Streak
+    if (!bursted && el >= burstAt) { spawnBurst(); bursted = true; }
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.vx *= 0.99; p.life -= 0.012;
+      if (p.life <= 0) continue;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    parts = parts.filter((p) => p.life > 0 && p.y < H + 20);
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  const done = () => {
+    cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
+    ov.classList.remove('show'); setTimeout(() => ov.remove(), 400);
+    api.granit('POST', '/api/me/season/seen', {}).catch(() => {});
+    if (granitData && granitData.me && granitData.me.season) granitData.me.season.intro = false;
+  };
+  ov.querySelector('.season-skip').onclick = done;
+  setTimeout(() => { if (document.body.contains(ov)) done(); }, 5200);
 }
 function updateGranitBadge() {
   const b = $('#granit-badge');
@@ -1662,6 +1858,9 @@ async function checkAdmin() {
   let ok = !!role;
   if (!ok && state.settings.adminKey) ok = await api.admin.check(state.settings.adminKey).catch(() => false);
   $('#nav-admin').classList.toggle('hidden', !ok);
+  // Erweiterungen nur fuer Team und VIP sichtbar
+  const vip = !!(granitData && granitData.me && granitData.me.vip && granitData.me.vip.active);
+  if ($('#nav-ext')) $('#nav-ext').classList.toggle('hidden', !(!!role || vip || ok));
   return ok;
 }
 
@@ -2588,12 +2787,6 @@ $('#chat-form').addEventListener('submit', (e) => {
 });
 setInterval(() => { pollChat(); }, 4000);
 setTimeout(pollChat, 3000);
-
-$$('#cs-mode button').forEach((b) => (b.onclick = () => {
-  csMode(b.dataset.cs);
-  if (csCur === 'shop') { renderShop(); loadGranit(false).then(renderShop); }
-  else { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
-}));
 
 // Server-Panel auf der Website (Anmeldung mit Einmal-Code)
 $('#srv-panel').onclick = () => guard(async () => {

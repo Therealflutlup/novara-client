@@ -64,7 +64,18 @@ const PRICES = {
   capes: { granitblock: 0, plasma: 2000, herbst: 500, diamant: 1600, tiger: 700, tiefsee: 1400, feuerwerk: 1800, zuckerstange: 600, lebkuchen: 600, glitch: 2200, honig: 500, novara: 0, schachbrett: 0, forest: 300, ocean: 300, sunset: 400, midnight: 400, eis: 500, tarnmuster: 500, gold: 800, kirschbluete: 800, weihnachten: 800, regenbogen: 1000, sternennacht: 1000, feuer: 1200, lava: 1500, blitz: 1500, matrix: 1500, galaxie: 1800, aurora: 2000, puls: 2000, schneefall: 2000, neonschatten: 1500, sakura: 900, drachenschuppen: 1200, pixelherz: 1400, ozeanwelle: 1800, cyber: 2200 },
 };
 const VIP_ITEMS = { capes: ['vip'] }; // nur mit VIP
-const TEAM_ITEMS = { capes: ['granitadmin'], wings: ['neonshadow'] }; // nur fuer Teamler
+const TEAM_ITEMS = { capes: ['granitadmin'] }; // nur fuers Team (Neon-Flügel sind jetzt fuer alle)
+
+// Seltenheitsgrade (vom Preis abgeleitet, mit Sonderfaellen). Reihenfolge = schlecht -> gut.
+const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const RARITY_NAMES = { common: 'Gewöhnlich', uncommon: 'Ungewöhnlich', rare: 'Selten', epic: 'Episch', legendary: 'Legendär', vip: 'VIP', team: 'Team', limited: 'Limitiert' };
+// Lootboxen: Grundchance je Kiste; kleine Wahrscheinlichkeit auf hoehere Stufen.
+const LOOTBOXES = [
+  { id: 'common', name: 'Holzkiste', price: 400, weights: { common: 68, uncommon: 24, rare: 6, epic: 1.6, legendary: 0.4 } },
+  { id: 'rare', name: 'Eisenkiste', price: 1000, weights: { common: 26, uncommon: 40, rare: 24, epic: 8, legendary: 2 } },
+  { id: 'legendary', name: 'Diamantkiste', price: 2600, weights: { common: 0, uncommon: 16, rare: 40, epic: 31, legendary: 13 } },
+];
+const SEASON = 1; // aktuelle Saison
 
 const COLORS = ['', '#E8833A', '#F5B041', '#E5484D', '#FF6BB5', '#B57BFF', '#5B8CFF', '#3DD6F5', '#3DDC84', '#A6E22E', '#FFFFFF', '#8F9098', '#2B2B2B'];
 
@@ -119,6 +130,16 @@ function create(ctx) {
     return u;
   }
   const user = (id) => (id && data.users[id] ? econ(data.users[id]) : null);
+
+  // Einmalig: Weihnachtsmuetze an alle, die es jetzt schon gibt. Danach ist sie limitiert und nicht mehr erhaeltlich.
+  if (!data.santaGranted) {
+    let n = 0;
+    for (const u of Object.values(data.users)) { econ(u); if (!u.owned.hats.includes('santa')) { u.owned.hats.push('santa'); n++; } }
+    data.santaGranted = Date.now();
+    console.log(`[weihnacht] Weihnachtsmuetze an ${n} Konten vergeben – ab jetzt limitiert`);
+    save();
+  }
+  if (typeof data.season !== 'number') data.season = SEASON;
   const isOnline = (id) => Date.now() - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
   /** 'game' = spielt gerade, 'launcher' = nur der Launcher ist offen, null = offline */
   const presence = (id) => {
@@ -165,6 +186,19 @@ function create(ctx) {
     return !!(VIP_ITEMS[cat] && VIP_ITEMS[cat].includes(id));
   }
   const teamOnly = (cat, id) => !!(TEAM_ITEMS[cat] && TEAM_ITEMS[cat].includes(id));
+  function rarityOf(cat, id) {
+    if (teamOnly(cat, id)) return 'team';
+    if (cat === 'hats' && id === 'santa') return 'limited';
+    if (vipOnly(cat, id)) return 'vip';
+    const p = priceOf(cat, id);
+    if (p == null || p < 500) return 'common';
+    if (p < 1000) return 'uncommon';
+    if (p < 1800) return 'rare';
+    if (p < 2800) return 'epic';
+    return 'legendary';
+  }
+  // Nicht mehr erhaeltlich (nur wer es hat, behaelt es): limitierte/gesperrte Items.
+  const obtainable = (cat, id) => !(cat === 'hats' && id === 'santa');
   const uuidOf = (u) => u.uuid || Object.keys(data.users).find((k) => data.users[k] === u);
   /** Team-Sachen sind nur fuer Teamler sichtbar/tragbar – auch wer sie frueher gekauft hat, verliert sie. */
   function wearFilter(id, w) {
@@ -192,11 +226,12 @@ function create(ctx) {
     if (cat === 'emotes') return EMOTES.map((e) => ({ id: e.id, name: e.name }));
     if (cat === 'icons') return ICONS.filter((i) => !i.grantOnly || (uuid && data.users[uuid] && data.users[uuid].supporter)).map((i) => ({ id: i.id, name: i.name, glyph: i.glyph }));
     if (cat === 'capes') {
-      const list = listCapes().map((c) => ({ id: c.id, name: c.name, animated: c.animated }));
+      const team = !!roleOf(uuid);
+      const list = listCapes().filter((c) => team || !teamOnly('capes', c.id)).map((c) => ({ id: c.id, name: c.name, animated: c.animated }));
       for (const up of data.capeUploads) if (up.uuid === uuid && up.status === 'approved') list.push({ id: up.id, name: up.title + ' (eigenes)', animated: false, own: true });
       return list;
     }
-    return (CATALOG[cat] || []).filter((i) => allowed(i, uuid)).map((i) => ({ id: i.id, name: i.name, exclusive: !!i.owners }));
+    return (CATALOG[cat] || []).filter((i) => allowed(i, uuid) && obtainable(cat, i.id)).map((i) => ({ id: i.id, name: i.name, exclusive: !!i.owners }));
   }
   function equippedIn(u, cat) {
     if (cat === 'icons') return u.icon;
@@ -322,6 +357,69 @@ function create(ctx) {
       supporters: Object.values(data.users).filter((x) => x.creatorCode === c.code).length } : null;
   }
 
+  // ---------- Shop-Pool, Tagesangebot, Lootboxen ----------
+  function catalogItems(uuid) {
+    const out = [];
+    for (const cat of ['capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons', 'emotes']) {
+      for (const it of itemsOf(cat, uuid)) {
+        if (it.own) continue; // eigene Cape-Uploads nicht im Shop/Lootpool
+        out.push({ cat, id: it.id, name: it.name, glyph: it.glyph || null, animated: !!it.animated, price: priceOf(cat, it.id), rarity: rarityOf(cat, it.id), vipOnly: vipOnly(cat, it.id) });
+      }
+    }
+    return out;
+  }
+  function seededRnd(seed) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return () => { h += 0x6D2B79F5; let t = h >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  // Jeden Tag eine andere Auswahl, nie alles. Deterministisch pro Datum.
+  function dailyShop(uuid) {
+    const day = today();
+    const rnd = seededRnd('granit-shop-' + day);
+    const pool = catalogItems(uuid).filter((x) => x.price > 0 && !x.vipOnly);
+    const arr = pool.map((x) => ({ x, k: rnd() })).sort((a, b) => a.k - b.k).map((o) => o.x);
+    const perR = { common: 4, uncommon: 3, rare: 2, epic: 2, legendary: 1 };
+    const cnt = {}; const picked = [];
+    for (const x of arr) { cnt[x.rarity] = cnt[x.rarity] || 0; if (cnt[x.rarity] < (perR[x.rarity] || 0)) { picked.push(x); cnt[x.rarity]++; } if (picked.length >= 10) break; }
+    return { day, items: picked };
+  }
+  function msUntilMidnight() { const d = new Date(); const n = new Date(d); n.setHours(24, 0, 0, 0); return n - d; }
+  function openBox(u, uuid, boxId) {
+    const box = LOOTBOXES.find((b) => b.id === boxId);
+    if (!box) throw new Error('Unbekannte Kiste');
+    const entries = Object.entries(box.weights);
+    const total = entries.reduce((a, [, w]) => a + w, 0);
+    let r = Math.random() * total, rarity = 'common';
+    for (const [rar, w] of entries) { r -= w; if (r <= 0) { rarity = rar; break; } }
+    const ownedNot = (x) => !owns(u, x.cat, x.id, uuid);
+    const poolFor = (rar) => catalogItems(uuid).filter((x) => x.price > 0 && !x.vipOnly && x.rarity === rar && ownedNot(x));
+    let pool = poolFor(rarity);
+    if (!pool.length) { // alles aus der Stufe schon da: naechste Stufen absuchen
+      const idx = RARITY_ORDER.indexOf(rarity);
+      for (let d = 1; d < RARITY_ORDER.length && !pool.length; d++) {
+        for (const j of [idx - d, idx + d]) { if (RARITY_ORDER[j]) { const pp = poolFor(RARITY_ORDER[j]); if (pp.length) { pool = pp; rarity = RARITY_ORDER[j]; break; } } }
+      }
+    }
+    if (!pool.length) { const back = Math.round(box.price * 0.6); u.coins += back; return { box: box.id, boxName: box.name, rarity, coins: back, item: null }; }
+    const got = pool[Math.floor(Math.random() * pool.length)];
+    if (got.cat === 'emotes') u.emotes.push(got.id); else u.owned[got.cat].push(got.id);
+    return { box: box.id, boxName: box.name, rarity, item: { category: got.cat, categoryName: CAT_NAMES[got.cat], id: got.id, name: got.name, glyph: got.glyph, animated: got.animated, rarity: got.rarity } };
+  }
+
+  // Was jemand wirklich besitzt (inkl. kostenloser, limitierter und Team-Sachen) – fuer die Cosmetics-Seite.
+  function wardrobe(uuid) {
+    const u = user(uuid); if (!u) return {};
+    const out = {};
+    const sources = { capes: listCapes().map((c) => c.id), hats: (CATALOG.hats || []).map((i) => i.id),
+      wings: (CATALOG.wings || []).map((i) => i.id), pets: (CATALOG.pets || []).map((i) => i.id),
+      auras: (CATALOG.auras || []).map((i) => i.id), trails: (CATALOG.trails || []).map((i) => i.id),
+      icons: ICONS.map((i) => i.id), emotes: EMOTES.map((e) => e.id) };
+    for (const [cat, ids] of Object.entries(sources)) out[cat] = ids.filter((id) => owns(u, cat, id, uuid));
+    for (const up of data.capeUploads) if (up.uuid === uuid && up.status === 'approved' && !out.capes.includes(up.id)) out.capes.push(up.id);
+    return out;
+  }
+
   let meExtra = null, plushOf = null, beltOf = null;
   function me(id) {
     const u = user(id);
@@ -336,6 +434,8 @@ function create(ctx) {
       icon: u.icon, iconGlyph: iconGlyph(u), custom: u.custom, colors: COLORS,
       showServer: u.showServer !== false,
       friendRequests: u.friendIn.length,
+      season: { current: data.season, intro: (u.seenSeasonIntro || 0) < data.season },
+      wardrobe: wardrobe(id),
       creator: creatorPublic(supportOf(u)), creatorStats: creatorStats(id),
       ...extra,
     };
@@ -656,7 +756,7 @@ function create(ctx) {
       const u = user(id);
       const cats = ['emotes', 'capes', 'hats', 'wings', 'pets', 'auras', 'trails', 'icons'].map((cat) => ({
         id: cat, name: CAT_NAMES[cat],
-        items: itemsOf(cat, id).filter((it) => !it.own).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), teamOnly: teamOnly(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
+        items: itemsOf(cat, id).filter((it) => !it.own).map((it) => ({ ...it, price: discounted(u, priceOf(cat, it.id)).price, basePrice: priceOf(cat, it.id), owned: owns(u, cat, it.id, id), vipOnly: vipOnly(cat, it.id), teamOnly: teamOnly(cat, it.id), rarity: rarityOf(cat, it.id), equipped: equippedIn(u, cat) === it.id })),
       }));
       const r = roleOf(id);
       return send(res, 200, {
@@ -700,6 +800,44 @@ function create(ctx) {
       return send(res, 200, { ok: true, coins: u.coins }), true;
     }
 
+    // Tagesangebot: wechselt jeden Tag, zeigt nie alles
+    if (M === 'GET' && p === '/api/shop/daily') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const { day, items } = dailyShop(id);
+      const out = items.map((x) => ({ category: x.cat, id: x.id, name: x.name, glyph: x.glyph, animated: x.animated, rarity: x.rarity,
+        price: discounted(u, x.price).price, basePrice: x.price, owned: owns(u, x.cat, x.id, id), equipped: equippedIn(u, x.cat) === x.id }));
+      const boxes = LOOTBOXES.map((b) => ({ id: b.id, name: b.name, price: discounted(u, b.price).price, basePrice: b.price,
+        odds: Object.fromEntries(Object.entries(b.weights).map(([k, v]) => [k, Math.round(v / Object.values(b.weights).reduce((a, c) => a + c, 0) * 1000) / 10])) }));
+      const r = roleOf(id);
+      return send(res, 200, { coins: u.coins, day, resetsIn: msUntilMidnight(), items: out, boxes,
+        rarityNames: RARITY_NAMES, rarityOrder: RARITY_ORDER,
+        vip: { ...me(id).vip, prices: Object.fromEntries(Object.entries(VIP_PRICES).map(([k, v]) => [k, discounted(u, v).price])), basePrices: VIP_PRICES },
+        creator: creatorPublic(supportOf(u)), admin: !!r && PERMS[r].includes('roles') }), true;
+    }
+    // Lootbox oeffnen
+    if (M === 'POST' && p === '/api/shop/lootbox') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const box = LOOTBOXES.find((x) => x.id === String(b.id || ''));
+      if (!box) return send(res, 404, { error: 'Unbekannte Kiste' }), true;
+      const { price, creator } = discounted(u, box.price);
+      if (u.coins < price) return send(res, 400, { error: `Zu wenig Coins (${u.coins}/${price})` }), true;
+      u.coins -= price;
+      const result = openBox(u, id, box.id);
+      payCreator(creator, u, price, 'lootbox/' + box.id);
+      save();
+      console.log(`[shop] ${u.name} oeffnet ${box.id} -> ${result.item ? result.item.category + '/' + result.item.id + ' (' + result.rarity + ')' : '+' + result.coins + ' Coins'}`);
+      return send(res, 200, { ok: true, coins: u.coins, result }), true;
+    }
+    // Season-Intro gesehen
+    if (M === 'POST' && p === '/api/me/season/seen') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id); u.seenSeasonIntro = data.season; save();
+      return send(res, 200, { ok: true }), true;
+    }
+
     // Cosmetics anlegen: nur Gekauftes
     if (M === 'POST' && p === '/api/cosmetics') {
       const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
@@ -709,7 +847,8 @@ function create(ctx) {
         if (!(slot in b)) continue;
         const value = String(b[slot] || '');
         if (value) {
-          if (!itemsOf(cat, id).some((x) => x.id === value)) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` }), true;
+          // Besessene (auch limitierte/gesperrte) Items darf man weiter tragen, auch wenn sie nicht mehr im Angebot sind.
+          if (!owns(u, cat, value, id) && !itemsOf(cat, id).some((x) => x.id === value)) return send(res, 400, { error: `Unbekannt: ${slot} ${value}` }), true;
           if (!owns(u, cat, value, id)) return send(res, 403, { error: teamOnly(cat, value) ? 'Nur für das Granit-Team' : `Noch nicht gekauft – im Shop für ${priceOf(cat, value)} Coins` }), true;
         }
         u[slot] = value || null;
