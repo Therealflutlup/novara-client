@@ -240,6 +240,20 @@ public final class PetManager {
             if (player.isInvisible() || player.isSpectator()) continue;
             CosmeticsManager.UserInfo info = CosmeticsManager.getInfo(player.getUuid());
             if (info == null) continue;
+            // Silvester-Emote: Feuerwerk explodiert im Hintergrund
+            Object[] em = de.flutlup.novara.emote.EmoteManager.active(player.getUuid());
+            if (em != null && "silvester".equals(em[0]) && tick % 14 == 0) {
+                double bx = player.getX() + (RANDOM.nextDouble() - 0.5) * 7.0;
+                double by = player.getY() + 3.5 + RANDOM.nextDouble() * 3.0;
+                double bz = player.getZ() + (RANDOM.nextDouble() - 0.5) * 7.0;
+                for (int fi = 0; fi < 26; fi++) {
+                    double fa = RANDOM.nextDouble() * Math.PI * 2;
+                    double fe = (RANDOM.nextDouble() - 0.5) * Math.PI;
+                    double fs = 0.12 + RANDOM.nextDouble() * 0.22;
+                    mc.world.addParticle(net.minecraft.particle.ParticleTypes.FIREWORK, bx, by, bz,
+                            Math.cos(fa) * Math.cos(fe) * fs, Math.sin(fe) * fs, Math.sin(fa) * Math.cos(fe) * fs);
+                }
+            }
             // Spur: nur beim Laufen, an den Fuessen
             CosmeticRegistry.Aura trail = info.trail() == null ? null : CosmeticRegistry.TRAILS.get(info.trail());
             if (trail != null && tick % trail.every() == 0) {

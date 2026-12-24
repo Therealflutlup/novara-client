@@ -138,6 +138,7 @@ function showPage(name) {
   if (name === 'cosmetics') { renderCosmetics(); if (!granitData) loadGranit().then(() => quietCosmetics && quietCosmetics()); }
   if (name === 'shop') { renderShop(); loadDailyShop(); }
   if (name === 'granit') loadGranit(true);
+  if (name === 'friends') { if (granitData) renderFriends(); else loadGranit(true); }
   if (name === 'leaders') loadLeaders();
   if (name === 'servers') { loadServers(); loadAddr(); }
   if (name === 'ext') { renderExt(); loadExt(); }
@@ -1424,32 +1425,60 @@ function renderGranit() {
     $('#vip-30').onclick = () => buyVip('30d', '30 Tage', me.vip.prices['30d']);
     $('#vip-life').onclick = () => buyVip('lifetime', 'lebenslang', me.vip.prices.lifetime);
   }
-  // Freunde
+  // Freunde (kompakte Übersicht in der Granit-Seite; volle Verwaltung im Freunde-Tab)
+  const onlineN = (friends.friends || []).filter((f) => f.online).length;
+  const incN = (friends.incoming || []).length;
+  if ($('#g-friends')) {
+    $('#g-friends').innerHTML = `<h2>Freunde</h2>
+      <div class="stats"><div class="stat"><b>${(friends.friends || []).length}</b><small>Freunde</small></div>
+      <div class="stat"><b>${onlineN}</b><small>online</small></div>
+      <div class="stat"><b>${incN}</b><small>Anfragen</small></div></div>
+      <button class="btn primary" id="g-friends-open" style="margin-top:14px;width:100%">Freunde verwalten</button>`;
+    $('#g-friends-open').onclick = () => showPage('friends');
+  }
+  updateFriendsBadge();
+  renderFriends();
+}
+
+// ---------------- Freunde (eigener Tab) ----------------
+function updateFriendsBadge() {
+  const b = $('#friends-badge'); if (!b) return;
+  const n = granitData && granitData.friends ? (granitData.friends.incoming || []).length : 0;
+  b.textContent = n; b.classList.toggle('hidden', !n);
+}
+function renderFriends() {
+  const box = $('#fr-list');
+  if (!box || !granitData) return;
+  const { friends } = granitData;
   const inc = (friends.incoming || []).map((p) => `<div class="friend"><span class="dot on"></span><div class="grow"><b>${esc(p.name)}</b><small>möchte dein Freund sein</small></div>
-    <button class="btn primary" data-f="accept" data-u="${esc(p.uuid)}">Annehmen</button><button class="btn" data-f="decline" data-u="${esc(p.uuid)}">Nein</button></div>`).join('');
+    <button class="btn primary small" data-f="accept" data-u="${esc(p.uuid)}">Annehmen</button><button class="btn small" data-f="decline" data-u="${esc(p.uuid)}">Nein</button></div>`).join('');
   const list = (friends.friends || []).map((f) => `<div class="friend"><span class="dot ${f.world ? 'world' : f.presence === 'launcher' ? 'launcher' : f.online ? 'on' : ''}"></span><img src="https://mc-heads.net/avatar/${esc(f.uuid)}/24" alt="">
     <div class="grow"><b style="${f.vip ? 'color:#ffc94a' : ''}">${esc(f.icon || 'G')} ${esc(f.name)}</b>${f.roleName ? ` <span class="chip role">${esc(f.roleName)}</span>` : ''}
     <small>${esc(f.status || (f.online ? (f.server ? 'Spielt auf ' + f.server : 'Online') : 'Offline'))}</small>
     ${f.world ? `<div class="f-world">${f.world.icon ? `<img src="${esc(f.world.icon)}" alt="">` : ''}<div><b>${f.world.server ? 'Server' : 'Welt'}: ${esc(f.world.world)}</b>${f.world.desc ? `<span>${esc(f.world.desc)}</span>` : ''}<span class="muted">${esc(f.world.version || '')}${f.world.players ? ' · ' + f.world.players + ' online' : ''} · Beitreten im Spiel: ESC → Granit Client → Freunde</span></div></div>` : ''}</div>
-    <button class="btn" data-f="remove" data-u="${esc(f.uuid)}" data-n="${esc(f.name)}">Entfernen</button></div>`).join('');
-  const out = (friends.outgoing || []).map((p) => `<div class="friend"><span class="dot"></span><div class="grow"><b>${esc(p.name)}</b><small>Anfrage gesendet</small></div><button class="btn" data-f="cancel" data-u="${esc(p.uuid)}">Zurückziehen</button></div>`).join('');
-  $('#g-friends').innerHTML = `<h2>Freunde</h2><div class="friend-add"><input class="field" id="f-name" placeholder="Minecraft-Name" maxlength="16"><button class="btn primary" id="f-add">Hinzufügen</button></div>
-    <div class="friend-list">${inc}${list || '<p class="muted">Noch keine Freunde – füge jemanden hinzu, der auch Granit nutzt.</p>'}${out}</div>`;
+    <button class="btn small" data-f="remove" data-u="${esc(f.uuid)}" data-n="${esc(f.name)}">Entfernen</button></div>`).join('');
+  const out = (friends.outgoing || []).map((p) => `<div class="friend"><span class="dot"></span><div class="grow"><b>${esc(p.name)}</b><small>Anfrage gesendet</small></div><button class="btn small" data-f="cancel" data-u="${esc(p.uuid)}">Zurückziehen</button></div>`).join('');
+  box.innerHTML = `<div class="fr-add"><input class="field" id="fr-name" placeholder="Minecraft-Name" maxlength="16"><button class="btn primary" id="fr-add">Hinzufügen</button></div>
+    ${inc ? `<div class="fr-section-title">Anfragen</div>${inc}` : ''}
+    <div class="fr-section-title">Deine Freunde${(friends.friends || []).length ? ` · ${onlineN2(friends)} online` : ''}</div>
+    ${list || '<p class="fr-empty">Noch keine Freunde – füge jemanden hinzu, der auch Granit nutzt.</p>'}
+    ${out ? `<div class="fr-section-title">Gesendet</div>${out}` : ''}`;
   const add = () => guard(async () => {
-    const n = $('#f-name').value.trim();
+    const n = $('#fr-name').value.trim();
     if (!n) return;
     const r = await api.granit('POST', '/api/friends/add', { name: n });
     toast(r.status === 'friends' ? `${r.name} ist jetzt dein Freund` : `Anfrage an ${r.name} gesendet`);
     await loadGranit(true);
   });
-  $('#f-add').onclick = add;
-  $('#f-name').onkeydown = (e) => { if (e.key === 'Enter') add(); };
-  $$('#g-friends [data-f]').forEach((b) => (b.onclick = () => guard(async () => {
+  $('#fr-add').onclick = add;
+  $('#fr-name').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+  $$('#fr-list [data-f]').forEach((b) => (b.onclick = () => guard(async () => {
     if (b.dataset.f === 'remove' && !await ask(`${b.dataset.n} aus der Freundesliste entfernen?`)) return;
     await api.granit('POST', '/api/friends/' + b.dataset.f, { uuid: b.dataset.u });
     await loadGranit(true);
   })));
 }
+function onlineN2(friends) { return (friends.friends || []).filter((f) => f.online).length; }
 
 // ---------------- Handy-App ----------------
 function renderPhone(extra) {
@@ -1493,10 +1522,10 @@ function renderAccount() {
       + `<button id="menu-add"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Konto hinzufügen<small>weiteres Microsoft-Konto</small></span></button>`
       + `<hr><button id="menu-logout"><span class="mi"><svg><use href="#i-none"/></svg></span><span>${esc(a.name)} abmelden</span></button>`
     : `<button id="menu-login"><span class="mi"><svg><use href="#i-play"/></svg></span><span>Mit Microsoft anmelden<small>für den eigenen Spielstart</small></span></button>`)
-    + `<button id="menu-local"><span class="mi"><svg><use href="#i-profiles"/></svg></span><span>Lokales Granit-Konto<small>ohne Minecraft – nur Launcher</small></span></button>`
+    + (isTeamMember() ? `<button id="menu-local"><span class="mi"><svg><use href="#i-profiles"/></svg></span><span>Lokales Granit-Konto<small>nur fürs Team – ohne Minecraft</small></span></button>` : '')
     + `<hr><button id="menu-settings"><span class="mi"><svg><use href="#i-settings"/></svg></span><span>Einstellungen</span></button>`;
   $('#menu-settings').onclick = () => showPage('settings');
-  $('#menu-local').onclick = () => openLocalModal();
+  if ($('#menu-local')) $('#menu-local').onclick = () => openLocalModal();
   const ml = $('#menu-login');
   if (ml) ml.onclick = startLogin;
   const ma = $('#menu-add');
@@ -1867,6 +1896,7 @@ let teamTab = 'players', teamUsers = [], teamMe = null, teamSel = null, teamMods
 const ROLE_LABEL = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter' };
 
 /** Team-Bereich zeigen, wenn das Granit-Konto eine Rolle hat oder ein gueltiger Admin-Schluessel eingetragen ist. */
+function isTeamMember() { return !!(granitData && granitData.me && granitData.me.role); }
 async function checkAdmin() {
   const role = granitData && granitData.me && granitData.me.role;
   let ok = !!role;
@@ -1875,6 +1905,7 @@ async function checkAdmin() {
   // Erweiterungen nur fuer Team und VIP sichtbar
   const vip = !!(granitData && granitData.me && granitData.me.vip && granitData.me.vip.active);
   if ($('#nav-ext')) $('#nav-ext').classList.toggle('hidden', !(!!role || vip || ok));
+  renderAccount(); // Konto-Menü neu aufbauen, damit „Lokales Konto" nur fürs Team erscheint
   return ok;
 }
 
@@ -2664,8 +2695,34 @@ function renderChatConvs() {
   }).join('') || '<p class="muted small" style="padding:8px">Lade …</p>';
   $$('#chat-convs .chat-conv').forEach((b) => (b.onclick = () => openChat(b.dataset.with)));
 }
+async function openAllMessages() {
+  if (!chat.convs.length) { try { await loadChat(); } catch { /* egal */ } }
+  const all = [];
+  await Promise.all(chat.convs.map(async (c) => {
+    if (!chat.msgs[c.with]) { try { await loadChatHistory(c.with); } catch { /* egal */ } }
+    for (const m of (chat.msgs[c.with] || [])) all.push(Object.assign({}, m, { conv: c.name }));
+  }));
+  all.sort((a, b) => a.at - b.at);
+  chat.sel = '__all__';
+  renderChatConvs();
+  const box = $('#chat-msgs');
+  box.classList.add('msg-all');
+  $('#chat-head').innerHTML = '<b>Alle Nachrichten</b> <span class="muted small" style="font-weight:400">· alle Unterhaltungen zusammen, nach Zeit</span>';
+  box.innerHTML = all.length ? all.map((m) => `
+    <div class="chat-msg ${m.mine ? 'mine' : ''}">
+      <img src="https://mc-heads.net/avatar/${esc(m.from)}/24" alt="">
+      <div><div class="who"><b>${esc(m.name)}</b> <span class="chip role">${esc(m.conv)}</span> · ${chatTime(m.at)}</div>
+      ${m.media ? `<div class="chat-media" data-media="${esc(m.media.id)}" style="aspect-ratio:${Number(m.media.w) || 16}/${Number(m.media.h) || 9}">${m.media.type === 'clip' ? '<span class="cm-tag">▶ Clip</span>' : ''}</div>` : ''}
+      ${m.text ? `<div class="bub">${esc(m.text)}</div>` : ''}</div>
+    </div>`).join('') : '<div class="chat-empty">Noch keine Nachrichten.</div>';
+  hydrateChatMedia(box);
+  box.scrollTop = box.scrollHeight;
+  $('#chat-input').disabled = true;
+  $('#chat-input').placeholder = 'Nur-Ansicht – wähle links eine Unterhaltung zum Schreiben';
+}
 function renderChatMsgs(stick) {
   const box = $('#chat-msgs');
+  box.classList.remove('msg-all');
   const atBottom = stick || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const list = chat.msgs[chat.sel] || [];
   const c = chat.convs.find((x) => x.with === chat.sel);
@@ -2781,6 +2838,7 @@ async function pollChat() {
     if (changed) { updateChatBadge(); if (open) { renderChatConvs(); renderChatMsgs(); } }
   } catch { /* nicht angemeldet / offline */ } finally { chat.busy = false; }
 }
+if ($('#chat-all-btn')) $('#chat-all-btn').onclick = () => guard(openAllMessages);
 $('#chat-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = $('#chat-input');

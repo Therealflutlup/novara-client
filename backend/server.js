@@ -545,6 +545,10 @@ async function handle(req, res) {
     const scrypt = (salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? no(e) : ok(k))));
     let uuid;
     if (p === '/api/local/register') {
+      // Lokale Konten koennen nur Teammitglieder anlegen
+      const creatorId = auth(req);
+      const creator = creatorId && data.users[creatorId];
+      if (!creator || !creator.role) return send(res, 403, { error: 'Lokale Konten können nur Teammitglieder anlegen.' });
       if (found) return send(res, 409, { error: 'Diesen Namen gibt es schon' });
       const salt = crypto.randomBytes(16);
       const hash = await scrypt(salt);

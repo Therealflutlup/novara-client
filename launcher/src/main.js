@@ -343,7 +343,10 @@ handle('auth:cancel', () => { loginCancelled = true; });
 handle('auth:local', async (mode, name, password) => {
   if (!['register', 'login'].includes(mode)) throw new Error('Unbekannt');
   let r;
-  try { r = await postJson(`${BACKEND}/api/local/${mode}`, { name: String(name || ''), password: String(password || '') }); }
+  // Lokale Konten anlegen darf nur das Team – aktuellen (Team-)Token mitschicken
+  const hdr = {};
+  if (mode === 'register') { const t = await granitToken().catch(() => null); if (t) hdr.Authorization = `Bearer ${t}`; }
+  try { r = await postJson(`${BACKEND}/api/local/${mode}`, { name: String(name || ''), password: String(password || '') }, hdr); }
   catch (e) { let msg = e.message; try { msg = JSON.parse(e.body).error || msg; } catch { /* egal */ } throw new Error(msg); }
   if (!r || !r.token) throw new Error((r && r.error) || 'Anmeldung fehlgeschlagen');
   saveAccount({ local: true, granitToken: r.token, mc: { name: r.name, uuid: r.uuid, local: true } });
