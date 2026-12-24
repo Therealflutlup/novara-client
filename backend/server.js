@@ -370,7 +370,6 @@ const EMOTES = [
   { id: 'salute', name: 'Salutieren', price: 200 }, { id: 'sit', name: 'Hinsetzen', price: 250 }, { id: 'zombie', name: 'Zombie', price: 250 },
   { id: 'dance', name: 'Tanzen', price: 300 }, { id: 'dab', name: 'Dab', price: 300 }, { id: 'flex', name: 'Muskeln zeigen', price: 350 },
   { id: 'spin', name: 'Drehen', price: 400 }, { id: 'robot', name: 'Roboter', price: 500 }, { id: 'helicopter', name: 'Propeller', price: 500 },
-  { id: 'selfie', name: 'Selfie', price: 300 },
   { id: 'silvester', name: 'Silvester', price: 500 },
 ];
 const START_COINS = 200, DAILY_BONUS = 100, COINS_PER_MIN = 2;

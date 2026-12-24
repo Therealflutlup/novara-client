@@ -8,7 +8,6 @@ import de.flutlup.novara.module.ModuleManager;
 import de.flutlup.novara.module.impl.CapeModule;
 import java.util.List;
 import java.util.UUID;
-import de.flutlup.novara.emote.EmoteManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -27,14 +26,6 @@ import net.minecraft.world.entity.player.Player;
 public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, PlayerModel> {
     public static final Identifier WHITE = Identifier.fromNamespaceAndPath("novara", "white");
     private static boolean textureReady;
-    // Handy, das beim Selfie-Emote vor dem Gesicht schwebt (Kopf-Raum, y nach unten, -z = vorne)
-    private static final java.util.List<CosmeticRegistry.Box> PHONE = java.util.List.of(
-        new CosmeticRegistry.Box(-2.6f, -6.4f, -9.7f, 2.6f, -0.9f, -8.5f, 0xFF3A3F4A),          // Gehaeuse (sichtbar)
-        new CosmeticRegistry.Box(-2.1f, -5.9f, -8.55f, 2.1f, -1.4f, -8.45f, 0xFF8FE3FF, true),  // Bildschirm zum Gesicht (leuchtet)
-        new CosmeticRegistry.Box(-1.5f, -5.2f, -9.85f, -0.1f, -3.8f, -9.7f, 0xFF20242E),        // Kamera-Modul (zur Cam)
-        new CosmeticRegistry.Box(-1.1f, -4.9f, -9.95f, -0.5f, -4.3f, -9.85f, 0xFF59C2FF, true)); // Linse leuchtet (zur Cam)
-
-
     public CosmeticFeatureRenderer(RenderLayerParent<AvatarRenderState, PlayerModel> context) {
         super(context);
     }
@@ -109,15 +100,6 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
             matrices.translate(0, lift / 16f, 0);
             final List<CosmeticRegistry.Box> boxes = hat;
             queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : boxes) box(vc, entry, b, light, hatTint); });
-            matrices.popPose();
-        }
-
-        // Handy beim Selfie-Emote (vor dem Gesicht)
-        Object[] emoteNow = EmoteManager.active(id);
-        if (emoteNow != null && "selfie".equals(emoteNow[0])) {
-            matrices.pushPose();
-            getParentModel().head.translateAndRotate(matrices);
-            queue.submitCustomGeometry(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : PHONE) box(vc, entry, b, light, -1); });
             matrices.popPose();
         }
 

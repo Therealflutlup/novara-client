@@ -30,7 +30,6 @@ public final class Emotes {
         def("spin", "Drehen", 4f, false);
         def("robot", "Roboter", 10f, true);
         def("helicopter", "Propeller", 4f, false);
-        def("selfie", "Selfie", 3.2f, false);
         def("silvester", "Silvester", 5f, false);
     }
 
@@ -268,14 +267,6 @@ public final class Emotes {
                 lift(m, -hover * (2.5f + Mth.sin(t * 5f) * 0.8f), k);
                 mix(m.rightLeg, hover * -0.15f, 0, 0.1f * hover, k);
                 mix(m.leftLeg, hover * 0.1f, 0, -0.1f * hover, k);
-            }
-            case "selfie" -> {
-                float up = out(t / 0.4f);
-                float bob = (float) Math.sin(t * 3.2f) * 0.05f;
-                mix(m.rightArm, -1.75f * up + bob, -0.55f, 0.18f, k);   // Arm hoch nach vorne (Handy)
-                mix(m.leftArm, -0.55f * up, 0.28f, -0.22f, k);          // linker Arm hoch (Peace)
-                mix(m.head, -0.08f, -0.12f, 0.06f, k);                  // Kopf leicht zum Handy
-                mix(m.body, 0, -0.18f, 0.04f, k);                       // leicht gedreht
             }
             case "silvester" -> {
                 float party = ease((t - 0.7f) / 0.6f);                  // hochfahren

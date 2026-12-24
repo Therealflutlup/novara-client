@@ -2,7 +2,7 @@
 window.GRANIT_EMOTES = (function () {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (f, a, b) => a + (b - a) * f;
-  const ALL = {wave: { id: 'wave', name: 'Winken', seconds: 3, loop: false }, clap: { id: 'clap', name: 'Klatschen', seconds: 3, loop: false }, think: { id: 'think', name: 'Nachdenken', seconds: 4, loop: false }, cheer: { id: 'cheer', name: 'Jubeln', seconds: 3, loop: false }, bow: { id: 'bow', name: 'Verbeugen', seconds: 2.5, loop: false }, facepalm: { id: 'facepalm', name: 'Facepalm', seconds: 3, loop: false }, salute: { id: 'salute', name: 'Salutieren', seconds: 3, loop: false }, sit: { id: 'sit', name: 'Hinsetzen', seconds: 20, loop: true }, zombie: { id: 'zombie', name: 'Zombie', seconds: 10, loop: true }, dance: { id: 'dance', name: 'Tanzen', seconds: 10, loop: true }, dab: { id: 'dab', name: 'Dab', seconds: 2.5, loop: false }, flex: { id: 'flex', name: 'Muskeln zeigen', seconds: 3, loop: false }, spin: { id: 'spin', name: 'Drehen', seconds: 4, loop: false }, robot: { id: 'robot', name: 'Roboter', seconds: 10, loop: true }, helicopter: { id: 'helicopter', name: 'Propeller', seconds: 4, loop: false }, selfie: { id: 'selfie', name: 'Selfie', seconds: 3.2, loop: false }, silvester: { id: 'silvester', name: 'Silvester', seconds: 5, loop: false }};
+  const ALL = {wave: { id: 'wave', name: 'Winken', seconds: 3, loop: false }, clap: { id: 'clap', name: 'Klatschen', seconds: 3, loop: false }, think: { id: 'think', name: 'Nachdenken', seconds: 4, loop: false }, cheer: { id: 'cheer', name: 'Jubeln', seconds: 3, loop: false }, bow: { id: 'bow', name: 'Verbeugen', seconds: 2.5, loop: false }, facepalm: { id: 'facepalm', name: 'Facepalm', seconds: 3, loop: false }, salute: { id: 'salute', name: 'Salutieren', seconds: 3, loop: false }, sit: { id: 'sit', name: 'Hinsetzen', seconds: 20, loop: true }, zombie: { id: 'zombie', name: 'Zombie', seconds: 10, loop: true }, dance: { id: 'dance', name: 'Tanzen', seconds: 10, loop: true }, dab: { id: 'dab', name: 'Dab', seconds: 2.5, loop: false }, flex: { id: 'flex', name: 'Muskeln zeigen', seconds: 3, loop: false }, spin: { id: 'spin', name: 'Drehen', seconds: 4, loop: false }, robot: { id: 'robot', name: 'Roboter', seconds: 10, loop: true }, helicopter: { id: 'helicopter', name: 'Propeller', seconds: 4, loop: false }, silvester: { id: 'silvester', name: 'Silvester', seconds: 5, loop: false }};
     const PI = Math.PI;
 
     
@@ -233,14 +233,6 @@ window.GRANIT_EMOTES = (function () {
                 lift(m, -hover * (2.5 + Math.sin(t * 5) * 0.8), k);
                 mix(m.rightLeg, hover * -0.15, 0, 0.1 * hover, k);
                 mix(m.leftLeg, hover * 0.1, 0, -0.1 * hover, k);
-            break; }
-            case "selfie": {
-                let up = out(t / 0.4);
-                let bob = Math.sin(t * 3.2) * 0.05;
-                mix(m.rightArm, -1.75 * up + bob, -0.55, 0.18, k);
-                mix(m.leftArm, -0.55 * up, 0.28, -0.22, k);
-                mix(m.head, -0.08, -0.12, 0.06, k);
-                mix(m.body, 0, -0.18, 0.04, k);
             break; }
             case "silvester": {
                 let party = ease((t - 0.7) / 0.6);
