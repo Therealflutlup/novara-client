@@ -239,7 +239,7 @@ window.GRANIT_EMOTES = (function () {
                 let bob = Math.sin(t * 3.2) * 0.05;
                 mix(m.rightArm, -1.75 * up + bob, -0.55, 0.18, k);
                 mix(m.leftArm, -0.55 * up, 0.28, -0.22, k);
-                mix(m.head, -0.18, -0.33, 0.14, k);
+                mix(m.head, -0.08, -0.12, 0.06, k);
                 mix(m.body, 0, -0.18, 0.04, k);
             break; }
             case "silvester": {

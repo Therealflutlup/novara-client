@@ -29,8 +29,10 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
     private static boolean textureReady;
     // Handy, das beim Selfie-Emote vor dem Gesicht schwebt (Kopf-Raum, y nach unten, -z = vorne)
     private static final java.util.List<CosmeticRegistry.Box> PHONE = java.util.List.of(
-        new CosmeticRegistry.Box(-2.5f, -6.5f, -12f, 2.5f, -0.5f, -11f, 0xFF15181F),
-        new CosmeticRegistry.Box(-2f, -6f, -11.05f, 2f, -1f, -10.95f, 0xFF78C8FF, true));
+        new CosmeticRegistry.Box(-2.6f, -6.4f, -9.7f, 2.6f, -0.9f, -8.5f, 0xFF3A3F4A),          // Gehaeuse (sichtbar)
+        new CosmeticRegistry.Box(-2.1f, -5.9f, -8.55f, 2.1f, -1.4f, -8.45f, 0xFF8FE3FF, true),  // Bildschirm zum Gesicht (leuchtet)
+        new CosmeticRegistry.Box(-1.5f, -5.2f, -9.85f, -0.1f, -3.8f, -9.7f, 0xFF20242E),        // Kamera-Modul (zur Cam)
+        new CosmeticRegistry.Box(-1.1f, -4.9f, -9.95f, -0.5f, -4.3f, -9.85f, 0xFF59C2FF, true)); // Linse leuchtet (zur Cam)
 
 
     public CosmeticFeatureRenderer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
