@@ -1,0 +1,33 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.flutlup.novara.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractClientPlayerEntityMixin",
+    "CameraMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "InGameOverlayRendererMixin",
+    "LivingEntityMixin",
+    "MouseMixin",
+    "PlayerEntityMixin",
+    "PlayerListHudMixin",
+    "SimpleOptionAccessor",
+    "WorldMixin",
+    "PlayerEntityModelMixin",
+    "OwnNametagMixin",
+    "CapeMixin",
+    "HighlightMixin",
+    "HighlightColorMixin",
+    "ScoreboardMixin",
+    "ArmorStandRendererMixin",
+    "ArmorStandModelMixin",
+    "ArmorStandStateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
