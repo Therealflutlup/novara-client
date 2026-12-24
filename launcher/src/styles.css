@@ -913,7 +913,8 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .box-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #8a8f98, #cfd3da); }
 .box-card.box-rare::before { background: linear-gradient(90deg, #4aa3ff, #a7d4ff); }
 .box-card.box-legendary::before { background: linear-gradient(90deg, #ffb02e, #ffe08a); }
-.box-ico { font-size: 54px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); animation: boxFloat 3s ease-in-out infinite; }
+.box-ico { height: 92px; display: grid; place-items: center; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); animation: boxFloat 3s ease-in-out infinite; }
+.box-ico img { height: 92px; image-rendering: auto; }
 @keyframes boxFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
 .box-card b { display: block; margin: 8px 0 4px; font-size: 17px; }
 .box-odds { font-size: 11px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; min-height: 2.6em; }
@@ -944,7 +945,8 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .lootbox-ov { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(6,7,9,.82); backdrop-filter: blur(4px); opacity: 0; transition: opacity .25s; }
 .lootbox-ov.shake { opacity: 1; }
 .lb-card { position: relative; width: 300px; min-height: 300px; display: grid; place-items: center; text-align: center; }
-.lb-box { font-size: 120px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); animation: lbShake .12s linear infinite; }
+.lb-box { filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); animation: lbShake .12s linear infinite; }
+.lb-box img { width: 150px; height: 150px; }
 @keyframes lbShake { 0%,100% { transform: rotate(-6deg) scale(1) } 50% { transform: rotate(6deg) scale(1.06) } }
 .lb-reveal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; opacity: 0; transform: scale(.6); pointer-events: none; }
 .lootbox-ov.open .lb-box { opacity: 0; transform: scale(2.4); transition: all .4s ease-out; }
@@ -968,13 +970,22 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .season-num { position: relative; height: 240px; display: grid; place-items: center; }
 .season-num span { position: absolute; font-family: var(--head); font-weight: 900; font-size: 220px; line-height: 1;
   background: linear-gradient(180deg, #ffd79a, #e8833a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 30px rgba(232,131,58,.5)); }
-.season-num .s-from { opacity: 0; transform: scale(.8); animation: seasonIn .5s ease-out .5s forwards; }
-.season-num .s-to { opacity: 0; transform: scale(2.4) rotate(-8deg); }
-.season-ov.flip .s-from { opacity: 0; transform: scale(.4) rotate(12deg); transition: all .3s ease-in; }
-.season-ov.flip .s-to { opacity: 1; transform: scale(1) rotate(0); transition: all .5s cubic-bezier(.2,1.5,.4,1); }
+.season-num .s-from { opacity: 0; transform: scale(.75); animation: seasonIn .45s ease-out .45s forwards; }
+.season-num .s-to { opacity: 0; visibility: hidden; transform: scale(2.6) rotate(-10deg); }
+/* Phase 1: die 0 verschwindet komplett, bevor die neue Zahl kommt */
+.season-ov.flip .s-from { opacity: 0; transform: scale(.3) rotate(16deg); transition: all .28s ease-in; }
+.season-ov.to .s-from { visibility: hidden; }
+.season-ov.to .s-to { opacity: 1; visibility: visible; transform: scale(1) rotate(0); transition: opacity .45s ease-out, transform .55s cubic-bezier(.2,1.5,.4,1); }
 .season-ov.burst .s-to { animation: seasonPulse 1.6s ease-in-out .1s infinite; }
 @keyframes seasonPulse { 0%,100% { filter: drop-shadow(0 8px 30px rgba(232,131,58,.5)) } 50% { filter: drop-shadow(0 8px 46px rgba(255,210,63,.9)) } }
 .season-sub { font-size: 22px; margin-top: 6px; opacity: 0; animation: seasonIn .6s ease-out 1.9s forwards; }
 .season-skip { margin-top: 22px; opacity: 0; animation: seasonIn .5s ease-out 2.4s forwards; }
+.season-news { margin-top: 20px; max-width: 460px; opacity: 0; transform: translateY(14px); pointer-events: none; }
+.season-ov.news .season-news { opacity: 1; transform: none; transition: all .5s ease-out; pointer-events: auto; }
+.sn-title { font-family: var(--head); letter-spacing: .3em; font-size: 14px; color: var(--accent2); margin-bottom: 10px; }
+.sn-row { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.sn-ic { font-size: 22px; line-height: 1.2; width: 26px; text-align: center; }
+.sn-row b { display: block; font-size: 15px; }
+.sn-row span { font-size: 12.5px; color: var(--muted); }
 @keyframes seasonIn { to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .box-ico, .lb-box, .lb-card::after, .season-num .s-to { animation: none !important; } }

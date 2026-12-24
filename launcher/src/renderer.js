@@ -1147,7 +1147,7 @@ function renderShop() {
     const best = Object.entries(b.odds).sort((x, y) => (RARITY_ORDER_I[y[0]] || 0) - (RARITY_ORDER_I[x[0]] || 0));
     const odds = best.filter(([, v]) => v >= 0.1).slice(0, 3).map(([r, v]) => `<span style="color:${(RARITY[r] || {}).color || '#aaa'}">${(RARITY[r] || {}).name || r} ${v}%</span>`).join(' · ');
     return `<div class="box-card box-${esc(b.id)}">
-      <div class="box-ico">${BOX_ICON[b.id] || '🎁'}</div>
+      <div class="box-ico"><img src="box/${esc(b.id)}.png" alt="" onerror="this.replaceWith(document.createTextNode('🎁'))"></div>
       <b>${esc(b.name)}</b>
       <div class="box-odds">${odds}</div>
       <button class="btn primary" data-box="${esc(b.id)}" ${d.coins < b.price ? 'disabled' : ''}>${shopPrice(b.price, b.basePrice)}</button>
@@ -1202,7 +1202,7 @@ const openBoxReveal = (boxId) => guard(async () => {
     ? `<div class="lb-pic">${shopPic(res.item.category, res.item.id, res.item.glyph)}</div><b>${esc(res.item.name)}</b><span class="muted">${esc(CATN[res.item.category] || '')}</span>`
     : `<div class="lb-pic">●</div><b>+${fmtNum(res.coins)} Coins</b><span class="muted">Alles aus dieser Stufe hast du schon</span>`;
   el.innerHTML = `<div class="lb-card" style="--rar:${rar.color}">
-      <div class="lb-box" id="lb-box">${BOX_ICON[boxId] || '🎁'}</div>
+      <div class="lb-box" id="lb-box"><img src="box/${esc(boxId)}.png" alt=""></div>
       <div class="lb-reveal">
         <span class="lb-rar" style="color:${rar.color}">${esc(rar.name)}</span>
         ${inner}
@@ -1281,8 +1281,15 @@ async function loadGranit(render) {
   return granitData;
 }
 
-// ---------------- Season-Intro (Startanimation Season 0 -> 1) ----------------
+// ---------------- Season-Intro (nur beim allerersten Start) ----------------
 let seasonShown = false;
+const SEASON_NEWS = [
+  ['🛒', 'Neuer Shop', 'Jeden Tag frische Angebote und ein ganz neues Layout.'],
+  ['🎁', 'Lootboxen', 'Holz-, Eisen- und Diamantkiste mit kleiner Chance auf Legendäres.'],
+  ['⭐', 'Seltenheiten', 'Jedes Item hat jetzt einen Seltenheitsgrad.'],
+  ['🎅', 'Weihnachtsmütze', 'Limitiert – gab es nur für alle, die zum Start dabei waren.'],
+  ['🧥', 'Cosmetics', 'Deine Seite zeigt jetzt nur noch deine eigenen Sachen.'],
+];
 function playSeasonIntro(season) {
   if (seasonShown) return; seasonShown = true;
   const ov = document.createElement('div');
@@ -1292,51 +1299,58 @@ function playSeasonIntro(season) {
       <div class="season-label">GRANIT · SEASON</div>
       <div class="season-num"><span class="s-from">0</span><span class="s-to">${season}</span></div>
       <div class="season-sub">Willkommen in Season ${season}</div>
+      <div class="season-news">
+        <div class="sn-title">Das ist neu</div>
+        ${SEASON_NEWS.map(([ic, t, d]) => `<div class="sn-row"><span class="sn-ic">${ic}</span><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}
+      </div>
       <button class="btn primary season-skip">Los geht's</button>
     </div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('show'));
-  setTimeout(() => ov.classList.add('flip'), 1400);   // 0 -> 1 Umschlag
-  setTimeout(() => ov.classList.add('burst'), 1700);
-  // Partikel
+  setTimeout(() => ov.classList.add('flip'), 1300);
+  setTimeout(() => ov.classList.add('to'), 1600);
+  setTimeout(() => ov.classList.add('burst'), 1750);
+  setTimeout(() => ov.classList.add('news'), 2600);
   const cv = ov.querySelector('canvas'); const ctx = cv.getContext('2d');
-  let W, H, raf, parts = [], t0 = performance.now(), burstAt = 1700;
+  let W, H, raf, parts = [], t0 = performance.now();
   const resize = () => { W = cv.width = ov.clientWidth; H = cv.height = ov.clientHeight; };
   resize(); window.addEventListener('resize', resize);
   const COLORS = ['#e8833a', '#ffb02e', '#ffd23f', '#ffffff', '#ff7a3c'];
+  let bursted = false;
   function spawnBurst() {
-    for (let i = 0; i < 160; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 7;
-      parts.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 1, c: COLORS[i % COLORS.length], r: 1 + Math.random() * 3 });
+    const cy = H * 0.32;
+    for (let i = 0; i < 170; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 7.5;
+      parts.push({ x: W / 2, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 1, c: COLORS[i % COLORS.length], r: 1 + Math.random() * 3 });
     }
   }
-  let bursted = false;
   function frame(now) {
     const el = now - t0;
     ctx.clearRect(0, 0, W, H);
-    // sanfter Sternenhimmel-Streak
-    if (!bursted && el >= burstAt) { spawnBurst(); bursted = true; }
-    for (const p of parts) {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.vx *= 0.99; p.life -= 0.012;
-      if (p.life <= 0) continue;
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.c;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    if (!bursted && el >= 1750) { spawnBurst(); bursted = true; }
+    for (const pt of parts) {
+      pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.12; pt.vx *= 0.99; pt.life -= 0.012;
+      if (pt.life <= 0) continue;
+      ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.c;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    parts = parts.filter((p) => p.life > 0 && p.y < H + 20);
+    parts = parts.filter((pt) => pt.life > 0 && pt.y < H + 20);
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
+  let closed = false;
   const done = () => {
+    if (closed) return; closed = true;
     cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
     ov.classList.remove('show'); setTimeout(() => ov.remove(), 400);
     api.granit('POST', '/api/me/season/seen', {}).catch(() => {});
     if (granitData && granitData.me && granitData.me.season) granitData.me.season.intro = false;
   };
   ov.querySelector('.season-skip').onclick = done;
-  setTimeout(() => { if (document.body.contains(ov)) done(); }, 5200);
+  ov.addEventListener('click', (e) => { if (e.target === ov) done(); });
 }
+
 function updateGranitBadge() {
   const b = $('#granit-badge');
   if (!granitData) { b.classList.add('hidden'); return; }

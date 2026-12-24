@@ -30,6 +30,7 @@ public final class Emotes {
         def("spin", "Drehen", 4f, false);
         def("robot", "Roboter", 10f, true);
         def("helicopter", "Propeller", 4f, false);
+        def("selfie", "Selfie", 3.2f, false);
     }
 
     private static void def(String id, String name, float s, boolean loop) { ALL.put(id, new Def(id, name, s, loop)); }
@@ -266,6 +267,14 @@ public final class Emotes {
                 lift(m, -hover * (2.5f + MathHelper.sin(t * 5f) * 0.8f), k);
                 mix(m.rightLeg, hover * -0.15f, 0, 0.1f * hover, k);
                 mix(m.leftLeg, hover * 0.1f, 0, -0.1f * hover, k);
+            }
+            case "selfie" -> {
+                float up = out(t / 0.4f);
+                float bob = MathHelper.sin(t * 3.2f) * 0.05f;
+                mix(m.rightArm, -1.75f * up + bob, -0.55f, 0.18f, k);   // Arm hoch nach vorne (Handy)
+                mix(m.leftArm, -0.55f * up, 0.28f, -0.22f, k);          // linker Arm hoch (Peace)
+                mix(m.head, -0.18f, -0.33f, 0.14f, k);                  // Kopf zum Handy geneigt
+                mix(m.body, 0, -0.18f, 0.04f, k);                       // leicht gedreht
             }
             default -> {}
         }
