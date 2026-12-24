@@ -31,6 +31,7 @@ public final class Emotes {
         def("robot", "Roboter", 10f, true);
         def("helicopter", "Propeller", 4f, false);
         def("selfie", "Selfie", 3.2f, false);
+        def("silvester", "Silvester", 5f, false);
     }
 
     private static void def(String id, String name, float s, boolean loop) { ALL.put(id, new Def(id, name, s, loop)); }
@@ -275,6 +276,17 @@ public final class Emotes {
                 mix(m.leftArm, -0.55f * up, 0.28f, -0.22f, k);          // linker Arm hoch (Peace)
                 mix(m.head, -0.18f, -0.33f, 0.14f, k);                  // Kopf zum Handy geneigt
                 mix(m.body, 0, -0.18f, 0.04f, k);                       // leicht gedreht
+            }
+            case "silvester" -> {
+                float party = ease((t - 0.7f) / 0.6f);                  // hochfahren
+                float j = Math.max(0f, (float) Math.sin(t * 7f));       // Huepfer/Jubel
+                mix(m.rightArm, (-PI + 0.15f) * party - 0.2f, 0, -0.35f - j * 0.2f, k);
+                mix(m.leftArm,  (-PI + 0.15f) * party + 0.2f, 0, 0.35f + j * 0.2f, k);
+                mix(m.head, -0.45f * party, (float) Math.sin(t * 2.2f) * 0.2f, 0, k);   // nach oben zum Feuerwerk
+                mix(m.body, -0.06f * party, 0, (float) Math.sin(t * 6f) * 0.05f, k);
+                mix(m.rightLeg, -j * 0.18f, 0, 0.06f, k);
+                mix(m.leftLeg, -j * 0.18f, 0, -0.06f, k);
+                lift(m, -j * 1.6f * party, k);
             }
             default -> {}
         }

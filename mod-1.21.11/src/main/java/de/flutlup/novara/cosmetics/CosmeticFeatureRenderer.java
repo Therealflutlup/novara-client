@@ -22,11 +22,17 @@ import net.minecraft.util.math.RotationAxis;
 
 import java.util.List;
 import java.util.UUID;
+import de.flutlup.novara.emote.EmoteManager;
 
 /** Zeichnet Huete und Fluegel an Spielern. */
 public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     public static final Identifier WHITE = Identifier.of("novara", "white");
     private static boolean textureReady;
+    // Handy, das beim Selfie-Emote vor dem Gesicht schwebt (Kopf-Raum, y nach unten, -z = vorne)
+    private static final java.util.List<CosmeticRegistry.Box> PHONE = java.util.List.of(
+        new CosmeticRegistry.Box(-2.5f, -6.5f, -12f, 2.5f, -0.5f, -11f, 0xFF15181F),
+        new CosmeticRegistry.Box(-2f, -6f, -11.05f, 2f, -1f, -10.95f, 0xFF78C8FF, true));
+
 
     public CosmeticFeatureRenderer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
         super(context);
@@ -102,6 +108,15 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
             matrices.translate(0, lift / 16f, 0);
             final List<CosmeticRegistry.Box> boxes = hat;
             queue.submitCustom(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : boxes) box(vc, entry, b, light, hatTint); });
+            matrices.pop();
+        }
+
+        // Handy beim Selfie-Emote (vor dem Gesicht)
+        Object[] emoteNow = EmoteManager.active(id);
+        if (emoteNow != null && "selfie".equals(emoteNow[0])) {
+            matrices.push();
+            getContextModel().head.applyTransform(matrices);
+            queue.submitCustom(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : PHONE) box(vc, entry, b, light, -1); });
             matrices.pop();
         }
 
