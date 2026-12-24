@@ -22,24 +22,54 @@ public final class PlushMesh {
     public static void body(SkinMesh.Emit out, String style, boolean slim, float time) { body(out, style, slim, time, false); }
 
     public static void body(SkinMesh.Emit out, String style, boolean slim, float time, boolean sit) {
-        float wob = "bobble".equals(style) ? (float) Math.sin(time * 6) : 0f;
-        // Kopf (8x8x8, Wackelkopf wackelt)
-        SkinMesh.part(at(out, wob * 0.6f, Math.abs(wob) * -0.3f, 0, 1f, 1f), SkinMesh.HEAD, slim);
-        // Koerper
-        SkinMesh.part(at(out, 0, 0, 0, B, B), SkinMesh.BODY, slim);
-        // Arme (leicht schwingend)
-        float sw = (float) Math.sin(time * 3) * 0.25f;
-        SkinMesh.part(at(out, -3.0f, 1.2f + sw, 0, B, B), SkinMesh.RIGHT_ARM, slim);
-        SkinMesh.part(at(out, 3.0f, 1.2f - sw, 0, B, B), SkinMesh.LEFT_ARM, slim);
-        // Beine (kurz) – sitzend nach vorne geklappt
-        SkinMesh.part(leg(out, -1.2f, sit), SkinMesh.RIGHT_LEG, slim);
-        SkinMesh.part(leg(out, 1.2f, sit), SkinMesh.LEFT_LEG, slim);
+        String st = style == null ? "" : style;
+        boolean party  = "party".equals(st);
+        boolean heart  = "heart".equals(st);
+        boolean bobble = "bobble".equals(st);
+
+        // Atmen: der ganze Oberkoerper wippt sanft (Herz-Plueschi mit Herzschlag-Doppeltakt)
+        float breath = (float) Math.sin(time * 2.2f) * 0.14f;
+        if (heart) breath += (float) Math.max(0, Math.sin(time * 3.2f)) * 0.22f;
+        // Seitliches Wippen – Party tanzt kraeftig, sonst nur ein Hauch
+        float sway = (float) Math.sin(time * (party ? 4.5f : 1.6f)) * (party ? 0.9f : 0.12f);
+
+        // Kopf: nickt, schaut sich langsam um; Wackelkopf wackelt extra
+        float wob = bobble ? (float) Math.sin(time * 6f) : 0f;
+        float nod = (float) Math.sin(time * 2.2f + 0.6f) * 0.5f;
+        float look = (float) Math.sin(time * 0.9f) * 0.5f;
+        SkinMesh.part(at(out, sway + look + wob * 0.6f, breath + nod + Math.abs(wob) * -0.3f, 0, 1f, 1f), SkinMesh.HEAD, slim);
+
+        // Koerper – atmet mit
+        SkinMesh.part(at(out, sway, breath, 0, B, B), SkinMesh.BODY, slim);
+
+        // Arme
+        float sw = (float) Math.sin(time * 3f) * 0.25f;
+        if (party) {
+            // Tanzen: Arme nach oben und wedeln
+            float wig = (float) Math.sin(time * 9f) * 0.8f;
+            SkinMesh.part(at(out, sway - 3.0f + wig, -1.4f + breath, -0.6f, B, B), SkinMesh.RIGHT_ARM, slim);
+            SkinMesh.part(at(out, sway + 3.0f + wig, -1.4f + breath, -0.6f, B, B), SkinMesh.LEFT_ARM, slim);
+        } else if (heart) {
+            // Umarmen: Arme leicht nach vorne
+            SkinMesh.part(at(out, -2.6f, 1.2f + sw + breath, -1.0f, B, B), SkinMesh.RIGHT_ARM, slim);
+            SkinMesh.part(at(out, 2.6f, 1.2f - sw + breath, -1.0f, B, B), SkinMesh.LEFT_ARM, slim);
+        } else {
+            SkinMesh.part(at(out, sway - 3.0f, 1.2f + sw + breath, 0, B, B), SkinMesh.RIGHT_ARM, slim);
+            SkinMesh.part(at(out, sway + 3.0f, 1.2f - sw + breath, 0, B, B), SkinMesh.LEFT_ARM, slim);
+        }
+
+        // Beine: kleines Trippeln (abwechselnd vor/zurueck), beim Sitzen ruhig
+        float step = sit ? 0f : (float) Math.sin(time * 5f) * 0.9f;
+        SkinMesh.part(leg(out, -1.2f, sit, step), SkinMesh.RIGHT_LEG, slim);
+        SkinMesh.part(leg(out, 1.2f, sit, -step), SkinMesh.LEFT_LEG, slim);
     }
 
     /** Bein: am Huft-Drehpunkt; sitzend 90° nach vorne (vorne = -z). */
-    private static SkinMesh.Emit leg(SkinMesh.Emit o, float tx, boolean sit) {
+    private static SkinMesh.Emit leg(SkinMesh.Emit o, float tx, boolean sit) { return leg(o, tx, sit, 0f); }
+
+    private static SkinMesh.Emit leg(SkinMesh.Emit o, float tx, boolean sit, float stepZ) {
         float ty = 12 * B;
-        if (!sit) return at(o, tx, ty, 0, B, LEG_Y);
+        if (!sit) return at(o, tx, ty, stepZ, B, LEG_Y);
         return (x, y, z, u, v, nx, ny, nz) -> {
             float sx = x * B, sy = y * LEG_Y, sz = z * B;
             o.vertex(sx + tx / 16f, sz + ty / 16f, -sy, u, v, nx, nz, -ny);
@@ -97,16 +127,22 @@ public final class PlushMesh {
     public static float[] anchor(String pos, String style, float time, boolean sit) {
         float s = size(style);
         float FEET = sit ? FEET_SIT : PlushMesh.FEET;
+        float[] a;
         switch (pos == null ? "" : pos) {
-            case "head": { float k = 0.34f * s; return new float[]{0, -8f - FEET * k, 0, k, 0, 1}; }
-            case "back": { float k = 0.36f * s; return new float[]{0, 1f + 8f * k, 2f + 4f * k, k, 1, 2}; }
-            case "belt": { float k = 0.3f * s; return new float[]{-5.2f, 9f + 8f * k, -0.5f, k, 0, 2}; }
+            case "head": { float k = 0.34f * s; a = new float[]{0, -8f - FEET * k, 0, k, 0, 1}; break; }
+            case "back": { float k = 0.36f * s; a = new float[]{0, 1f + 8f * k, 2f + 4f * k, k, 1, 2}; break; }
+            case "belt": { float k = 0.3f * s; a = new float[]{-5.2f, 9f + 8f * k, -0.5f, k, 0, 2}; break; }
             case "pet": {
                 float k = 0.62f * s;
-                float hop = (float) Math.abs(Math.sin(time * 4)) * 2.2f;
-                return new float[]{15f, 24f - FEET * k - hop, 3f, k, 0, 0};
+                // lebhafteres Huepfen mit kleinem Vor-/Zurueckwippen
+                float hop = (float) Math.abs(Math.sin(time * 4f)) * 2.6f;
+                float driftZ = (float) Math.sin(time * 2f) * 0.6f;
+                a = new float[]{15f, 24f - FEET * k - hop, 3f + driftZ, k, 0, 0}; break;
             }
-            default: { float k = 0.32f * s; return new float[]{-5.6f, -FEET * k, 0.3f, k, 0, 2}; } // Schulter
+            default: { float k = 0.32f * s; a = new float[]{-5.6f, -FEET * k, 0.3f, k, 0, 2}; break; } // Schulter
         }
+        // Engel-Plueschi schwebt sanft (unabhaengig vom Platz)
+        if ("angel".equals(style)) a[1] -= (float) Math.sin(time * 1.6f) * 0.7f + 0.6f;
+        return a;
     }
 }
