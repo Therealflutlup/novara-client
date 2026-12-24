@@ -270,7 +270,7 @@ public final class Emotes {
             }
             case "selfie" -> {
                 float up = out(t / 0.4f);
-                float bob = MathHelper.sin(t * 3.2f) * 0.05f;
+                float bob = (float) Math.sin(t * 3.2f) * 0.05f;
                 mix(m.rightArm, -1.75f * up + bob, -0.55f, 0.18f, k);   // Arm hoch nach vorne (Handy)
                 mix(m.leftArm, -0.55f * up, 0.28f, -0.22f, k);          // linker Arm hoch (Peace)
                 mix(m.head, -0.18f, -0.33f, 0.14f, k);                  // Kopf zum Handy geneigt
