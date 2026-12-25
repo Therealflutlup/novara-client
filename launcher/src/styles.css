@@ -353,7 +353,7 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .home-bg.kb { animation: kenburns 40s ease-in-out infinite alternate; }
 @keyframes kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
 .home-shade { position: absolute; inset: 0; z-index: 0; pointer-events: none; display: none;
-  background: linear-gradient(90deg, rgba(10,10,11,.15) 0%, rgba(10,10,11,0) 40%, rgba(10,10,11,.55) 100%), linear-gradient(0deg, rgba(10,10,11,.7) 0%, rgba(10,10,11,0) 35%); }
+  background: linear-gradient(90deg, rgba(8,8,10,.74) 0%, rgba(8,8,10,.4) 26%, rgba(8,8,10,0) 50%, rgba(8,8,10,.5) 100%), linear-gradient(0deg, rgba(8,8,10,.82) 0%, rgba(8,8,10,.12) 40%, rgba(8,8,10,.34) 100%); }
 .home.photo .home-shade { display: block; }
 .home { isolation: isolate; }
 .home .landscape.hidden { display: none; }
@@ -855,7 +855,16 @@ h2 { font-weight: 600; font-size: 16px; text-transform: none; letter-spacing: 0;
 .htab-pane.hidden { display: none; }
 .home-right .lob-card { background: rgba(20,21,24,.88); }
 .home .bg-btn { top: auto; bottom: 84px; left: 14px; right: auto; }
-.home .home-stage .lob-top h1 { margin-top: 0; }
+.home .home-stage .lob-top h1 { margin-top: 0; text-shadow: 0 2px 8px rgba(0,0,0,.92), 0 1px 0 #000; }
+.home .home-stage .lob-top .muted { color: #e9e9ec; text-shadow: 0 1px 5px rgba(0,0,0,.92); }
+.home .nametag { background: rgba(0,0,0,.62); }
+
+/* Seiten-Ladeanzeige */
+.page.loading { position: relative; }
+.page-spin { position: absolute; inset: 0; display: grid; place-items: center; z-index: 6; pointer-events: none; animation: fadeIn .15s ease; }
+.page-spin::after { content: ""; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--accent); animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.vip-active { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--r); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; font-size: 14px; }
 
 .play.play-local { background: #3a3c42; color: #b9bcc4; box-shadow: none; }
 .play.play-local .shine { display: none; }

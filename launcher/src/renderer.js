@@ -123,14 +123,42 @@ $('#btn-min').onclick = () => api.minimize();
 $('#btn-max').onclick = () => api.maximize();
 $('#btn-close').onclick = () => api.close();
 
+// Seiten-Ladeanzeige: zeigt einen Spinner, solange der Inhalt (meist per Netzwerk) noch nicht da ist.
+const ASYNC_PAGES = new Set(['granit', 'friends', 'leaders', 'shop', 'mods', 'packs', 'cosmetics', 'shots', 'ext', 'donate', 'support', 'partners', 'admin', 'chat']);
+let _psObs = null, _psTimer = null;
+function pageSpinDone() {
+  if (_psObs) { _psObs.disconnect(); _psObs = null; }
+  if (_psTimer) { clearTimeout(_psTimer); _psTimer = null; }
+  $$('.page-spin').forEach((n) => n.remove());
+  $$('.page.loading').forEach((p) => p.classList.remove('loading'));
+}
+function pageSpin(pageEl) {
+  if (!pageEl) return;
+  const sp = document.createElement('div');
+  sp.className = 'page-spin';
+  pageEl.classList.add('loading');
+  pageEl.appendChild(sp);
+  _psObs = new MutationObserver((muts) => {
+    for (const m of muts) {
+      for (const n of m.addedNodes) {
+        if (n.nodeType === 1 && !n.classList.contains('page-spin')) { pageSpinDone(); return; }
+      }
+    }
+  });
+  _psObs.observe(pageEl, { childList: true, subtree: true });
+  _psTimer = setTimeout(pageSpinDone, 4000);
+}
+
 function showPage(name) {
   if (name === 'lobby') { name = 'home'; homeTab('party'); }
+  pageSpinDone();
   $$('.nav').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
   const navBtn = [...$$('.nav')].find((x) => x.dataset.page === name);
   const navSec = navBtn && navBtn.closest('.nav-sec');
   if (navSec && navSec.classList.contains('closed')) { navSecOpen(navSec, true); navSave(); }
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
   moveNavInd();
+  if (ASYNC_PAGES.has(name)) pageSpin($('#page-' + name));
   if (name === 'settings') { stagger('#page-settings .card'); renderDcVerify(); }
   if (name === 'skins') stagger('#page-skins .skin-stage, #page-skins .card');
   if (name === 'mods') renderMods();
@@ -1410,10 +1438,10 @@ function renderGranit() {
   const life = me.vip.lifetime;
   $('#g-vip').innerHTML = `<h2>★ VIP-Pass</h2><p class="muted">${esc(vipText)}</p>
     <ul class="perks"><li>Goldener Name und VIP-Abzeichen</li><li>Alle Nametag-Logos frei + VIP-Logo ✪</li><li>Animiertes VIP-Cape</li><li>+50 % Online-Coins, doppelte Tagesbelohnung</li></ul>
-    <div class="vip-offers">
-      <button class="btn" id="vip-30" ${life ? 'disabled' : ''}>30 Tage · ${fmtNum(me.vip.prices['30d'])} Coins</button>
-      <button class="btn primary" id="vip-life" ${life ? 'disabled' : ''}>Lebenslang · ${fmtNum(me.vip.prices.lifetime)} Coins</button>
-    </div>`;
+    ${life ? '<div class="vip-offers"><span class="vip-active">✓ VIP aktiv – für immer</span></div>' : `<div class="vip-offers">
+      <button class="btn" id="vip-30">30 Tage · ${fmtNum(me.vip.prices['30d'])} Coins</button>
+      <button class="btn primary" id="vip-life">Lebenslang · ${fmtNum(me.vip.prices.lifetime)} Coins</button>
+    </div>`}`;
   const buyVip = (id, label, price) => guard(async () => {
     if (me.coins < price) { toast(`Dir fehlen ${fmtNum(price - me.coins)} Coins`, true); return; }
     if (!await ask(`VIP ${label} für ${fmtNum(price)} Coins kaufen?`)) return;
