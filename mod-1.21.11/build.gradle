@@ -10,11 +10,17 @@ base {
     archivesName = project.archives_base_name
 }
 
+repositories {
+    maven { url = uri('https://maven.dimaskama.net/releases') } // MCEF Modern (Browser-Engine fuer Web-Display)
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Nur zum Kompilieren – zur Laufzeit liefert die separat installierte MCEF-Modern-Mod die Klassen
+    modCompileOnly "net.dimaskama:mcef-modern:0.3.3+mc1.21.11.jcef146.0.10"
 }
 
 processResources {

@@ -142,6 +142,15 @@ public class NovaraClient implements ClientModInitializer {
             return net.minecraft.util.ActionResult.FAIL;
         });
 
+        // Web-Display: Schleichen + Rechtsklick auf Black Concrete öffnet den Browser (nur wenn MCEF installiert ist)
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (!world.isClient() || hand != net.minecraft.util.Hand.MAIN_HAND || !player.isSneaking()) return net.minecraft.util.ActionResult.PASS;
+            if (world.getBlockState(hit.getBlockPos()).getBlock() != net.minecraft.block.Blocks.BLACK_CONCRETE) return net.minecraft.util.ActionResult.PASS;
+            if (!de.flutlup.novara.gui.WebDisplay.available()) return net.minecraft.util.ActionResult.PASS;
+            MinecraftClient.getInstance().setScreen(new de.flutlup.novara.gui.WebDisplayScreen(null, "https://www.google.com/"));
+            return net.minecraft.util.ActionResult.FAIL;
+        });
+
         // ESC-Menü: Knopf zum Granit-Menü
         // Hauptmenue: Knopf zum Granit-Menue
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
