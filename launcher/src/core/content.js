@@ -108,6 +108,20 @@ async function ensure(profile, backendUrl, progress = () => {}, opts = {}) {
         else console.warn('[voice] Simple Voice Chat nicht verfügbar:', e.message);
       }
     }
+    // MCEF Modern – Browser-Engine fuer das Web-Display (Sneak+Rechtsklick auf Black Concrete).
+    // Nur die kleine Mod-Jar; die eigentliche Chromium-Engine laedt MCEF erst beim ersten Oeffnen nach.
+    const MCEF_VERSIONS = ['1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4'];
+    if (MCEF_VERSIONS.includes(profile.version) && !(profile.mods || []).some((m) => m.slug === 'mcef-modern')) {
+      progress('Web-Display (MCEF) wird geprüft …');
+      try {
+        const info = await modrinth.resolveVersion('mcef-modern', profile.version, 'fabric');
+        await download(info.url, path.join(modsDir, info.filename), info.sha1);
+        next.files.__mcef = info.filename;
+      } catch (e) {
+        if (manifest.files.__mcef && fs.existsSync(path.join(modsDir, manifest.files.__mcef))) next.files.__mcef = manifest.files.__mcef;
+        else console.warn('[webdisplay] MCEF Modern nicht verfügbar:', e.message);
+      }
+    }
     // Backend-Adresse fuer die Mod hinterlegen (wird nirgends angezeigt)
     const cfgFile = path.join(dir, 'config', 'novara', 'config.json');
     const cfg = await readJson(cfgFile, {});
