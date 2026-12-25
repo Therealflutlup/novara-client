@@ -147,9 +147,13 @@ public class NovaraClient implements ClientModInitializer {
             if (!world.isClient() || hand != net.minecraft.util.Hand.MAIN_HAND || !player.isSneaking()) return net.minecraft.util.ActionResult.PASS;
             if (world.getBlockState(hit.getBlockPos()).getBlock() != net.minecraft.block.Blocks.BLACK_CONCRETE) return net.minecraft.util.ActionResult.PASS;
             if (!de.flutlup.novara.gui.WebDisplay.available()) return net.minecraft.util.ActionResult.PASS;
-            MinecraftClient.getInstance().setScreen(new de.flutlup.novara.gui.WebDisplayScreen(null, "https://www.google.com/"));
+            de.flutlup.novara.gui.WebScreenManager.get().onUse(world, hit);
             return net.minecraft.util.ActionResult.FAIL;
         });
+
+        // Web-Bildschirme in der Welt zeichnen
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(
+                ctx -> de.flutlup.novara.gui.WebScreenManager.get().renderWorld(ctx));
 
         // ESC-Menü: Knopf zum Granit-Menü
         // Hauptmenue: Knopf zum Granit-Menue
@@ -202,6 +206,7 @@ public class NovaraClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> TpsTracker.reset());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            de.flutlup.novara.gui.WebScreenManager.get().closeAll();
             PetManager.clear();
             de.flutlup.novara.social.WorldShare.onWorldLeft();
             de.flutlup.novara.cosmetics.StandManager.onDisconnect();
@@ -222,6 +227,7 @@ public class NovaraClient implements ClientModInitializer {
         }
         wasFocused = focusedNow;
         if (!started) return;
+        if (mc.world != null) de.flutlup.novara.gui.WebScreenManager.get().tick();
         if (mc.world != null && ++standTicks % 20 == 0) de.flutlup.novara.cosmetics.StandManager.tick();
         de.flutlup.novara.util.CombatTracker.tick();
         de.flutlup.novara.social.Platform.tick();
