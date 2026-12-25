@@ -150,10 +150,7 @@ public class NovaraClient implements ClientModInitializer {
             de.flutlup.novara.gui.WebScreenManager.get().onUse(world, hit);
             return net.minecraft.util.ActionResult.FAIL;
         });
-
-        // Web-Bildschirme in der Welt zeichnen
-        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(
-                ctx -> de.flutlup.novara.gui.WebScreenManager.get().renderWorld(ctx));
+        // Das In-Welt-Zeichnen der Web-Bildschirme uebernimmt WorldRendererMixin.
 
         // ESC-Menü: Knopf zum Granit-Menü
         // Hauptmenue: Knopf zum Granit-Menue

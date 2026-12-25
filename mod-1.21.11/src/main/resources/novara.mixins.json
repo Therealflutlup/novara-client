@@ -25,7 +25,8 @@
     "ScoreboardMixin",
     "ArmorStandRendererMixin",
     "ArmorStandModelMixin",
-    "ArmorStandStateMixin"
+    "ArmorStandStateMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

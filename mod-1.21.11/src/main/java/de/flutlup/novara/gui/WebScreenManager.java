@@ -1,7 +1,7 @@
 package de.flutlup.novara.gui;
 
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
@@ -62,11 +62,14 @@ public final class WebScreenManager {
     }
 
     // Rendert jeden fertigen Bildschirm als Quad auf seine Panel-Flaeche.
-    public void renderWorld(WorldRenderContext ctx) {
+    // Aufgerufen aus dem WorldRenderer-Mixin am Ende des Welt-Renderings.
+    public void renderWorld() {
         if (screens.isEmpty()) return;
-        VertexConsumerProvider consumers = ctx.consumers();
-        if (consumers == null) return;
-        Vec3d cam = ctx.camera().getPos();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Camera camera = mc.gameRenderer.getCamera();
+        if (camera == null) return;
+        VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+        Vec3d cam = camera.getPos();
         MatrixStack ms = new MatrixStack();
         ms.translate(-cam.x, -cam.y, -cam.z);
         MatrixStack.Entry e = ms.peek();
@@ -82,7 +85,7 @@ public final class WebScreenManager {
             put(vc, e, c[2], 1f, 1f);
             put(vc, e, c[3], 1f, 0f);
         }
-        if (consumers instanceof VertexConsumerProvider.Immediate imm) imm.draw();
+        consumers.draw();
     }
 
     private static void put(VertexConsumer vc, MatrixStack.Entry e, Vec3d p, float u, float v) {
