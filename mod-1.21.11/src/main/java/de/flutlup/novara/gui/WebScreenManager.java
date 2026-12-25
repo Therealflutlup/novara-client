@@ -1,7 +1,6 @@
 package de.flutlup.novara.gui;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
@@ -66,10 +65,10 @@ public final class WebScreenManager {
     public void renderWorld() {
         if (screens.isEmpty()) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        Camera camera = mc.gameRenderer.getCamera();
-        if (camera == null) return;
+        if (mc.player == null) return;
         VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
-        Vec3d cam = camera.getPos();
+        // Kamerabezug ueber die Augenposition des Spielers (in Egoperspektive deckungsgleich mit der Kamera).
+        Vec3d cam = mc.player.getEyePos();
         MatrixStack ms = new MatrixStack();
         ms.translate(-cam.x, -cam.y, -cam.z);
         MatrixStack.Entry e = ms.peek();
