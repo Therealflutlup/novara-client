@@ -13,6 +13,7 @@ public final class Tags {
     public record Part(String text, int color, boolean bold) {}
 
     public static final int ROLE_OWNER = 0xFFFF5555, ROLE_ADMIN = 0xFFFF5555, ROLE_MOD = 0xFF55AAFF, ROLE_SUPPORTER = 0xFF55FF7F;
+    public static final int ROLE_DEV = 0xFFB267FF;
     public static final int VIP_NAME = 0xFFFFC94A, ICON = 0xFFFFAA00;
 
     /** Teile vor dem Namen; leer, wenn der Spieler kein Granit nutzt. */
@@ -40,6 +41,7 @@ public final class Tags {
         return switch (role) {
             case "owner" -> ROLE_OWNER;
             case "admin" -> ROLE_ADMIN;
+            case "dev" -> ROLE_DEV;
             case "mod" -> ROLE_MOD;
             default -> ROLE_SUPPORTER;
         };

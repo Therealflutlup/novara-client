@@ -64,6 +64,7 @@ public final class ModuleManager {
         add(new LowFireModule());
         add(new LowHealthModule());
         add(new BackgroundFpsModule());
+        add(new de.flutlup.novara.module.impl.FpsBoostModule());
         add(new HitSoundModule());
         add(new DurabilityAlertModule());
         add(new de.flutlup.novara.module.impl.DeathCoordsModule());
