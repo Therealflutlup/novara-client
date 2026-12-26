@@ -1649,7 +1649,7 @@ function renderDiscord() {
 $('#set-discordRpc').addEventListener('change', async () => { await saveSettingsFromForm(); api.discord.presence(); });
 
 // Discord-Server: /verify-Code eingeben -> Rollen werden verknuepft
-const DC_ROLE = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter', vip: 'VIP', creator: 'Creator' };
+const DC_ROLE = { owner: 'Inhaber', admin: 'Admin', dev: 'Dev', mod: 'Moderator', supporter: 'Supporter', vip: 'VIP', creator: 'Creator' };
 async function renderDcVerify() {
   const box = $('#dc-verify');
   if (!box) return;
@@ -1921,7 +1921,7 @@ $('#shots-folder').onclick = () => api.shots.folder();
 
 // ---------------- Team ----------------
 let teamTab = 'players', teamUsers = [], teamMe = null, teamSel = null, teamMods = [], xmEditing = null;
-const ROLE_LABEL = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderator', supporter: 'Supporter' };
+const ROLE_LABEL = { owner: 'Inhaber', admin: 'Admin', dev: 'Dev', mod: 'Moderator', supporter: 'Supporter' };
 
 /** Team-Bereich zeigen, wenn das Granit-Konto eine Rolle hat oder ein gueltiger Admin-Schluessel eingetragen ist. */
 function isTeamMember() { return !!(granitData && granitData.me && granitData.me.role); }
@@ -1991,7 +1991,7 @@ function renderTeamDetail() {
   const u = teamUsers.find((x) => x.uuid === teamSel);
   const box = $('#tm-detail');
   if (!u) { box.innerHTML = '<p class="muted">Wähle links einen Spieler aus.</p>'; return; }
-  const roles = [['none', 'Keine Rolle'], ['supporter', 'Supporter'], ['mod', 'Moderator'], ['admin', 'Admin']];
+  const roles = [['none', 'Keine Rolle'], ['supporter', 'Supporter'], ['mod', 'Moderator'], ['dev', 'Dev'], ['admin', 'Admin']];
   const isOwner = u.role === 'owner';
   box.innerHTML = `
     <h2><img src="https://mc-heads.net/avatar/${esc(u.uuid)}/36" alt="">${esc(u.name)}</h2>
@@ -2698,7 +2698,7 @@ $('#ss-remove').onclick = () => guard(async () => {
 
 // ---------------- Chat (Freunde + globaler Granit-Chat) ----------------
 const chat = { convs: [], sel: 'global', msgs: {}, seq: 0, unread: {}, timer: null, busy: false, muted: null };
-const ROLE_SHORT = { owner: 'Inhaber', admin: 'Admin', mod: 'Mod', supporter: 'Support' };
+const ROLE_SHORT = { owner: 'Inhaber', admin: 'Admin', dev: 'Dev', mod: 'Mod', supporter: 'Support' };
 function chatTime(t) {
   const d = new Date(t), now = new Date();
   const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });

@@ -441,6 +441,7 @@ details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; mar
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .role-tag.r-owner { background: #3a2a12; color: #ffcf6b; }
 .role-tag.r-admin { background: #3a1616; color: #ff8a8a; }
+.role-tag.r-dev { background: #241a3a; color: #c9a6ff; }
 .role-tag.r-mod { background: #152a3a; color: #7cc4ff; }
 .role-tag.r-supporter { background: #17321f; color: #7ee2a0; }
 .more-versions { display: grid; grid-template-columns: 1fr 200px auto; gap: 14px; align-items: center; margin-bottom: 16px; }
