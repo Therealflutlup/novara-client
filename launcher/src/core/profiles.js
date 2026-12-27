@@ -7,7 +7,7 @@ const { readJson, writeJson } = require('./http');
 
 const NOVARA_VERSION = '1.21.4';
 /** Versionen, fuer die es den Granit Client gibt. */
-const NOVARA_VERSIONS = ['1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.3'];
+const NOVARA_VERSIONS = ['1.21.4', '1.21.5', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.3'];
 
 /** Performance-Mods, die Novara-Profile automatisch bekommen (Modrinth-Slugs). */
 const PERFORMANCE_MODS = ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'modmenu'];
