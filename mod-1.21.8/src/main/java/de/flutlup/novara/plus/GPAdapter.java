@@ -25,7 +25,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
-/** GPWorld fuer Minecraft 1.21.11 (Yarn). */
+/** GPWorld fuer Minecraft 1.21.4 (Yarn). */
 public final class GPAdapter implements GPWorld {
     public static final GPAdapter I = new GPAdapter();
     private final MinecraftClient mc = MinecraftClient.getInstance();
@@ -175,7 +175,7 @@ public final class GPAdapter implements GPWorld {
     }
 
     public float fov() { return mc.options.getFov().getValue(); }
-    public boolean keyDown(int k) { return InputUtil.isKeyPressed(mc.getWindow(), k); }
+    public boolean keyDown(int k) { return InputUtil.isKeyPressed(mc.getWindow().getHandle(), k); }
     public void say(String text) { if (mc.player != null) mc.player.sendMessage(Text.literal("§6[Granit+] §f" + text), false); }
     private boolean prevCull = true;
     public void setCulling(boolean on) {

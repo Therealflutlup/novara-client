@@ -56,14 +56,14 @@ public class ClickGuiScreen extends Screen {
         Anim.frame();
         float e = Theme.openEase(openedAt);
         var m = ctx.getMatrices();
-        m.push();
-        m.translate(width / 2f, height / 2f + (1 - e) * 14f, 0);
-        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e, 1f);
-        m.translate(-width / 2f, -height / 2f, 0);
+        m.pushMatrix();
+        m.translate(width / 2f, height / 2f + (1 - e) * 14f);
+        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e);
+        m.translate(-width / 2f, -height / 2f);
         try {
             renderPanel(ctx, mouseX, mouseY, delta);
         } finally {
-            m.pop();
+            m.popMatrix();
         }
     }
 
@@ -380,7 +380,8 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+        double mx = click.x(), my = click.y(); int button = click.button();
         searchFocus = false;
         for (int i = regions.size() - 1; i >= 0; i--) {
             Region r = regions.get(i);
@@ -391,21 +392,23 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    public boolean mouseDragged(net.minecraft.client.gui.Click click, double dx, double dy) {
+        double mx = click.x(), my = click.y(); int button = click.button();
         if (dragging != null) { dragging.setFromPercent((mx - dragX) / dragW); return true; }
         if (draggingColor != null) { draggingColor.setHue((float) ((mx - dragX) / dragW)); return true; }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return super.mouseDragged(click, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    public boolean mouseReleased(net.minecraft.client.gui.Click click) {
+        double mx = click.x(), my = click.y(); int button = click.button();
         dragging = null;
         draggingColor = null;
-        return super.mouseReleased(mx, my, button);
+        return super.mouseReleased(click);
     }
 
     @Override
@@ -415,7 +418,8 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        int keyCode = input.key(), scanCode = input.scancode(), modifiers = input.modifiers();
         if (listening != null) {
             if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) listening.setKey(-1);
             else listening.setKey(keyCode);
@@ -432,13 +436,13 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (keyCode == 70 && (modifiers & 2) != 0) { searchFocus = true; return true; } // Strg+F
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
-    public boolean charTyped(char chr, int mods) {
+    public boolean charTyped(net.minecraft.client.input.CharInput event) {
         if (listening != null) return true;
-        String c = String.valueOf(chr);
+        String c = event.asString();
         if (c.isEmpty() || Character.isISOControl(c.charAt(0))) return false;
         if (!searchFocus && c.equals(" ")) return false;
         if (query.length() < 32) { query += c; searchFocus = true; scrollTarget = 0; }

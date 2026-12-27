@@ -55,14 +55,14 @@ public class CosmeticsScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
         float e = Theme.openEase(openedAt);
         var m = ctx.getMatrices();
-        m.push();
-        m.translate(width / 2f, height / 2f + (1 - e) * 14f, 0);
-        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e, 1f);
-        m.translate(-width / 2f, -height / 2f, 0);
+        m.pushMatrix();
+        m.translate(width / 2f, height / 2f + (1 - e) * 14f);
+        m.scale(0.94f + 0.06f * e, 0.94f + 0.06f * e);
+        m.translate(-width / 2f, -height / 2f);
         try {
             renderPanel(ctx, mouseX, mouseY, delta);
         } finally {
-            m.pop();
+            m.popMatrix();
         }
     }
 
@@ -141,12 +141,12 @@ public class CosmeticsScreen extends Screen {
             boolean sel = id.equals(own);
             boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
             Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF3A2A1F : hover ? Theme.CARD_HOVER : Theme.CARD);
-            if (sel) ctx.drawBorder(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
+            if (sel) ctx.drawStrokedRectangle(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
 
             if (slot.equals("cape") && !id.isEmpty()) {
                 Identifier tex = CosmeticsManager.getCapeTexture(id);
                 if (tex != null) {
-                    ctx.drawTexture(RenderLayer::getGuiTextured, tex, cx + 22, cy + 8, 1f, 1f, 30, 48, 10, 16, 64, 32);
+                    ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, tex, cx + 22, cy + 8, 1f, 1f, 30, 48, 10, 16, 64, 32);
                 } else {
                     ctx.drawText(textRenderer, "lädt…", cx + 22, cy + 30, Theme.MUTED, false);
                 }
@@ -154,7 +154,7 @@ public class CosmeticsScreen extends Screen {
                 Identifier icon = iconFor(slot, id);
                 if (icon != null) {
                     int sz = 40, ix = cx + (cardW - sz) / 2, iy = cy + 4 - (hover ? 2 : 0);
-                    ctx.drawTexture(RenderLayer::getGuiTextured, icon, ix, iy, 0f, 0f, sz, sz, 64, 64, 64, 64);
+                    ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, icon, ix, iy, 0f, 0f, sz, sz, 64, 64, 64, 64);
                 } else {
                     int ic = ICON_COLORS[tab];
                     ctx.fill(cx + cardW / 2 - 10, cy + 8, cx + cardW / 2 + 10, cy + 28, ic);
@@ -174,7 +174,8 @@ public class CosmeticsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+        double mx = click.x(), my = click.y(); int button = click.button();
         for (int i = boxes.size() - 1; i >= 0; i--) {
             int[] b = boxes.get(i);
             if (b[3] <= 0 || !Theme.inside(mx, my, b[0], b[1], b[2], b[3])) continue;
@@ -184,7 +185,7 @@ public class CosmeticsScreen extends Screen {
             else if (a.startsWith("sel:")) CosmeticsManager.select(SLOTS[tab], a.substring(4));
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override

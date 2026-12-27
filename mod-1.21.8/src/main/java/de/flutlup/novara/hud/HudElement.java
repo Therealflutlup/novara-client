@@ -46,16 +46,16 @@ public abstract class HudElement extends Module {
     }
 
     public void renderAt(DrawContext ctx, boolean editor) {
-        MatrixStack m = ctx.getMatrices();
-        m.push();
-        m.translate(getX(ctx), getY(ctx), 0);
+        var m = ctx.getMatrices();
+        m.pushMatrix();
+        m.translate(getX(ctx), getY(ctx));
         float s = scale.getFloat();
-        m.scale(s, s, 1f);
+        m.scale(s, s);
         try {
             draw(ctx, editor);
         } catch (Exception ignored) {
         }
-        m.pop();
+        m.popMatrix();
     }
 
     // ---- Hilfsfunktionen ----

@@ -41,7 +41,7 @@ public class DiscordStatusModule extends Module {
             details = "Spielt auf " + srv; small = "server"; smallText = srv;
         }
         if (!details.equals(where)) { where = details; since = System.currentTimeMillis() / 1000; }
-        String state = "Minecraft " + SharedConstants.getGameVersion().getName() + " • Granit Client";
+        String state = "Minecraft " + SharedConstants.getGameVersion().name() + " • Granit Client";
         if (mc.world != null && showDimension.isOn()) {
             String dim = mc.world.getRegistryKey().getValue().getPath();
             if (dim.equals("the_nether")) state = "Im Nether • Granit Client";

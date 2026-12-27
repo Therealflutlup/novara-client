@@ -48,9 +48,9 @@ public class MusicHud extends HudElement {
             String tt = (has && !MediaLink.playing ? "❚❚ " : "") + MediaLink.time(pos) + (dur > 0 ? " / " + MediaLink.time(dur) : "");
             int tw = mc.textRenderer.getWidth(tt);
             var m = ctx.getMatrices();
-            m.push(); m.translate(left + bw - tw * 0.7f, 22.5f, 0); m.scale(0.7f, 0.7f, 1f);
+            m.pushMatrix(); m.translate(left + bw - tw * 0.7f, 22.5f); m.scale(0.7f, 0.7f);
             ctx.drawText(mc.textRenderer, tt, 0, 0, 0xFFCCCCCC, false);
-            m.pop();
+            m.popMatrix();
         }
     }
 
@@ -73,6 +73,6 @@ public class MusicHud extends HudElement {
     }
 
     private void drawCover(DrawContext ctx, Object t, int x, int y, int s) {
-        ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, (net.minecraft.util.Identifier) t, x, y, 0f, 0f, s, s, s, s, s, s);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, (net.minecraft.util.Identifier) t, x, y, 0f, 0f, s, s, s, s, s, s);
     }
 }

@@ -58,7 +58,7 @@ public class EmoteShopScreen extends GranitScreen {
             boolean conf = e.id().equals(confirm);
             Theme.roundRect(ctx, x, y - (hover ? 1 : 0), cardW, cardH, hover ? Theme.CARD_HOVER : Theme.CARD);
             if (e.owned()) ctx.fill(x, y + cardH - 2, x + cardW, y + cardH, Theme.ACCENT);
-            ctx.drawTexture(RenderLayer::getGuiTextured, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 128, 128, 128, 128);
+            ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 128, 128, 128, 128);
             String n = e.name();
             ctx.drawText(textRenderer, n, x + (cardW - textRenderer.getWidth(n)) / 2, y + 43, Theme.TEXT, false);
             String sub = e.owned() ? "▶ Abspielen" : conf ? "Kaufen?" : e.price() == 0 ? "Gratis" : e.price() + " Coins";

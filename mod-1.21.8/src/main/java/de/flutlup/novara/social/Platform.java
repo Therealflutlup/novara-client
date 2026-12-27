@@ -37,7 +37,7 @@ public final class Platform {
             if (m.world == null && !m.isIntegratedServerRunning()) { connect(address); return; }
             pendingJoin = address;
             pendingSince = System.currentTimeMillis();
-            if (m.world != null) m.disconnect(new TitleScreen());
+            if (m.world != null) m.disconnect(new TitleScreen(), false);
         });
     }
 
@@ -66,7 +66,7 @@ public final class Platform {
         return s == null ? "Welt" : s.getSaveProperties().getLevelName();
     }
 
-    public static String mcVersion() { return net.minecraft.SharedConstants.getGameVersion().getName(); }
+    public static String mcVersion() { return net.minecraft.SharedConstants.getGameVersion().name(); }
 
     /** Welt im LAN oeffnen; liefert den Port oder -1. */
     public static int openWorldToLan() {

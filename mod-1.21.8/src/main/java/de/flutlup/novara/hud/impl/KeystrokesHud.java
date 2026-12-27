@@ -47,11 +47,11 @@ public class KeystrokesHud extends HudElement {
             ctx.drawText(mc.textRenderer, label, x + (w - mc.textRenderer.getWidth(label)) / 2, y + (h - 8) / 2, tc, true);
         } else {
             ctx.drawText(mc.textRenderer, label, x + (w - mc.textRenderer.getWidth(label)) / 2, y + 2, tc, true);
-            ctx.getMatrices().push();
-            ctx.getMatrices().translate(x + w / 2f, y + 12, 0);
-            ctx.getMatrices().scale(0.6f, 0.6f, 1f);
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(x + w / 2f, y + 12);
+            ctx.getMatrices().scale(0.6f, 0.6f);
             ctx.drawText(mc.textRenderer, sub, -mc.textRenderer.getWidth(sub) / 2, 0, tc, true);
-            ctx.getMatrices().pop();
+            ctx.getMatrices().popMatrix();
         }
     }
 }

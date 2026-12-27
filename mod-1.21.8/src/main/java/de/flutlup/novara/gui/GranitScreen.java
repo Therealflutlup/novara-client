@@ -41,10 +41,10 @@ public abstract class GranitScreen extends Screen {
         float e = Theme.openEase(openedAt);
         int a = (int) (e * 255);
         var pose = ctx.getMatrices();
-        pose.push();
-        pose.translate(width / 2f, height / 2f + (1 - e) * 10f, 0);
-        pose.scale(0.95f + 0.05f * e, 0.95f + 0.05f * e, 1f);
-        pose.translate(-width / 2f, -height / 2f, 0);
+        pose.pushMatrix();
+        pose.translate(width / 2f, height / 2f + (1 - e) * 10f);
+        pose.scale(0.95f + 0.05f * e, 0.95f + 0.05f * e);
+        pose.translate(-width / 2f, -height / 2f);
         ctx.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, ((int) (a * 0.4f) << 24));
         ctx.fill(px, py, px + pw, py + ph, Theme.BG);
         Theme.gradientH(ctx, px, py, pw, 2, Theme.ACCENT, Theme.ACCENT_2);
@@ -57,7 +57,7 @@ public abstract class GranitScreen extends Screen {
             ctx.fill(mx, my, mx + 2, my + 16, messageError ? 0xFFE5484D : Theme.ACCENT);
             ctx.drawText(textRenderer, message, mx + 9, my + 4, Theme.TEXT, false);
         }
-        pose.pop();
+        pose.popMatrix();
     }
 
     /** Ohne Fenster-Rahmen und ohne Abdunkeln (z. B. Handy-Menü). */
@@ -97,18 +97,18 @@ public abstract class GranitScreen extends Screen {
 
     protected void image(DrawContext ctx, String path, int x, int y, int size) {
         int t = path.startsWith("textures/emotes/") ? 128 : 64;
-        ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, net.minecraft.util.Identifier.of("novara", path), x, y, 0f, 0f, size, size, t, t, t, t);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, net.minecraft.util.Identifier.of("novara", path), x, y, 0f, 0f, size, size, t, t, t, t);
     }
 
     /** Foto/Clip-Bild gestreckt in das Rechteck zeichnen. */
     protected void mediaTex(DrawContext ctx, MediaTex.Tex t, int x, int y, int w, int h) {
-        ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, t.id(), x, y, 0f, 0f, w, h, t.w(), t.h(), t.w(), t.h());
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0f, 0f, w, h, t.w(), t.h(), t.w(), t.h());
     }
 
     protected void capeImage(DrawContext ctx, String capeId, int x, int y, int w, int h) {
         net.minecraft.util.Identifier t = de.flutlup.novara.cosmetics.CosmeticsManager.getCapeTexture(capeId);
         if (t == null) { rect(ctx, x, y, x + w, y + h, 0xFF2A2B30); return; }
-        ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, t, x, y, 1f, 1f, w, h, 10, 16, 64, 32);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, t, x, y, 1f, 1f, w, h, 10, 16, 64, 32);
     }
 
     protected void open(Screen next) { client.setScreen(next); }
@@ -116,9 +116,10 @@ public abstract class GranitScreen extends Screen {
     protected String playerName() { return client.getSession().getUsername(); }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if ((keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && onEnter()) return true;
-        return super.keyPressed(keyCode, scanCode, modifiers);
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        int k = input.key();
+        if ((k == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || k == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && onEnter()) return true;
+        return super.keyPressed(input);
     }
 
     /** Text kuerzen, damit er in die Breite passt. */
@@ -191,9 +192,10 @@ public abstract class GranitScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
         if (overlayClick()) return true;
-        if (super.mouseClicked(mx, my, button)) return true;
+        double mx = click.x(), my = click.y(); int button = click.button();
+        if (super.mouseClicked(click, doubled)) return true;
         for (int i = regions.size() - 1; i >= 0; i--) {
             Region r = regions.get(i);
             if (Theme.inside(mx, my, r.x(), r.y(), r.w(), r.h())) { r.run().run(); return true; }

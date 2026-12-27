@@ -36,7 +36,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
         for (int i = 0; i < parts.length; i++) {
             final int part = i;
             m.push();
-            parts[i].rotate(m);
+            parts[i].applyTransform(m);
             { VertexConsumer vc = q.getBuffer(rt); MatrixStack.Entry entry = m.peek(); SkinMesh.part(emit(vc, entry, light), part, s.slim); }
             m.pop();
         }
@@ -44,7 +44,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
             Identifier cape = CosmeticsManager.getCapeTexture(s.cape);
             if (cape != null) {
                 m.push();
-                model.body.rotate(m);
+                model.body.applyTransform(m);
                 m.translate(0, 0, 2f / 16f);
                 m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(8f));
                 m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f));
@@ -56,7 +56,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
         List<CosmeticRegistry.Box> hat = s.hat == null ? null : CosmeticRegistry.HATS.get(s.hat);
         if (hat != null) {
             m.push();
-            model.head.rotate(m);
+            model.head.applyTransform(m);
             { VertexConsumer vc = q.getBuffer(white); MatrixStack.Entry entry = m.peek(); { for (CosmeticRegistry.Box b : hat) CosmeticFeatureRenderer.box(vc, m, b, light, -1); }; }
             m.pop();
         }
@@ -67,7 +67,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
             for (int side = -1; side <= 1; side += 2) {
                 final int sd = side;
                 m.push();
-                model.body.rotate(m);
+                model.body.applyTransform(m);
                 m.translate(side * 1.5f / 16f, 2.5f / 16f, 2.6f / 16f);
                 m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -flap));
                 m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 12f));
