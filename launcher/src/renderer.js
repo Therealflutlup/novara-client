@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const api = window.novara;
 
-let state = { settings: {}, profiles: { profiles: [], selected: null }, account: null, novaraVersion: '1.21.4', novaraVersions: ['1.21.4', '1.21.11', '26.3'], running: false };
+let state = { settings: {}, profiles: { profiles: [], selected: null }, account: null, novaraVersion: '1.21.4', novaraVersions: ['1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.3'], running: false };
 let overview = null;
 let versionList = [];
 
