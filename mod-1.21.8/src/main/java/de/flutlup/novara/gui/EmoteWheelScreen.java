@@ -99,7 +99,7 @@ public class EmoteWheelScreen extends Screen {
         // Taste losgelassen -> Emote abspielen
         long win = client.getWindow().getHandle();
         int key = InputUtil.fromTranslationKey(NovaraClient.emoteKey.getBoundKeyTranslationKey()).getCode();
-        if (key > 0 && !InputUtil.isKeyPressed(client.getWindow(), key)) pick();
+        if (key > 0 && !InputUtil.isKeyPressed(client.getWindow().getHandle(), key)) pick();
     }
 
     @Override

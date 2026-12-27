@@ -141,7 +141,7 @@ public class CosmeticsScreen extends Screen {
             boolean sel = id.equals(own);
             boolean hover = Theme.inside(mouseX, mouseY, cx, cy, cardW, cardH) && mouseY >= top && mouseY < bottom;
             Theme.roundRect(ctx, cx, cy, cardW, cardH, sel ? 0xFF3A2A1F : hover ? Theme.CARD_HOVER : Theme.CARD);
-            if (sel) ctx.drawStrokedRectangle(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
+            if (sel) ctx.drawBorder(cx, cy, cardW, cardH, ((int) (120 + 135 * Theme.pulse(0.8f)) << 24) | (Theme.ACCENT & 0xFFFFFF));
 
             if (slot.equals("cape") && !id.isEmpty()) {
                 Identifier tex = CosmeticsManager.getCapeTexture(id);
