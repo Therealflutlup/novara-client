@@ -33,7 +33,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
         if (skin == null) skin = DefaultSkinHelper.getTexture();
         ArmorStandArmorEntityModel model = getContextModel();
         ModelPart[] parts = {model.head, model.body, model.leftArm, model.rightArm, model.leftLeg, model.rightLeg};
-        RenderLayer rt = RenderLayers.entityTranslucent(skin);
+        RenderLayer rt = RenderLayer.getEntityTranslucent(skin);
         for (int i = 0; i < parts.length; i++) {
             final int part = i;
             m.push();
@@ -49,11 +49,11 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
                 m.translate(0, 0, 2f / 16f);
                 m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(8f));
                 m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f));
-                q.submitCustom(m, RenderLayers.entityTranslucent(cape), (entry, vc) -> SkinMesh.cape(emit(vc, entry, light)));
+                q.submitCustom(m, RenderLayer.getEntityTranslucent(cape), (entry, vc) -> SkinMesh.cape(emit(vc, entry, light)));
                 m.pop();
             }
         }
-        RenderLayer white = RenderLayers.entityTranslucent(CosmeticFeatureRenderer.WHITE);
+        RenderLayer white = RenderLayer.getEntityTranslucent(CosmeticFeatureRenderer.WHITE);
         List<CosmeticRegistry.Box> hat = s.hat == null ? null : CosmeticRegistry.HATS.get(s.hat);
         if (hat != null) {
             m.push();
@@ -88,7 +88,7 @@ public class StandLayer extends FeatureRenderer<ArmorStandEntityRenderState, Arm
         m.translate(-8f, s.modelY, -8f);
         for (int t = 0; t < md.textures().length; t++) {
             final int ti = t;
-            q.submitCustom(m, RenderLayers.entityTranslucent(md.textures()[t]), (entry, vc) -> ModelManager.draw(md, ti, emit(vc, entry, light)));
+            q.submitCustom(m, RenderLayer.getEntityTranslucent(md.textures()[t]), (entry, vc) -> ModelManager.draw(md, ti, emit(vc, entry, light)));
         }
         m.pop();
     }

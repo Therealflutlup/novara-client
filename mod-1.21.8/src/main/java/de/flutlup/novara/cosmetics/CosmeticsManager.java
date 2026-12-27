@@ -82,7 +82,7 @@ public final class CosmeticsManager {
             if (id == null) throw new RuntimeException("Kein Microsoft-Konto angemeldet");
             try {
                 // Gleicher Vorgang wie beim Betreten eines Servers: beweist dem Backend, dass das Konto echt ist.
-                mc.getSessionService().joinServer(id, session.getAccessToken(), serverId);
+                mc.getApiServices().sessionService().joinServer(id, session.getAccessToken(), serverId);
             } catch (Exception e) {
                 throw new RuntimeException("Mojang-Anmeldung fehlgeschlagen: " + e.getMessage());
             }
@@ -218,7 +218,7 @@ public final class CosmeticsManager {
         long now = System.currentTimeMillis();
         JsonArray uuids = new JsonArray();
         for (PlayerListEntry e : mc.getNetworkHandler().getPlayerList()) {
-            UUID id = e.getProfile().getId();
+            UUID id = e.getProfile().id();
             UserInfo info = USERS.get(id);
             if (info == null || now - info.fetchedAt() > 60_000) uuids.add(id.toString());
             if (uuids.size() >= 200) break;
@@ -304,7 +304,7 @@ public final class CosmeticsManager {
     /** Hoehere Bilder (64x32 * n) werden als Animation mit n Bildern behandelt. */
     public static Identifier registerImage(String path, NativeImage img) {
         Identifier tex = Identifier.of("novara", path);
-        mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(img));
+        mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(() -> "granit_model", img));
         return tex;
     }
 
@@ -313,7 +313,7 @@ public final class CosmeticsManager {
         int count = Math.max(1, img.getHeight() / frameH);
         if (count == 1) {
             Identifier tex = Identifier.of("novara", "capes/" + capeId);
-            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(img));
+            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(() -> "granit_cape", img));
             TEXTURES.put(capeId, new Identifier[]{tex});
             return;
         }
@@ -324,7 +324,7 @@ public final class CosmeticsManager {
                 for (int x = 0; x < w; x++) frame.setColorArgb(x, y, img.getColorArgb(x, f * frameH + y));
             }
             Identifier tex = Identifier.of("novara", "capes/" + capeId + "/" + f);
-            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(frame));
+            mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(() -> "granit_cape", frame));
             frames[f] = tex;
         }
         img.close();
@@ -354,7 +354,7 @@ public final class CosmeticsManager {
                         img.close();
                     }
                     Identifier tex = Identifier.of("novara", "stand_skins/" + key);
-                    mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(full));
+                    mc.getTextureManager().registerTexture(tex, new NativeImageBackedTexture(() -> "granit_skin", full));
                     SKINS.put(key, tex);
                 });
             } catch (Exception e) {

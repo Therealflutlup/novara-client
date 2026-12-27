@@ -52,8 +52,9 @@ public final class MediaTex {
     /** Aktuelles Spielbild abgreifen, auf maxW verkleinert. Callback kommt im Render-Thread. */
     public static void grab(int maxW, Consumer<Media.Img> done) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        NativeImage ni = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer());
-        try { done.accept(sample(ni, maxW)); } finally { ni.close(); }
+        ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), ni -> {
+            try { done.accept(sample(ni, maxW)); } finally { ni.close(); }
+        });
     }
 
     private static Media.Img sample(NativeImage ni, int maxW) {

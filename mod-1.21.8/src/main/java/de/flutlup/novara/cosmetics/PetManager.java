@@ -210,7 +210,7 @@ public final class PetManager {
             double lx = owner.getX() - pet.getX(), lz = owner.getZ() - pet.getZ();
             yaw = (float) (MathHelper.atan2(lz, lx) * 180.0 / Math.PI) - 90f;
         }
-        pet.updateTrackedPositionAndAngles(nx, ny, nz, yaw, 0, 3);
+        pet.updateTrackedPositionAndAngles(new net.minecraft.util.math.Vec3d(nx, ny, nz), yaw, 0);
         pet.updateTrackedHeadRotation(yaw, 3);
         // Hund, Katze und Papagei setzen sich hin, wenn du lange stillstehst
         if (pet instanceof net.minecraft.entity.passive.TameableEntity tame) {
@@ -250,16 +250,16 @@ public final class PetManager {
                     double fa = RANDOM.nextDouble() * Math.PI * 2;
                     double fe = (RANDOM.nextDouble() - 0.5) * Math.PI;
                     double fs = 0.12 + RANDOM.nextDouble() * 0.22;
-                    mc.world.addParticle(net.minecraft.particle.ParticleTypes.FIREWORK, bx, by, bz,
+                    mc.world.addParticleClient(net.minecraft.particle.ParticleTypes.FIREWORK, bx, by, bz,
                             Math.cos(fa) * Math.cos(fe) * fs, Math.sin(fe) * fs, Math.sin(fa) * Math.cos(fe) * fs);
                 }
             }
             // Spur: nur beim Laufen, an den Fuessen
             CosmeticRegistry.Aura trail = info.trail() == null ? null : CosmeticRegistry.TRAILS.get(info.trail());
             if (trail != null && tick % trail.every() == 0) {
-                double mx = player.getX() - player.prevX, mz = player.getZ() - player.prevZ;
+                double mx = player.getX() - player.lastX, mz = player.getZ() - player.lastZ;
                 if (mx * mx + mz * mz > 0.0016) {
-                    mc.world.addParticle(trail.particle(),
+                    mc.world.addParticleClient(trail.particle(),
                             player.getX() - mx * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
                             player.getY() + 0.1,
                             player.getZ() - mz * 2 + (RANDOM.nextDouble() - 0.5) * 0.3,
@@ -271,7 +271,7 @@ public final class PetManager {
             if (aura == null || tick % aura.every() != 0) continue;
             double a = RANDOM.nextDouble() * Math.PI * 2;
             double r = 0.6 + RANDOM.nextDouble() * 0.3;
-            mc.world.addParticle(aura.particle(),
+            mc.world.addParticleClient(aura.particle(),
                     player.getX() + Math.cos(a) * r,
                     player.getY() + 0.2 + RANDOM.nextDouble() * 1.8,
                     player.getZ() + Math.sin(a) * r,

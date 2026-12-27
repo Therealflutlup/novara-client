@@ -35,7 +35,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         if (textureReady) return;
         NativeImage img = new NativeImage(4, 4, true);
         for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) img.setColorArgb(x, y, 0xFFFFFFFF);
-        MinecraftClient.getInstance().getTextureManager().registerTexture(WHITE, new NativeImageBackedTexture(img));
+        MinecraftClient.getInstance().getTextureManager().registerTexture(WHITE, new NativeImageBackedTexture(() -> "granit", img));
         textureReady = true;
     }
 
@@ -64,8 +64,8 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
                 if (sk == null) sk = net.minecraft.client.util.DefaultSkinHelper.getTexture();
                 float[] a = PlushMesh.anchor(p.pos(), p.style(), ptime, p.sit());
                 matrices.push();
-                if (a[5] == 1) getContextModel().head.rotate(matrices);
-                else if (a[5] == 2) getContextModel().body.rotate(matrices);
+                if (a[5] == 1) getContextModel().head.applyTransform(matrices);
+                else if (a[5] == 2) getContextModel().body.applyTransform(matrices);
                 matrices.translate(a[0] / 16f, a[1] / 16f, a[2] / 16f);
                 matrices.scale(a[3], a[3], a[3]);
                 if (a[4] == 1) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f));
@@ -82,7 +82,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         if (beltInfo != null) {
             VertexConsumer bv = consumers.getBuffer(RenderLayer.getEntityTranslucent(WHITE));
             matrices.push();
-            getContextModel().body.rotate(matrices);
+            getContextModel().body.applyTransform(matrices);
             for (CosmeticRegistry.Box b : BeltItems.get(beltInfo)) box(bv, matrices, b, light, -1);
             matrices.pop();
         }
@@ -93,7 +93,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         List<CosmeticRegistry.Box> hat = info.hat() == null ? null : CosmeticRegistry.HATS.get(info.hat());
         if (hat != null) {
             matrices.push();
-            getContextModel().head.rotate(matrices);
+            getContextModel().head.applyTransform(matrices);
             float lift = state.equippedHeadStack.isEmpty() ? 0f : -1.2f;
             matrices.translate(0, lift / 16f, 0);
             for (CosmeticRegistry.Box b : hat) box(vc, matrices, b, light, hatTint);
@@ -107,7 +107,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
             float flap = state.isGliding ? 55f : 20f + (float) Math.sin(t) * 12f;
             for (int side = -1; side <= 1; side += 2) {
                 matrices.push();
-                getContextModel().body.rotate(matrices);
+                getContextModel().body.applyTransform(matrices);
                 matrices.translate(side * 1.5f / 16f, 2.5f / 16f, 2.6f / 16f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -flap));
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 12f));

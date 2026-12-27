@@ -75,19 +75,19 @@ public final class Emotes {
     }
 
     private static void mixPos(ModelPart p, float x, float y, float z, float k) {
-        p.pivotX += (x - p.pivotX) * k;
-        p.pivotY += (y - p.pivotY) * k;
-        p.pivotZ += (z - p.pivotZ) * k;
+        p.originX += (x - p.originX) * k;
+        p.originY += (y - p.originY) * k;
+        p.originZ += (z - p.originZ) * k;
     }
 
     /** Ganze Figur nach unten (positiv) oder oben (negativ) verschieben. */
     private static void lift(BipedEntityModel<?> m, float dy, float k) {
-        mixPos(m.head, m.head.pivotX, dy, m.head.pivotZ, k);
-        mixPos(m.body, m.body.pivotX, dy, m.body.pivotZ, k);
-        mixPos(m.rightArm, m.rightArm.pivotX, 2 + dy, m.rightArm.pivotZ, k);
-        mixPos(m.leftArm, m.leftArm.pivotX, 2 + dy, m.leftArm.pivotZ, k);
-        mixPos(m.rightLeg, m.rightLeg.pivotX, 12 + dy, m.rightLeg.pivotZ, k);
-        mixPos(m.leftLeg, m.leftLeg.pivotX, 12 + dy, m.leftLeg.pivotZ, k);
+        mixPos(m.head, m.head.originX, dy, m.head.originZ, k);
+        mixPos(m.body, m.body.originX, dy, m.body.originZ, k);
+        mixPos(m.rightArm, m.rightArm.originX, 2 + dy, m.rightArm.originZ, k);
+        mixPos(m.leftArm, m.leftArm.originX, 2 + dy, m.leftArm.originZ, k);
+        mixPos(m.rightLeg, m.rightLeg.originX, 12 + dy, m.rightLeg.originZ, k);
+        mixPos(m.leftLeg, m.leftLeg.originX, 12 + dy, m.leftLeg.originZ, k);
     }
 
     /** Ganze Figur um die Hochachse drehen (Teile duerfen dafuer keine Seitwaerts-Neigung haben). */
@@ -98,7 +98,7 @@ public final class Emotes {
         for (int i = 0; i < parts.length; i++) {
             ModelPart p = parts[i];
             float x = px[i] * c, z = -px[i] * s;
-            mixPos(p, x, p.pivotY, z, k);
+            mixPos(p, x, p.originY, z, k);
             p.yaw += a * k;
         }
     }

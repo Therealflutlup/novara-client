@@ -25,7 +25,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
-/** GPWorld fuer Minecraft 1.21.4 (Yarn). */
+/** GPWorld fuer Minecraft 1.21.11 (Yarn). */
 public final class GPAdapter implements GPWorld {
     public static final GPAdapter I = new GPAdapter();
     private final MinecraftClient mc = MinecraftClient.getInstance();
@@ -92,7 +92,7 @@ public final class GPAdapter implements GPWorld {
 
     private void bestTool(BlockState s) {
         var inv = mc.player.getInventory();
-        int best = inv.selectedSlot; float bs = inv.getStack(best).getMiningSpeedMultiplier(s);
+        int best = inv.getSelectedSlot(); float bs = inv.getStack(best).getMiningSpeedMultiplier(s);
         for (int i = 0; i < 9; i++) { float v = inv.getStack(i).getMiningSpeedMultiplier(s); if (v > bs + 0.01f) { bs = v; best = i; } }
         inv.setSelectedSlot(best);
     }
@@ -106,7 +106,7 @@ public final class GPAdapter implements GPWorld {
     public int buildBlocks() {
         var inv = mc.player.getInventory();
         int bestSlot = -1, best = 0;
-        if (buildable(inv.getStack(inv.selectedSlot))) return inv.getStack(inv.selectedSlot).getCount();
+        if (buildable(inv.getStack(inv.getSelectedSlot()))) return inv.getStack(inv.getSelectedSlot()).getCount();
         for (int i = 0; i < 9; i++) { ItemStack s = inv.getStack(i); if (buildable(s) && s.getCount() > best) { best = s.getCount(); bestSlot = i; } }
         if (bestSlot >= 0) inv.setSelectedSlot(bestSlot);
         return best;
@@ -175,7 +175,7 @@ public final class GPAdapter implements GPWorld {
     }
 
     public float fov() { return mc.options.getFov().getValue(); }
-    public boolean keyDown(int k) { return InputUtil.isKeyPressed(mc.getWindow().getHandle(), k); }
+    public boolean keyDown(int k) { return InputUtil.isKeyPressed(mc.getWindow(), k); }
     public void say(String text) { if (mc.player != null) mc.player.sendMessage(Text.literal("§6[Granit+] §f" + text), false); }
     private boolean prevCull = true;
     public void setCulling(boolean on) {

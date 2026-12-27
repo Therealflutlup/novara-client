@@ -22,7 +22,7 @@ public class HungerAlertModule extends Module {
             if (!warned) {
                 warned = true;
                 mc.player.sendMessage(Text.literal("Du hast Hunger – iss etwas!").formatted(Formatting.GOLD), true);
-                mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.ENTITY_PLAYER_BURP, 1.0f, 0.6f));
+                mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_PLAYER_BURP, 1.0f, 0.6f));
             }
         } else if (food > below.getInt() * 2 + 2) warned = false;
     }

@@ -56,7 +56,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
         final int hatTint = de.flutlup.novara.social.Tint.parse(info.hatColor());
         final int wingTint = de.flutlup.novara.social.Tint.parse(info.wingsColor());
 
-        RenderLayer layer = RenderLayers.entityTranslucent(WHITE);
+        RenderLayer layer = RenderLayer.getEntityTranslucent(WHITE);
 
         // Plueschis (Chibi-Figuren mit beliebigem Skin)
         java.util.List<PlushManager.Plush> plushes = PlushManager.get(id);
@@ -75,7 +75,7 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
                 final boolean slim = PlushManager.slim(p.skin());
                 final String style = p.style();
                 final boolean sit = p.sit();
-                queue.submitCustom(matrices, RenderLayers.entityTranslucent(sk), (entry, vc) -> PlushMesh.body(skinEmit(vc, entry, light), style, slim, ptime, sit));
+                queue.submitCustom(matrices, RenderLayer.getEntityTranslucent(sk), (entry, vc) -> PlushMesh.body(skinEmit(vc, entry, light), style, slim, ptime, sit));
                 final List<CosmeticRegistry.Box> ex = PlushMesh.extras(style);
                 if (!ex.isEmpty()) queue.submitCustom(matrices, layer, (entry, vc) -> { for (CosmeticRegistry.Box b : ex) box(vc, entry, b, light, -1); });
                 matrices.pop();
