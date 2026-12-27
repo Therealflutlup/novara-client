@@ -174,8 +174,7 @@ public class CosmeticsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-        double mx = click.x(), my = click.y(); int button = click.button();
+    public boolean mouseClicked(double mx, double my, int button) {
         for (int i = boxes.size() - 1; i >= 0; i--) {
             int[] b = boxes.get(i);
             if (b[3] <= 0 || !Theme.inside(mx, my, b[0], b[1], b[2], b[3])) continue;
@@ -185,7 +184,7 @@ public class CosmeticsScreen extends Screen {
             else if (a.startsWith("sel:")) CosmeticsManager.select(SLOTS[tab], a.substring(4));
             return true;
         }
-        return super.mouseClicked(click, doubled);
+        return super.mouseClicked(mx, my, button);
     }
 
     @Override

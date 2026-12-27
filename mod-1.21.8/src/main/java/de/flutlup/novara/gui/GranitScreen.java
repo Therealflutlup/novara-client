@@ -116,10 +116,9 @@ public abstract class GranitScreen extends Screen {
     protected String playerName() { return client.getSession().getUsername(); }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
-        int k = input.key();
-        if ((k == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || k == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && onEnter()) return true;
-        return super.keyPressed(input);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if ((keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && onEnter()) return true;
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     /** Text kuerzen, damit er in die Breite passt. */
@@ -192,10 +191,9 @@ public abstract class GranitScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+    public boolean mouseClicked(double mx, double my, int button) {
         if (overlayClick()) return true;
-        double mx = click.x(), my = click.y(); int button = click.button();
-        if (super.mouseClicked(click, doubled)) return true;
+        if (super.mouseClicked(mx, my, button)) return true;
         for (int i = regions.size() - 1; i >= 0; i--) {
             Region r = regions.get(i);
             if (Theme.inside(mx, my, r.x(), r.y(), r.w(), r.h())) { r.run().run(); return true; }

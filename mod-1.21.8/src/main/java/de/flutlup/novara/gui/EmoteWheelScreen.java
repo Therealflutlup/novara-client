@@ -103,8 +103,7 @@ public class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-        double mx = click.x(), my = click.y(); int button = click.button();
+    public boolean mouseClicked(double mx, double my, int button) {
         if (button == 1) { client.setScreen(new EmoteWheelEditScreen(null)); return true; }
         pick(); return true; }
 

@@ -380,8 +380,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-        double mx = click.x(), my = click.y(); int button = click.button();
+    public boolean mouseClicked(double mx, double my, int button) {
         searchFocus = false;
         for (int i = regions.size() - 1; i >= 0; i--) {
             Region r = regions.get(i);
@@ -392,23 +391,21 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(click, doubled);
+        return super.mouseClicked(mx, my, button);
     }
 
     @Override
-    public boolean mouseDragged(net.minecraft.client.gui.Click click, double dx, double dy) {
-        double mx = click.x(), my = click.y(); int button = click.button();
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (dragging != null) { dragging.setFromPercent((mx - dragX) / dragW); return true; }
         if (draggingColor != null) { draggingColor.setHue((float) ((mx - dragX) / dragW)); return true; }
-        return super.mouseDragged(click, dx, dy);
+        return super.mouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(net.minecraft.client.gui.Click click) {
-        double mx = click.x(), my = click.y(); int button = click.button();
+    public boolean mouseReleased(double mx, double my, int button) {
         dragging = null;
         draggingColor = null;
-        return super.mouseReleased(click);
+        return super.mouseReleased(mx, my, button);
     }
 
     @Override
@@ -418,8 +415,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
-        int keyCode = input.key(), scanCode = input.scancode(), modifiers = input.modifiers();
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (listening != null) {
             if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) listening.setKey(-1);
             else listening.setKey(keyCode);
@@ -436,13 +432,13 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (keyCode == 70 && (modifiers & 2) != 0) { searchFocus = true; return true; } // Strg+F
-        return super.keyPressed(input);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean charTyped(net.minecraft.client.input.CharInput event) {
+    public boolean charTyped(char chr, int mods) {
         if (listening != null) return true;
-        String c = event.asString();
+        String c = String.valueOf(chr);
         if (c.isEmpty() || Character.isISOControl(c.charAt(0))) return false;
         if (!searchFocus && c.equals(" ")) return false;
         if (query.length() < 32) { query += c; searchFocus = true; scrollTarget = 0; }
