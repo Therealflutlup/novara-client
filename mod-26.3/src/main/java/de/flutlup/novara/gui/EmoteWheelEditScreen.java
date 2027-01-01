@@ -56,7 +56,7 @@ public class EmoteWheelEditScreen extends GranitScreen {
             int s = 22 + Math.round(6 * hv);
             Theme.roundRect(ctx, x - s / 2 - 3, y - s / 2 - 3, s + 6, s + 6, sel ? 0xF0E8833A : Theme.lerp(0xD01C1D21, 0xF026282D, hv));
             String id = WheelConfig.get(i);
-            if (id != null) image(ctx, "textures/emotes/" + id + ".png", x - s / 2, y - s / 2, s);
+            if (id != null) EmoteShopScreen.drawIcon(ctx, font, id, name(id), x - s / 2, y - s / 2, s);
             else txt(ctx, "+", x - tw("+") / 2, y - 4, Theme.MUTED);
             final int idx = i;
             regions.add(new Region(x - 15, y - 15, 30, 30, () -> selected = idx));
@@ -91,7 +91,7 @@ public class EmoteWheelEditScreen extends GranitScreen {
             for (int k = 0; k < n; k++) if (e.id().equals(WheelConfig.get(k))) onWheel = true;
             float hv = Anim.to("ew.e" + e.id(), hover, 16f);
             card(ctx, x, y - Math.round(hv), cardW, cardH, hover, onWheel ? Theme.ACCENT : 0);
-            image(ctx, "textures/emotes/" + e.id() + ".png", x + (cardW - 32) / 2, y + 3 - Math.round(hv), 32);
+            EmoteShopScreen.drawIcon(ctx, font, e.id(), e.name(), x + (cardW - 32) / 2, y + 3 - Math.round(hv), 32);
             String nm = fit(e.name(), cardW - 6);
             txt(ctx, nm, x + (cardW - tw(nm)) / 2, y + 40, onWheel ? Theme.ACCENT_2 : Theme.TEXT);
             if (y + cardH > gy && y < bottom) {

@@ -68,7 +68,7 @@ public class EmoteWheelScreen extends Screen {
         Theme.roundRect(ctx, cx - 24, cy - 24, 48, 48, Theme.lerp(0xA0111214, 0xE01C1D21, hc));
         if (hid != null) {
             int bs = 30 + Math.round(10 * hc);
-            ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, EmoteShopScreen.icon(hid), cx - bs / 2, cy - bs / 2, 0f, 0f, bs, bs, 128, 128, 128, 128);
+            EmoteShopScreen.drawIcon(ctx, textRenderer, hid, name(hid), cx - bs / 2, cy - bs / 2, bs);
         } else {
             ctx.fill(cx - 3, cy - 3, cx + 3, cy + 3, 0xA0FFFFFF);
         }
@@ -83,7 +83,7 @@ public class EmoteWheelScreen extends Screen {
             int s = Math.round((26 + 10 * hv) * (0.6f + 0.4f * pop));
             Theme.roundRect(ctx, x - s / 2 - 3, y - s / 2 - 3, s + 6, s + 6, Theme.lerp(0xD01C1D21, 0xF0E8833A, hv));
             String id = slots.get(i);
-            if (id != null) ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, EmoteShopScreen.icon(id), x - s / 2, y - s / 2, 0f, 0f, s, s, 128, 128, 128, 128);
+            if (id != null) EmoteShopScreen.drawIcon(ctx, textRenderer, id, name(id), x - s / 2, y - s / 2, s);
             else ctx.drawText(textRenderer, "+", x - textRenderer.getWidth("+") / 2, y - 4, Theme.MUTED, false);
         }
         if (hid != null) {
