@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>Granit Admin</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Titelleiste -->
+  <div class="titlebar">
+    <div class="tb-title"><span class="dot"></span> Granit&nbsp;Admin</div>
+    <div class="tb-spacer"></div>
+    <div class="tb-status" id="connStatus">nicht verbunden</div>
+    <button class="tb-btn" id="btnMin" title="Minimieren">&#8211;</button>
+    <button class="tb-btn tb-close" id="btnClose" title="Schließen">&#10005;</button>
+  </div>
+
+  <div class="app">
+    <!-- Seitenleiste -->
+    <nav class="sidebar">
+      <button class="nav active" data-view="users"><span class="ni">👥</span> Nutzer</button>
+      <button class="nav" data-view="maint"><span class="ni">🛠️</span> Wartung</button>
+      <button class="nav" data-view="cast"><span class="ni">📣</span> Durchsage</button>
+      <button class="nav" data-view="settings"><span class="ni">⚙️</span> Einstellungen</button>
+      <div class="side-foot">
+        <div class="me" id="meRole">—</div>
+      </div>
+    </nav>
+
+    <!-- Inhalt -->
+    <main class="content">
+      <!-- NUTZER -->
+      <section class="view" id="view-users">
+        <div class="viewhead">
+          <h1>Nutzer</h1>
+          <div class="headright">
+            <span class="pill" id="onlineCount">– online</span>
+            <input class="search" id="userSearch" type="text" placeholder="Suchen (Name)…" />
+            <button class="btn ghost" id="reloadUsers">Neu laden</button>
+          </div>
+        </div>
+        <div class="userlist" id="userList"><div class="empty">Noch nicht geladen.</div></div>
+      </section>
+
+      <!-- WARTUNG -->
+      <section class="view hidden" id="view-maint">
+        <div class="viewhead"><h1>Wartungsmodus</h1></div>
+        <div class="panel pad">
+          <div class="maint-row">
+            <div>
+              <div class="maint-state" id="maintState">Status unbekannt</div>
+              <div class="muted" id="maintAt"></div>
+            </div>
+            <label class="switch"><input type="checkbox" id="maintToggle" /><span class="slider"></span></label>
+          </div>
+          <label class="lbl">Nachricht an Spieler</label>
+          <textarea id="maintMsg" class="ta" maxlength="200" placeholder="z. B. Kurze Wartung, gleich wieder da!"></textarea>
+          <div class="actions"><button class="btn primary" id="maintSave">Speichern</button></div>
+          <p class="hint">Bei aktivem Wartungsmodus sehen Spieler die Nachricht im Launcher. Admins kommen weiterhin rein.</p>
+        </div>
+      </section>
+
+      <!-- DURCHSAGE -->
+      <section class="view hidden" id="view-cast">
+        <div class="viewhead"><h1>Durchsage</h1></div>
+        <div class="panel pad">
+          <label class="lbl">Text (erscheint im Spiel für alle online)</label>
+          <textarea id="castMsg" class="ta" maxlength="200" placeholder="Nachricht an alle Spieler…"></textarea>
+          <div class="actions"><button class="btn primary" id="castSend">Senden</button></div>
+        </div>
+      </section>
+
+      <!-- EINSTELLUNGEN -->
+      <section class="view hidden" id="view-settings">
+        <div class="viewhead"><h1>Einstellungen</h1></div>
+        <div class="panel pad">
+          <label class="lbl">Backend-Adresse</label>
+          <input class="inp" id="setBackend" type="text" placeholder="https://…" />
+          <label class="lbl">Admin-Schlüssel (ADMIN_KEY)</label>
+          <input class="inp" id="setKey" type="password" placeholder="Schlüssel eingeben…" />
+          <div class="actions">
+            <button class="btn primary" id="setSave">Speichern &amp; verbinden</button>
+            <button class="btn ghost" id="setTest">Verbindung testen</button>
+          </div>
+          <p class="hint">Der Schlüssel wird lokal verschlüsselt gespeichert und nur als <code>Authorization</code>-Header ans Backend gesendet.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Nutzer-Detail (Drawer) -->
+  <div class="drawer-wrap hidden" id="drawer">
+    <div class="drawer-bg" id="drawerBg"></div>
+    <aside class="drawer">
+      <div class="drawer-head">
+        <div>
+          <div class="d-name" id="dName">—</div>
+          <div class="muted mono" id="dUuid"></div>
+        </div>
+        <button class="tb-btn" id="drawerClose">&#10005;</button>
+      </div>
+      <div class="d-badges" id="dBadges"></div>
+
+      <div class="card">
+        <div class="card-t">Rolle</div>
+        <div class="row">
+          <select id="dRole" class="sel">
+            <option value="none">keine</option>
+            <option value="supporter">Supporter</option>
+            <option value="mod">Moderator</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button class="btn primary sm" id="dRoleSave">Setzen</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-t">Coins</div>
+        <div class="row">
+          <input id="dCoinAmt" class="inp sm" type="number" placeholder="Anzahl" />
+          <button class="btn sm" id="dCoinAdd">Hinzufügen</button>
+          <button class="btn ghost sm" id="dCoinSet">Setzen</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-t">Moderation</div>
+        <div class="row">
+          <select id="dBanDur" class="sel">
+            <option value="perm">Permanent</option>
+            <option value="1h">1 Stunde</option>
+            <option value="1d">1 Tag</option>
+            <option value="7d">7 Tage</option>
+            <option value="30d">30 Tage</option>
+          </select>
+          <input id="dBanReason" class="inp sm" type="text" placeholder="Grund (optional)" />
+        </div>
+        <div class="row wrap">
+          <button class="btn danger sm" id="dBan">Bannen</button>
+          <button class="btn ghost sm" id="dUnban">Entbannen</button>
+          <button class="btn danger sm" id="dMute">Muten</button>
+          <button class="btn ghost sm" id="dUnmute">Entmuten</button>
+        </div>
+        <div class="row">
+          <input id="dTimeoutMin" class="inp sm" type="number" placeholder="Timeout (Minuten)" />
+          <button class="btn sm" id="dTimeout">Timeout</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast-wrap" id="toasts"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>

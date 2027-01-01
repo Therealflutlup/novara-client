@@ -1,0 +1,51 @@
+{
+  "name": "novara-admin",
+  "productName": "Granit Admin",
+  "version": "1.0.0",
+  "description": "Granit Admin – Verwaltung für Rollen, Wartungsmodus, Bans und Durchsagen",
+  "author": "flutlup",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "de.flutlup.novara.admin",
+    "productName": "Granit Admin",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Granit Admin",
+      "artifactName": "Granit-Admin-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Granit-Admin-Portable-${version}.${ext}"
+    },
+    "asar": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Therealflutlup/novara-client.git"
+  }
+}

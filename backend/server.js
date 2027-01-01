@@ -469,7 +469,8 @@ async function handle(req, res) {
   if (await G.route(req, res, p)) return;
 
   if (req.method === 'GET' && p === '/') {
-    return send(res, 200, { name: 'Novara Backend', online: onlineCount(), capes: listCapes().length });
+    const m = data.maintenance && data.maintenance.on ? { on: true, message: data.maintenance.message || '' } : { on: false };
+    return send(res, 200, { name: 'Novara Backend', online: onlineCount(), capes: listCapes().length, maintenance: m });
   }
 
   // 1) Client holt eine Zufalls-ID ...

@@ -1205,6 +1205,19 @@ function create(ctx) {
         save();
         return send(res, 200, { ok: true, name: u.name, vip: vipActive(u) }), true;
       }
+      if (M === 'GET' && p === '/api/admin/maintenance') {
+        const m = data.maintenance || { on: false, message: '' };
+        return send(res, 200, { on: !!m.on, message: m.message || '', at: m.at || null }), true;
+      }
+      if (M === 'POST' && p === '/api/admin/maintenance') {
+        if (actorRole !== 'owner' && actorRole !== 'admin') return send(res, 403, { error: 'Nur Admins dürfen den Wartungsmodus schalten' }), true;
+        const on = !!body.on;
+        const message = String(body.message || '').trim().slice(0, 200);
+        data.maintenance = { on, message, at: now };
+        save();
+        console.log(`[team] Wartungsmodus: ${on ? 'AN' : 'AUS'}${message ? ' – ' + message : ''}`);
+        return send(res, 200, { ok: true, on, message }), true;
+      }
       return send(res, 404, { error: 'Unbekannte Team-Aktion' }), true;
     }
     return false;
