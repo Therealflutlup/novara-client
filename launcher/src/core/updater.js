@@ -26,7 +26,8 @@ async function check(current) {
   const rel = await r.json();
   const version = String(rel.tag_name || '').replace(/^v/, '');
   if (!version || cmp(version, current) <= 0) return { available: false, current, latest: version };
-  const want = portableFile() ? /Portable.*\.exe$/i : /Setup.*\.exe$/i;
+  // Nur die Launcher-Dateien nehmen – im selben Release können auch andere Apps (z. B. Admin) liegen
+  const want = portableFile() ? /Granit-Launcher-Portable.*\.exe$/i : /Granit-Launcher-Setup.*\.exe$/i;
   const asset = (rel.assets || []).find((a) => want.test(a.name));
   if (!asset) return { available: false, current, latest: version };
   return { available: true, current, version, notes: rel.body || '', url: asset.browser_download_url, size: asset.size, name: asset.name };
