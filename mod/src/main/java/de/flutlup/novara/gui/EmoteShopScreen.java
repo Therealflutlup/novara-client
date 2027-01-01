@@ -26,6 +26,25 @@ public class EmoteShopScreen extends GranitScreen {
 
     static Identifier icon(String id) { return Identifier.of("novara", "textures/emotes/" + id + ".png"); }
 
+    private static final java.util.Map<String, Boolean> ICON_EXISTS = new java.util.HashMap<>();
+    /** Ist fuer dieses Emote eine Textur gebuendelt? (gecacht) */
+    static boolean hasIcon(String id) {
+        if (id == null) return false;
+        return ICON_EXISTS.computeIfAbsent(id, k ->
+            net.minecraft.client.MinecraftClient.getInstance().getResourceManager().getResource(icon(k)).isPresent());
+    }
+    /** Emote-Icon zeichnen; fehlt die Textur, eine saubere Kachel mit Initiale statt Pink/Schwarz. */
+    static void drawIcon(DrawContext ctx, net.minecraft.client.font.TextRenderer tr, String id, String name, int x, int y, int size) {
+        if (hasIcon(id)) {
+            ctx.drawTexture(RenderLayer::getGuiTextured, icon(id), x, y, 0f, 0f, size, size, 128, 128, 128, 128);
+            return;
+        }
+        Theme.roundRect(ctx, x, y, size, size, 0xFF2A2B30);
+        String s = name != null && !name.isBlank() ? name : (id != null ? id : "?");
+        s = s.isEmpty() ? "?" : s.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        ctx.drawText(tr, s, x + size / 2 - tr.getWidth(s) / 2, y + size / 2 - 4, 0xFFBFC6D0, false);
+    }
+
     @Override
     protected void drawPanel(DrawContext ctx, int mouseX, int mouseY) {
         // Coins oben rechts
@@ -58,7 +77,7 @@ public class EmoteShopScreen extends GranitScreen {
             boolean conf = e.id().equals(confirm);
             Theme.roundRect(ctx, x, y - (hover ? 1 : 0), cardW, cardH, hover ? Theme.CARD_HOVER : Theme.CARD);
             if (e.owned()) ctx.fill(x, y + cardH - 2, x + cardW, y + cardH, Theme.ACCENT);
-            ctx.drawTexture(RenderLayer::getGuiTextured, icon(e.id()), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 0f, 0f, 36, 36, 128, 128, 128, 128);
+            drawIcon(ctx, textRenderer, e.id(), e.name(), x + (cardW - 36) / 2, y + 4 - (hover ? 1 : 0), 36);
             String n = e.name();
             ctx.drawText(textRenderer, n, x + (cardW - textRenderer.getWidth(n)) / 2, y + 43, Theme.TEXT, false);
             String sub = e.owned() ? "▶ Abspielen" : conf ? "Kaufen?" : e.price() == 0 ? "Gratis" : e.price() + " Coins";
