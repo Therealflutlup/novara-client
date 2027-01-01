@@ -75,7 +75,7 @@ const LOOTBOXES = [
   { id: 'rare', name: 'Eisenkiste', price: 1000, weights: { common: 26, uncommon: 40, rare: 24, epic: 8, legendary: 2 } },
   { id: 'legendary', name: 'Diamantkiste', price: 2600, weights: { common: 0, uncommon: 16, rare: 40, epic: 31, legendary: 13 } },
 ];
-const SEASON = 1; // aktuelle Saison
+const SEASON = 2; // aktuelle Saison
 
 const COLORS = ['', '#E8833A', '#F5B041', '#E5484D', '#FF6BB5', '#B57BFF', '#5B8CFF', '#3DD6F5', '#3DDC84', '#A6E22E', '#FFFFFF', '#8F9098', '#2B2B2B'];
 
@@ -139,7 +139,7 @@ function create(ctx) {
     console.log(`[weihnacht] Weihnachtsmuetze an ${n} Konten vergeben – ab jetzt limitiert`);
     save();
   }
-  if (typeof data.season !== 'number') data.season = SEASON;
+  if (typeof data.season !== 'number' || data.season < SEASON) data.season = SEASON;
   const isOnline = (id) => Date.now() - (lastSeen.get(id) || 0) < ONLINE_WINDOW_MS;
   /** 'game' = spielt gerade, 'launcher' = nur der Launcher ist offen, null = offline */
   const presence = (id) => {
@@ -323,6 +323,101 @@ function create(ctx) {
     return '';
   }
 
+  // ---------- Season 2: Battle Pass & Wochen-Challenges ----------
+  const PASS_PER_LEVEL = 1000;   // XP je Stufe
+  const PASS_MAX = 30;           // Stufen pro Saison
+  function passReward(level) {
+    // Gratis-Spur (alle) je Stufe, Premium-Spur (VIP) als Bonus
+    const free = level % 6 === 0 ? { kind: 'cosmetic', name: 'Zufälliges Cosmetic' }
+      : level % 3 === 0 ? { kind: 'emote', name: 'Zufälliges Emote' }
+        : { kind: 'coins', amount: 100 + level * 15, name: `${100 + level * 15} Coins` };
+    let prem;
+    if (level % 10 === 0) prem = { kind: 'vip', days: 3, name: '3 Tage VIP' };
+    else if (level % 5 === 0) prem = { kind: 'mystery', big: true, name: 'Große Mystery-Box' };
+    else if (level % 2 === 0) prem = { kind: 'cosmetic', name: 'Zufälliges Cosmetic' };
+    else prem = { kind: 'coins', amount: 120, name: '120 Coins' };
+    return { free, prem };
+  }
+  function ensurePass(u) {
+    if (!u.pass || typeof u.pass !== 'object' || u.pass.s !== data.season) u.pass = { s: data.season, xp: 0, cf: [], cp: [] };
+    if (!Array.isArray(u.pass.cf)) u.pass.cf = [];
+    if (!Array.isArray(u.pass.cp)) u.pass.cp = [];
+    return u.pass;
+  }
+  const passLevel = (xp) => Math.min(PASS_MAX, Math.floor(xp / PASS_PER_LEVEL));
+  function addPassXp(u, amount) {
+    if (!(amount > 0)) return;
+    ensurePass(u).xp += Math.round(amount);
+  }
+  function passState(u) {
+    const p = ensurePass(u);
+    const level = passLevel(p.xp);
+    const vip = vipActive(u);
+    const levels = [];
+    for (let l = 1; l <= PASS_MAX; l++) {
+      const r = passReward(l);
+      levels.push({
+        level: l, reached: level >= l,
+        free: { ...r.free, claimed: p.cf.includes(l), claimable: level >= l && !p.cf.includes(l) },
+        prem: { ...r.prem, claimed: p.cp.includes(l), claimable: level >= l && vip && !p.cp.includes(l), locked: !vip },
+      });
+    }
+    return { season: data.season, xp: p.xp, level, maxLevel: PASS_MAX, perLevel: PASS_PER_LEVEL, inLevel: p.xp - level * PASS_PER_LEVEL, vip, levels };
+  }
+  function grantReward(u, uuid, r) {
+    if (r.kind === 'coins') return giveCoins(u, r.amount);
+    if (r.kind === 'emote') return giveEmote(u) || giveCoins(u, 200);
+    if (r.kind === 'cosmetic') return giveCosmetic(u, uuid) || giveCoins(u, 400);
+    if (r.kind === 'vip') return giveVip(u, r.days) || giveCoins(u, 1000);
+    if (r.kind === 'mystery') return mysteryBox(u, uuid, !!r.big);
+    return giveCoins(u, 100);
+  }
+
+  // Wochen-Challenges: 3 pro Woche, deterministisch aus dem Pool gewählt
+  const WEEK_MS = 7 * DAY;
+  const weekId = () => Math.floor(Date.now() / WEEK_MS);
+  const WEEK_POOL = [
+    { id: 'play2h', name: '2 Stunden spielen', metric: 'ms', goal: 2 * 60 * 60 * 1000, xp: 800, coins: 300 },
+    { id: 'earn1500', name: '1500 Coins verdienen', metric: 'coins', goal: 1500, xp: 800, coins: 300 },
+    { id: 'daily4', name: '4× Daily abholen', metric: 'daily', goal: 4, xp: 1000, coins: 400 },
+    { id: 'play5h', name: '5 Stunden spielen', metric: 'ms', goal: 5 * 60 * 60 * 1000, xp: 1600, coins: 600 },
+    { id: 'earn4000', name: '4000 Coins verdienen', metric: 'coins', goal: 4000, xp: 1600, coins: 600 },
+    { id: 'daily7', name: 'Jeden Tag Daily abholen', metric: 'daily', goal: 7, xp: 2000, coins: 800 },
+  ];
+  function weekPicks() {
+    let seed = weekId();
+    const pool = WEEK_POOL.map((_, i) => i);
+    const idx = [];
+    for (let k = 0; k < 3 && pool.length; k++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      idx.push(pool.splice(Math.floor((seed / 233280) * pool.length), 1)[0]);
+    }
+    return idx;
+  }
+  function ensureWeek(u) {
+    const wid = weekId();
+    if (!u.week || u.week.id !== wid) u.week = { id: wid, ms: 0, coins: 0, daily: 0, done: [] };
+    if (!Array.isArray(u.week.done)) u.week.done = [];
+    return u.week;
+  }
+  function weekTrack(u, metric, amount) {
+    if (!(amount > 0)) return;
+    const w = ensureWeek(u);
+    if (metric === 'ms') w.ms += amount;
+    else if (metric === 'coins') w.coins += amount;
+    else if (metric === 'daily') w.daily += amount;
+  }
+  function weekState(u) {
+    const w = ensureWeek(u);
+    const prog = { ms: w.ms, coins: w.coins, daily: w.daily };
+    const list = weekPicks().map((i) => {
+      const c = WEEK_POOL[i];
+      const have = prog[c.metric] || 0;
+      return { id: c.id, name: c.name, goal: c.goal, have: Math.min(have, c.goal), metric: c.metric, done: have >= c.goal, claimed: w.done.includes(c.id), xp: c.xp, coins: c.coins };
+    });
+    return { list, resetIn: (weekId() + 1) * WEEK_MS - Date.now() };
+  }
+
   // ---------- Creator-Codes ----------
   if (!Array.isArray(data.creators)) data.creators = [];
   const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
@@ -435,6 +530,8 @@ function create(ctx) {
       showServer: u.showServer !== false,
       friendRequests: u.friendIn.length,
       season: { current: data.season, intro: (u.seenSeasonIntro || 0) < data.season },
+      pass: passState(u),
+      challenges: weekState(u),
       wardrobe: wardrobe(id),
       creator: creatorPublic(supportOf(u)), creatorStats: creatorStats(id),
       ...extra,
@@ -449,12 +546,13 @@ function create(ctx) {
     const gap = now - (u.lastBeat || now);
     u.lastBeat = now;
     if (gap > 0) u.onlineMs += Math.min(gap, 2 * 60 * 1000); // Luecken (Spiel zu) zaehlen nicht
-    if (gap > 0) u.playMs = (u.playMs || 0) + Math.min(gap, 2 * 60 * 1000); // fuer die Bestenliste
+    if (gap > 0) { const add = Math.min(gap, 2 * 60 * 1000); u.playMs = (u.playMs || 0) + add; weekTrack(u, 'ms', add); } // fuer die Bestenliste + Wochen-Challenge
     let earned = 0;
     while (u.onlineMs >= ONLINE_STEP_MS) {
       u.onlineMs -= ONLINE_STEP_MS;
       const c = Math.round(ONLINE_REWARD * (vipActive(u) ? VIP_ONLINE_BONUS : 1));
       u.coins += c; earned += c;
+      addPassXp(u, c); weekTrack(u, 'coins', c); // Battle-Pass-XP + Wochen-Challenge
     }
     if (server !== undefined) {
       const s = String(server || '').slice(0, 80);
@@ -876,11 +974,55 @@ function create(ctx) {
       else if (roll < 0.94) bonus = giveVip(u, 1) || giveCoins(u, 300);
       else bonus = giveCoins(u, 500 + Math.floor(Math.random() * 6) * 100); // Glückstreffer
       if (bonus) items.push(bonus);
+      addPassXp(u, amount); weekTrack(u, 'coins', amount); weekTrack(u, 'daily', 1); // Battle-Pass + Wochen-Challenge
       const text = items.map(describe).join(' · ');
       const prevRun = u.daily.last === today(Date.now() - DAY) ? (u.daily.run || u.daily.streak || 0) : 0;
       u.daily = { streak: day, run: prevRun + 1, best: Math.max(u.daily.best || 0, prevRun + 1), last: today(), lastReward: { day, text, items } };
       save();
       return send(res, 200, { ok: true, day, amount, coins: u.coins, items, text, vip: vipActive(u), daily: dailyState(u) }), true;
+    }
+
+    // ---- Season 2: Battle Pass ----
+    if (M === 'GET' && p === '/api/pass') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      return send(res, 200, passState(user(id))), true;
+    }
+    if (M === 'POST' && p === '/api/pass/claim') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const level = Math.round(Number(b.level) || 0);
+      const track = b.track === 'prem' ? 'prem' : 'free';
+      if (level < 1 || level > PASS_MAX) return send(res, 400, { error: 'Ungültige Stufe' }), true;
+      const p2 = ensurePass(u);
+      if (passLevel(p2.xp) < level) return send(res, 400, { error: 'Stufe noch nicht erreicht' }), true;
+      if (track === 'prem' && !vipActive(u)) return send(res, 403, { error: 'Premium-Belohnungen nur mit VIP' }), true;
+      const claimed = track === 'prem' ? p2.cp : p2.cf;
+      if (claimed.includes(level)) return send(res, 400, { error: 'Schon abgeholt' }), true;
+      const got = grantReward(u, id, passReward(level)[track]);
+      claimed.push(level);
+      save();
+      return send(res, 200, { ok: true, reward: got, text: describe(got), coins: u.coins, pass: passState(u) }), true;
+    }
+    // ---- Season 2: Wochen-Challenges ----
+    if (M === 'GET' && p === '/api/challenges') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      return send(res, 200, weekState(user(id))), true;
+    }
+    if (M === 'POST' && p === '/api/challenges/claim') {
+      const id = needUser(); if (!id) return send(res, 401, { error: 'Nicht angemeldet' }), true;
+      const u = user(id);
+      const b = await readBody(req);
+      const cid = String(b.id || '');
+      const w = ensureWeek(u);
+      const c = weekPicks().map((i) => WEEK_POOL[i]).find((x) => x.id === cid);
+      if (!c) return send(res, 404, { error: 'Challenge nicht aktiv' }), true;
+      const have = c.metric === 'ms' ? w.ms : c.metric === 'coins' ? w.coins : w.daily;
+      if (have < c.goal) return send(res, 400, { error: 'Noch nicht geschafft' }), true;
+      if (w.done.includes(cid)) return send(res, 400, { error: 'Schon abgeholt' }), true;
+      giveCoins(u, c.coins); addPassXp(u, c.xp); w.done.push(cid);
+      save();
+      return send(res, 200, { ok: true, coins: u.coins, reward: { coins: c.coins, xp: c.xp }, challenges: weekState(u), pass: passState(u) }), true;
     }
 
     if (M === 'POST' && p === '/api/me/icon') {

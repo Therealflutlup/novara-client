@@ -1197,3 +1197,45 @@ body {
 /* Play-Button: clean mit grünem Glow statt Pixel-Bevel */
 .play { border-radius: var(--r); box-shadow: 0 10px 28px rgba(61,220,132,.30); letter-spacing: 1.5px; }
 .play:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 6px 18px rgba(61,220,132,.26); }
+
+/* ===== Season 2: Battle Pass ===== */
+.pass-card h2 { display:flex; align-items:center; gap:8px; }
+.pass-head { display:flex; align-items:center; justify-content:space-between; margin:8px 0 6px; }
+.pass-head b { font-size:15px; }
+.gbar.big { height:10px; }
+.chip.vip { background:rgba(255,201,74,.18); color:#ffc94a; }
+.ptrack {
+  display:flex; gap:8px; overflow-x:auto; padding:14px 2px 8px; margin-top:12px;
+  scrollbar-width:thin;
+}
+.ptrack::-webkit-scrollbar { height:8px; }
+.ptrack::-webkit-scrollbar-thumb { background:rgba(255,255,255,.15); border-radius:999px; }
+.ptile { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:6px; width:54px; }
+.ptile .plvl {
+  font-size:12px; font-weight:800; color:var(--muted,#9aa3ad);
+  width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%;
+  background:rgba(255,255,255,.06);
+}
+.ptile.reached .plvl { color:#05240f; background:var(--accent,#3ddc84); }
+.prw {
+  width:46px; height:46px; border-radius:12px; border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.04); font-size:20px; cursor:default; position:relative;
+  display:flex; align-items:center; justify-content:center; transition:.15s;
+}
+.prw.prem { border-style:dashed; }
+.prw.can { cursor:pointer; border-color:var(--accent,#3ddc84); box-shadow:0 0 0 2px rgba(61,220,132,.25); animation:passPulse 1.8s ease-in-out infinite; }
+.prw.can:hover { background:rgba(61,220,132,.16); }
+.prw.done { opacity:.55; }
+.prw.vip { opacity:.5; }
+.prw.locked { opacity:.32; }
+@keyframes passPulse { 0%,100%{box-shadow:0 0 0 2px rgba(61,220,132,.2);} 50%{box-shadow:0 0 0 4px rgba(61,220,132,.38);} }
+.prw .pchk { position:absolute; right:-4px; top:-4px; font-size:11px; background:var(--accent,#3ddc84); color:#05240f; border-radius:50%; width:16px; height:16px; line-height:16px; text-align:center; font-style:normal; }
+.pass-sub { font-size:14px; margin:18px 0 8px; }
+.chals { display:flex; flex-direction:column; gap:10px; }
+.chal { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:12px; }
+.chal.done { border-color:rgba(61,220,132,.4); }
+.chal-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.chal-top b { font-size:13.5px; }
+.chal-bot { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+.chal-ok { color:var(--accent,#3ddc84); font-size:12px; font-weight:700; }
+.btn.sm { padding:6px 12px; font-size:12.5px; }

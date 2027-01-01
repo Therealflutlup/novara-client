@@ -1387,6 +1387,62 @@ function updateGranitBadge() {
   b.textContent = n ? String(n) : '';
   b.classList.toggle('hidden', !n);
 }
+function passIcon(kind) { return { coins: '🪙', emote: '😃', cosmetic: '🎽', vip: '★', mystery: '🎁' }[kind] || '🎁'; }
+function fmtGoalVal(metric, v) {
+  if (metric === 'ms') { const h = v / 3600000; return (Number.isInteger(h) ? h : h.toFixed(1)) + ' h'; }
+  if (metric === 'coins') return fmtNum(v);
+  return String(v);
+}
+function renderPass() {
+  const el = $('#g-pass'); if (!el) return;
+  const me = granitData && granitData.me;
+  const p = me && me.pass, ch = me && me.challenges;
+  if (!p) { el.innerHTML = ''; return; }
+  const pct = Math.round(100 * p.inLevel / p.perLevel);
+  const tiles = p.levels.map((lv) => {
+    const f = lv.free, pr = lv.prem;
+    const fCls = f.claimed ? 'done' : f.claimable ? 'can' : 'locked';
+    const pCls = pr.claimed ? 'done' : pr.claimable ? 'can' : pr.locked ? 'vip' : 'locked';
+    return `<div class="ptile ${lv.reached ? 'reached' : ''}">
+      <div class="plvl">${lv.level}</div>
+      <button class="prw ${fCls}" data-lvl="${lv.level}" data-track="free" ${f.claimable ? '' : 'disabled'} title="Gratis: ${esc(f.name)}">${passIcon(f.kind)}${f.claimed ? '<i class="pchk">✔</i>' : ''}</button>
+      <button class="prw prem ${pCls}" data-lvl="${lv.level}" data-track="prem" ${pr.claimable ? '' : 'disabled'} title="Premium: ${esc(pr.name)}${pr.locked ? ' (nur VIP)' : ''}">${pr.locked ? '🔒' : passIcon(pr.kind)}${pr.claimed ? '<i class="pchk">✔</i>' : ''}</button>
+    </div>`;
+  }).join('');
+  const chHtml = ch && ch.list ? ch.list.map((c) => {
+    const cpct = Math.round(100 * c.have / c.goal);
+    return `<div class="chal ${c.done ? 'done' : ''}">
+      <div class="chal-top"><b>${esc(c.name)}</b><span class="muted">+${fmtNum(c.coins)} 🪙 · ${fmtNum(c.xp)} XP</span></div>
+      <div class="gbar"><i style="width:${cpct}%"></i></div>
+      <div class="chal-bot"><small class="muted">${fmtGoalVal(c.metric, c.have)} / ${fmtGoalVal(c.metric, c.goal)}</small>
+      ${c.claimed ? '<span class="chal-ok">✔ abgeholt</span>' : c.done ? `<button class="btn primary sm" data-chal="${esc(c.id)}">Abholen</button>` : ''}</div>
+    </div>`;
+  }).join('') : '';
+  const resetDays = ch ? Math.max(1, Math.ceil(ch.resetIn / 86400000)) : 7;
+  el.innerHTML = `<h2>🎫 Season ${p.season} · Battle Pass</h2>
+    <div class="pass-head"><div><b>Stufe ${p.level}</b>${p.level >= p.maxLevel ? ' <span class="muted">(max)</span>' : ''}<span class="muted"> · ${fmtNum(p.xp)} XP</span></div>
+      ${p.vip ? '<span class="chip vip">VIP – Premium frei</span>' : '<span class="chip">Premium nur mit VIP</span>'}</div>
+    <div class="gbar big"><i style="width:${pct}%"></i></div>
+    <small class="muted">${p.level >= p.maxLevel ? 'Höchste Stufe erreicht' : `noch ${fmtNum(p.perLevel - p.inLevel)} XP bis Stufe ${p.level + 1}`} · XP fürs Spielen und die Tagesbelohnung</small>
+    <div class="ptrack">${tiles}</div>
+    <h3 class="pass-sub">Wochen-Challenges <span class="muted">· neu in ${resetDays} Tg.</span></h3>
+    <div class="chals">${chHtml || '<p class="muted">Keine aktiven Challenges.</p>'}</div>`;
+  el.querySelectorAll('.prw.can:not([disabled])').forEach((btn) => {
+    btn.onclick = () => guard(async () => {
+      const r = await api.granit('POST', '/api/pass/claim', { level: Number(btn.dataset.lvl), track: btn.dataset.track });
+      toast('Belohnung: ' + (r.text || 'abgeholt'));
+      ownCosmetics = null;
+      await loadGranit(true);
+    });
+  });
+  el.querySelectorAll('[data-chal]').forEach((btn) => {
+    btn.onclick = () => guard(async () => {
+      const r = await api.granit('POST', '/api/challenges/claim', { id: btn.dataset.chal });
+      toast(`Challenge geschafft! +${fmtNum(r.reward.coins)} Coins · ${fmtNum(r.reward.xp)} XP`);
+      await loadGranit(true);
+    });
+  });
+}
 function renderGranit() {
   if (!granitData) {
     $('#granit-coins').textContent = '–';
@@ -1434,6 +1490,8 @@ function renderGranit() {
     ownCosmetics = null;
     await loadGranit(true);
   });
+  // Season 2: Battle Pass + Wochen-Challenges
+  renderPass();
   // VIP
   const life = me.vip.lifetime;
   $('#g-vip').innerHTML = `<h2>★ VIP-Pass</h2><p class="muted">${esc(vipText)}</p>
