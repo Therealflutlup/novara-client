@@ -10,6 +10,13 @@ let overview = null;
 let versionList = [];
 
 const COLORS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#e07a3f', '#3fb8a8', '#d6c26b', '#6b7280'];
+// Eigene Minecraft-artige Item-Icons als Profilbild (Symbole in index.html)
+const PROFILE_ICONS = ['mc-grass', 'mc-diamond', 'mc-emerald', 'mc-gold', 'mc-chest', 'mc-tnt', 'mc-craft', 'mc-ruby'];
+function isItemIcon(ic) { return typeof ic === 'string' && ic.slice(0, 3) === 'mc-'; }
+function piconHtml(p, cls) {
+  if (isItemIcon(p.icon)) return `<div class="picon pic-item ${cls || ''}"><svg class="mcico"><use href="#${esc(p.icon)}"/></svg></div>`;
+  return `<div class="picon ${cls || ''}" style="background:${esc(p.color)};color:${inkFor(p.color)};font-family:var(--pixel)">${initial(p.name)}</div>`;
+}
 const ACCENTS = ['#e8833a', '#3ddc84', '#f5b041', '#4aa3df', '#e5484d', '#a879e6', '#ff7ab6', '#e8e6df'];
 const BACKGROUNDS = [['shot', 'Neuester Screenshot'], ['image', 'Eigenes Bild …'], ['plain', 'Schlicht'], ['auto', 'Pixel-Landschaft']];
 const LANDSCAPES = ['auto', 'day', 'sunset', 'night', 'nether'];
@@ -178,6 +185,7 @@ function showPage(name) {
   if (name === 'shots') renderShots();
   if (name === 'admin') renderAdmin();
   if (name === 'partners') loadPartners();
+  if (name === 'news') renderNewsPage();
 }
 $$('.nav').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
 
@@ -216,10 +224,17 @@ function renderHome() {
   const p = selectedProfile();
   $('#play-sub').textContent = `${loaderName(p)} ${p.version}${p.novara ? ' • Granit Client' : ''}`;
   const ic = $('#top-profile-icon');
-  ic.innerHTML = initial(p.name);
-  ic.style.background = p.color;
-  ic.style.color = inkFor(p.color);
-  ic.style.fontFamily = 'var(--pixel)';
+  if (isItemIcon(p.icon)) {
+    ic.innerHTML = `<svg class="mcico"><use href="#${esc(p.icon)}"/></svg>`;
+    ic.classList.add('pic-item');
+    ic.style.background = 'transparent'; ic.style.color = ''; ic.style.fontFamily = '';
+  } else {
+    ic.innerHTML = initial(p.name);
+    ic.classList.remove('pic-item');
+    ic.style.background = p.color;
+    ic.style.color = inkFor(p.color);
+    ic.style.fontFamily = 'var(--pixel)';
+  }
   $('#top-profile-name').textContent = p.name;
   $('#top-profile-menu').innerHTML = profileMenuHtml(p.id);
   bindProfileMenu($('#top-profile-menu'));
@@ -297,7 +312,7 @@ function renderProfiles() {
   $('#profile-grid').innerHTML = state.profiles.profiles.map((p) => `
     <div class="pcard ${p.id === sel ? 'selected' : ''}" data-id="${esc(p.id)}">
       <div class="ptop">
-        <div class="picon" style="background:${esc(p.color)};color:${inkFor(p.color)};font-family:var(--pixel)">${initial(p.name)}</div>
+        ${piconHtml(p)}
         <div><b>${esc(p.name)}</b><small>${p.lastPlayed ? 'Zuletzt gespielt ' + new Date(p.lastPlayed).toLocaleDateString('de-DE') : 'Noch nie gespielt'}</small></div>
       </div>
       <div class="meta">
@@ -307,6 +322,7 @@ function renderProfiles() {
       </div>
       <div class="pactions">
         <button class="btn ${p.id === sel ? '' : 'primary'}" data-act="select" ${p.id === sel ? 'disabled' : ''}>${p.id === sel ? 'Ausgewählt' : 'Auswählen'}</button>
+        <button class="btn icon" data-act="mods" title="Mods &amp; Shader für dieses Profil"><svg><use href="#i-mods"/></svg></button>
         <button class="btn" data-act="edit">Bearbeiten</button>
         <button class="btn icon" data-act="folder" title="Spielordner öffnen"><svg><use href="#i-folder"/></svg></button>
       </div>
@@ -315,6 +331,7 @@ function renderProfiles() {
     c.querySelector('[data-act=select]').onclick = async () => { state.profiles = await api.profiles.select(c.dataset.id); renderAll(); toast('Profil ausgewählt'); };
     c.querySelector('[data-act=edit]').onclick = () => openProfileEditor(state.profiles.profiles.find((p) => p.id === c.dataset.id));
     c.querySelector('[data-act=folder]').onclick = () => api.profiles.folder(c.dataset.id, '');
+    c.querySelector('[data-act=mods]').onclick = () => { modProfileId = c.dataset.id; showPage('mods'); renderMods(); };
   });
   stagger('#profile-grid .pcard');
 }
@@ -407,8 +424,16 @@ $('#pm-vsearch').addEventListener('input', () => { if ($('#pm-vsearch').value &&
 $('#pm-version').addEventListener('change', fillVersions);
 
 function renderSwatches() {
-  $('#pm-colors').innerHTML = COLORS.map((c) => `<button class="swatch ${c === editing.color ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
-  $$('#pm-colors .swatch').forEach((b) => (b.onclick = () => { editing.color = b.dataset.color; renderSwatches(); }));
+  $('#pm-colors').innerHTML = COLORS.map((c) => `<button class="swatch ${!editing.icon && c === editing.color ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
+  $$('#pm-colors .swatch').forEach((b) => (b.onclick = () => { editing.color = b.dataset.color; editing.icon = ''; renderSwatches(); }));
+  const picker = $('#pm-icons');
+  if (picker) {
+    const letter = initial(($('#pm-name') && $('#pm-name').value) || editing.name || 'P');
+    const none = `<button class="swatch ${!editing.icon ? 'active' : ''}" data-icon="" title="Buchstabe + Farbe" style="background:${esc(editing.color)};color:${inkFor(editing.color)};font-family:var(--pixel);font-size:15px">${letter}</button>`;
+    const items = PROFILE_ICONS.map((id) => `<button class="swatch ${editing.icon === id ? 'active' : ''}" data-icon="${id}" title="Item-Icon" style="background:rgba(255,255,255,.05)"><svg style="width:22px;height:22px"><use href="#${id}"/></svg></button>`).join('');
+    picker.innerHTML = none + items;
+    $$('#pm-icons [data-icon]').forEach((b) => (b.onclick = () => { editing.icon = b.dataset.icon; renderSwatches(); }));
+  }
 }
 
 function updateNovaraRow() {
@@ -1799,6 +1824,24 @@ async function loadOverview() {
       <b>${esc(n.title)}</b><p>${esc(n.text)}</p>
     </div>`).join('');
   if ($('#page-cosmetics').classList.contains('active')) quietCosmetics();
+  if ($('#page-news') && $('#page-news').classList.contains('active')) renderNewsPage();
+}
+
+// Eigene News-Seite: alle (nicht gelöschten) Neuigkeiten
+async function renderNewsPage() {
+  const box = $('#news-all');
+  if (!box) return;
+  if (!box.children.length) box.innerHTML = '<p class="muted">Lädt …</p>';
+  if (!overview) await loadOverview().catch(() => {});
+  const list = (overview && Array.isArray(overview.news)) ? overview.news : [];
+  if (!list.length) { box.innerHTML = '<div class="empty">Noch keine Neuigkeiten.</div>'; return; }
+  box.innerHTML = list.map((n) => `
+    <article class="ncard news-item">
+      ${n.image ? `<div class="nimg" style="background-image:url('${esc(n.image)}')"></div>` : ''}
+      ${n.date ? `<time>${esc(new Date(n.date).toLocaleDateString('de-DE'))}</time>` : ''}
+      <b>${esc(n.title)}</b><p>${esc(n.text)}</p>
+    </article>`).join('');
+  stagger('#news-all .ncard');
 }
 
 // ---------------- 3D-Skin ----------------

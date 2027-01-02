@@ -1239,3 +1239,238 @@ body {
 .chal-bot { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
 .chal-ok { color:var(--accent,#3ddc84); font-size:12px; font-weight:700; }
 .btn.sm { padding:6px 12px; font-size:12.5px; }
+
+/* =====================================================================
+   LIQUID GLASS v3 – Apple-artiges Flüssig-Glas (nur Optik + Extras)
+   Basis/Palette bleibt erhalten; mehr Transluzenz, Spiegelglanz, Tiefe.
+   Struktur und Klassennamen unverändert – überschreibt per Reihenfolge.
+   ===================================================================== */
+:root{
+  --lg-tint:   rgba(22,24,30,.52);
+  --lg-tint-2: rgba(30,33,41,.60);
+  --lg-rim:    rgba(255,255,255,.22);   /* heller Lichtrand oben */
+  --lg-rim-2:  rgba(255,255,255,.10);
+  --lg-edge:   rgba(255,255,255,.14);   /* Glaskante */
+  --lg-blur:   26px;
+  --lg-shadow: 0 16px 40px rgba(0,0,0,.46), 0 2px 8px rgba(0,0,0,.30);
+  --r: 14px; --r-sm: 10px; --r-lg: 20px;
+}
+
+/* Lebendige Tiefe HINTER dem Glas – liegt im Content, damit backdrop-filter sie verschwimmt */
+.content::before{
+  content:""; position:absolute; inset:-12%; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(42% 42% at 16% 10%, rgba(70,227,138,.20), transparent 70%),
+    radial-gradient(40% 44% at 86% 6%,  rgba(255,194,74,.15), transparent 70%),
+    radial-gradient(46% 46% at 78% 94%, rgba(61,220,132,.14), transparent 72%),
+    radial-gradient(42% 42% at 6% 90%,  rgba(120,150,255,.12), transparent 72%);
+  filter: blur(10px) saturate(125%);
+  animation: lgDrift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes lgDrift{
+  0%{   transform: translate3d(0,0,0) scale(1); }
+  50%{  transform: translate3d(2.4%,-1.8%,0) scale(1.06); }
+  100%{ transform: translate3d(-2%,1.8%,0) scale(1.04); }
+}
+.content > .page{ position: relative; z-index: 1; }
+
+/* Glasflächen: Milchglas mit Spiegel-Lichtrand und weicher Tiefe */
+.panel, .card, .gcard, .menu, .modal-box, .toast{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.02) 42%, rgba(255,255,255,0)),
+    var(--lg-tint) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-rim), inset 0 0 0 1px var(--lg-rim-2) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(165%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(165%);
+}
+.modal{ -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+
+/* Seitenleiste / Titelleiste / Launchbar als Glas-Docks */
+.sidebar{
+  background: rgba(12,13,17,.50);
+  border-right: 1px solid var(--lg-edge);
+  box-shadow: inset -1px 0 0 var(--lg-rim-2);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+.titlebar{
+  background: rgba(8,9,11,.55);
+  border-bottom: 1px solid var(--lg-edge);
+  box-shadow: inset 0 1px 0 var(--lg-rim-2);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+.launchbar{
+  background: rgba(10,11,13,.48) !important;
+  border-top: 1px solid var(--lg-edge);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 -12px 30px rgba(0,0,0,.30);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+}
+
+/* Eingaben, Konto, Profil-Umschalter */
+.account, .field, .profile-pick{
+  background: rgba(255,255,255,.045) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: inset 0 1px 0 var(--lg-rim-2);
+}
+.account:hover, .profile-pick:hover{ border-color: rgba(255,255,255,.22) !important; background: rgba(255,255,255,.07) !important; }
+.field:focus{ border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(70,227,138,.18); }
+
+/* Navigation: flüssige Pille mit Glow + sanftem Spiegelglanz */
+.nav{ border-radius: var(--r-sm); }
+.nav:hover{ background: rgba(255,255,255,.06); }
+.nav.active{
+  background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+  color:#fff;
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 0 0 1px rgba(70,227,138,.20), 0 6px 18px rgba(0,0,0,.25);
+}
+.nav.active::before{ box-shadow: 0 0 14px rgba(70,227,138,.8); }
+
+/* Buttons: glasige Pillen mit konvexem Lichtrand (kein 3D-Bevel) */
+.btn{
+  background: rgba(255,255,255,.06) !important;
+  border: 1px solid var(--lg-edge) !important;
+  box-shadow: inset 0 1px 0 var(--lg-rim-2) !important;
+}
+.btn:hover:not(:disabled){ background: rgba(255,255,255,.11) !important; border-color: rgba(255,255,255,.22) !important; }
+.btn.primary{
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff 8%), var(--accent)) !important;
+  border-color: transparent !important; color: var(--accent-ink) !important;
+  box-shadow: 0 8px 22px rgba(70,227,138,.32), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -8px 16px rgba(0,0,0,.14) !important;
+}
+.btn.primary:hover:not(:disabled){ filter: brightness(1.05); }
+.btn.danger{ background: rgba(229,72,77,.14) !important; border-color: rgba(229,72,77,.42) !important; color:#ff9a9d !important; box-shadow:none !important; }
+.icon-btn{ background: rgba(255,255,255,.07); box-shadow: inset 0 1px 0 var(--lg-rim-2); }
+
+/* Play-Button: großes, flüssiges Glas-Pillow mit grünem Glow */
+.play{
+  border-radius: var(--r);
+  box-shadow: 0 12px 30px rgba(70,227,138,.34), inset 0 2px 0 rgba(255,255,255,.5), inset 0 -10px 18px rgba(0,0,0,.20) !important;
+  letter-spacing: 1.5px;
+}
+.play:active:not(:disabled){ transform: translateY(1px); box-shadow: 0 7px 18px rgba(70,227,138,.28), inset 0 1px 0 rgba(255,255,255,.35) !important; }
+.play.running{ box-shadow: 0 12px 30px rgba(239,81,89,.34), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -10px 18px rgba(0,0,0,.20) !important; }
+
+/* abgerundete, glasige Scrollbalken */
+::-webkit-scrollbar-thumb{ background: rgba(255,255,255,.16); border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover{ background: rgba(255,255,255,.26); background-clip: padding-box; }
+
+/* Cursor-Licht: Spiegelglanz, der dem Zeiger folgt (Liquid-Glass-Signatur) */
+.lq-light{
+  position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  background: radial-gradient(220px 220px at var(--lx,50%) var(--ly,40%),
+    rgba(255,255,255,.10), rgba(255,255,255,.035) 42%, transparent 64%);
+  mix-blend-mode: soft-light; opacity:.75;
+}
+
+/* Schnellsuche (Strg/⌘ + K) – Glas-Befehlspalette */
+.cmdk-ov{
+  position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-start;
+  padding-top: 14vh; background: rgba(6,7,10,.42); opacity: 0; transition: opacity .16s;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.cmdk-ov.open{ opacity: 1; }
+.cmdk-ov:not(.open){ pointer-events: none; }
+.cmdk{
+  width: min(560px, 92vw); background: var(--lg-tint-2); border: 1px solid var(--lg-edge);
+  border-radius: 16px; overflow: hidden; transform: translateY(-8px) scale(.985);
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-rim); transition: transform .18s cubic-bezier(.2,.9,.3,1.25);
+  -webkit-backdrop-filter: blur(30px) saturate(175%); backdrop-filter: blur(30px) saturate(175%);
+}
+.cmdk-ov.open .cmdk{ transform: none; }
+.cmdk-in{ display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--lg-edge); }
+.cmdk-in svg{ width: 18px; height: 18px; color: var(--muted); }
+.cmdk-in input{ flex: 1; background: none; border: 0; outline: 0; font-size: 16px; color: var(--text); }
+.cmdk-list{ max-height: min(52vh, 420px); overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.cmdk-item{ display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--text); cursor: pointer; }
+.cmdk-item svg{ width: 18px; height: 18px; color: var(--muted); }
+.cmdk-item span{ flex: 1; min-width: 0; }
+.cmdk-item small{ color: var(--dim); font-size: 11px; }
+.cmdk-item.active, .cmdk-item:hover{ background: rgba(255,255,255,.09); }
+.cmdk-item.active svg{ color: var(--accent); }
+.cmdk-empty{ padding: 18px; text-align: center; color: var(--muted); }
+.cmdk-foot{ display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--lg-edge); font-size: 11px; color: var(--dim); }
+.cmdk-foot kbd{ background: rgba(255,255,255,.09); border-radius: 5px; padding: 1px 6px; font-family: inherit; font-size: 11px; }
+
+@media (prefers-reduced-motion: reduce){
+  .content::before{ animation: none !important; }
+  .lq-light{ display: none; }
+}
+
+/* =====================================================================
+   FEINSCHLIFF v4 – weniger „generisch/KI", mehr Granit-Charakter
+   + Minecraft-Item-Icons als Profilbild
+   ===================================================================== */
+
+/* Item-Icon als Profilbild (3D-Item schwebt mit Schlagschatten) */
+.pic-item{ background: transparent !important; box-shadow: none !important; display: grid; place-items: center; }
+.pic-item .mcico{ width: 80%; height: 80%; image-rendering: auto;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)); transition: transform .18s cubic-bezier(.2,.8,.2,1.3); }
+.pcard:hover .pic-item .mcico{ transform: translateY(-2px) rotate(-3deg) scale(1.06); }
+.pp-icon.pic-item .mcico{ width: 30px; height: 30px; }
+#pm-icons .swatch{ width: 38px; height: 38px; }
+#pm-icons .swatch svg{ filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+
+/* feine Körnung killt den zu glatten „AI-Gradient"-Look */
+.content::after{
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none; opacity:.55;
+  background-image: radial-gradient(rgba(255,255,255,.02) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+/* Überschriften: klar und kantig statt Verlaufstext (typisches KI-Merkmal), mit Akzent-Tick */
+h1{
+  background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
+  color: var(--text) !important; position: relative; padding-left: 15px;
+}
+h1::before{
+  content:""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 4px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--accent), var(--accent2)); box-shadow: 0 0 12px rgba(70,227,138,.55);
+}
+
+/* Aurora fokussierter (weniger Regenbogen → klare Granit-Tiefe) */
+.content::before{
+  background:
+    radial-gradient(48% 46% at 14% 8%, rgba(70,227,138,.17), transparent 70%),
+    radial-gradient(42% 44% at 90% 4%, rgba(255,194,74,.09), transparent 72%),
+    radial-gradient(52% 50% at 84% 98%, rgba(70,227,138,.10), transparent 74%);
+}
+
+/* Sidebar solider, Karten mit klarerer Kante und weniger uniformem Blur */
+.sidebar{ background: rgba(11,12,15,.72) !important; }
+.card, .panel, .gcard{ -webkit-backdrop-filter: blur(16px) saturate(142%); backdrop-filter: blur(16px) saturate(142%); }
+.card, .panel{ border-color: rgba(255,255,255,.11) !important; }
+
+/* Grünen Glow etwas zurücknehmen, damit es edler statt „glossy-AI" wirkt */
+.btn.primary{ box-shadow: 0 6px 16px rgba(70,227,138,.24), inset 0 1px 0 rgba(255,255,255,.4) !important; }
+.play{ box-shadow: 0 10px 26px rgba(70,227,138,.28), inset 0 2px 0 rgba(255,255,255,.45), inset 0 -10px 18px rgba(0,0,0,.2) !important; }
+
+/* ---- Eigene News-Seite ---- */
+.news-page{ display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.news-page > p, .news-page > .empty{ grid-column: 1 / -1; }
+.news-page .ncard{
+  background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r); padding: 14px;
+  box-shadow: var(--shadow-g), inset 0 1px 0 var(--glass-soft);
+  -webkit-backdrop-filter: blur(16px) saturate(142%); backdrop-filter: blur(16px) saturate(142%);
+}
+.news-page .ncard .nimg{ height: 150px; border-radius: 8px; margin-bottom: 10px; }
+.news-page .ncard b{ font-size: 16px; }
+.news-page .ncard p{ margin-top: 4px; }
+
+/* ---- Home-Panels kompakter (fraßen vorher zu viel Platz) ---- */
+.home{ grid-template-columns: 1fr 320px; }
+.home-right{ gap: 10px; padding: 14px 14px 14px 0; }
+.home-right .card, .home-right .panel{ padding: 11px 12px; border-radius: 12px; }
+.home-right h2{ font-size: 14.5px; margin-bottom: 6px; }
+.home-right .panel-head b{ font-size: 12.5px; }
+.home-right .ncard .nimg{ height: 78px; }
+.home-right .ncard b{ font-size: 13.5px; }
+.home-right .ncard p{ font-size: 12px; }
+.home-right .field{ padding: 7px 10px; }
+.home-right .btn{ padding: 7px 11px; font-size: 12.5px; }
+.home-right .lob-card h2{ font-size: 14px; }
+.home-tabs{ padding: 3px; }
+.htab{ padding: 6px 8px; font-size: 13px; }

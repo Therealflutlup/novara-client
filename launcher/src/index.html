@@ -48,6 +48,40 @@
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v2h3v4h-1v2h-2v1h-2v2h-2v3h3v2H7v-2h3v-3H8v-2H6v-1H4V9H3V5h3zm0 4H5v2h1zm12 0v2h1V7z" fill="currentColor"/></symbol>
     <symbol id="i-server" viewBox="0 0 24 24"><path d="M3 3h18v7H3zm2 2v3h14V5zm1 1h2v1H6zM3 14h18v7H3zm2 2v3h14v-3zm1 1h2v1H6z" fill="currentColor"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 2h6v2h5v3H4V4h5zM5 8h14v14H5z" fill="currentColor"/></symbol>
+    <!-- Eigene Minecraft-artige Item-Icons (selbst gezeichnet, keine Mojang-Texturen) -->
+    <symbol id="mc-grass" viewBox="0 0 32 32">
+      <path d="M3 9.5 16 16.5 16 30.5 3 23.5Z" fill="#6b4e30"/><path d="M29 9.5 16 16.5 16 30.5 29 23.5Z" fill="#533c24"/>
+      <path d="M3 9.5 16 16.5 16 19.8 3 12.8Z" fill="#79b341"/><path d="M29 9.5 16 16.5 16 19.8 29 12.8Z" fill="#669a36"/>
+      <path d="M16 2.5 29 9.5 16 16.5 3 9.5Z" fill="#8cc850"/><path d="M16 2.5 22 6 16 9.5 10 6Z" fill="#a6db6e"/>
+    </symbol>
+    <symbol id="mc-chest" viewBox="0 0 32 32">
+      <path d="M3 9.5 16 16.5 16 30.5 3 23.5Z" fill="#8a5a2b"/><path d="M29 9.5 16 16.5 16 30.5 29 23.5Z" fill="#6b4420"/>
+      <path d="M16 2.5 29 9.5 16 16.5 3 9.5Z" fill="#a06a34"/>
+      <path d="M13.2 17.6 16 16 18.8 17.6 18.8 21 16 22.6 13.2 21Z" fill="#f0c657"/><path d="M15.2 19 16.8 19 16.8 20.6 15.2 20.6Z" fill="#6b4420"/>
+    </symbol>
+    <symbol id="mc-tnt" viewBox="0 0 32 32">
+      <path d="M3 9.5 16 16.5 16 30.5 3 23.5Z" fill="#c23a2e"/><path d="M29 9.5 16 16.5 16 30.5 29 23.5Z" fill="#9c2c22"/>
+      <path d="M16 2.5 29 9.5 16 16.5 3 9.5Z" fill="#d94b3c"/>
+      <path d="M3 15 16 22 16 25.6 3 18.6Z" fill="#efe9de"/><path d="M29 15 16 22 16 25.6 29 18.6Z" fill="#d6cfc2"/>
+    </symbol>
+    <symbol id="mc-gold" viewBox="0 0 32 32">
+      <path d="M3 9.5 16 16.5 16 30.5 3 23.5Z" fill="#e0a92e"/><path d="M29 9.5 16 16.5 16 30.5 29 23.5Z" fill="#c2901f"/>
+      <path d="M16 2.5 29 9.5 16 16.5 3 9.5Z" fill="#f4cf5a"/><path d="M16 2.5 22 6 16 9.5 10 6Z" fill="#ffe896"/>
+    </symbol>
+    <symbol id="mc-craft" viewBox="0 0 32 32">
+      <path d="M3 9.5 16 16.5 16 30.5 3 23.5Z" fill="#7b5230"/><path d="M29 9.5 16 16.5 16 30.5 29 23.5Z" fill="#603e23"/>
+      <path d="M16 2.5 29 9.5 16 16.5 3 9.5Z" fill="#9a6b3c"/>
+      <path d="M9.5 6 22.5 13M22.5 6 9.5 13" stroke="#5f4026" stroke-width=".8" fill="none"/>
+    </symbol>
+    <symbol id="mc-diamond" viewBox="0 0 32 32">
+      <path d="M16 4 26 13 16 28 6 13Z" fill="#53e0e6"/><path d="M16 4 6 13 16 28Z" fill="#32c2c8"/><path d="M16 4 22 11 16 14 10 11Z" fill="#9af4f7"/>
+    </symbol>
+    <symbol id="mc-emerald" viewBox="0 0 32 32">
+      <path d="M16 4 26 13 16 28 6 13Z" fill="#3ddc84"/><path d="M16 4 6 13 16 28Z" fill="#23b366"/><path d="M16 4 22 11 16 14 10 11Z" fill="#8ff0b6"/>
+    </symbol>
+    <symbol id="mc-ruby" viewBox="0 0 32 32">
+      <path d="M16 4 26 13 16 28 6 13Z" fill="#ef5159"/><path d="M16 4 6 13 16 28Z" fill="#c5353d"/><path d="M16 4 22 11 16 14 10 11Z" fill="#ff9aa0"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -109,6 +143,7 @@
         <button class="nav-label nav-toggle"><span>Mehr</span><span class="nav-dot hidden"></span><svg class="chev"><use href="#i-down"/></svg></button>
         <div class="nav-group">
           <button class="nav hidden" data-page="ext" id="nav-ext"><svg><use href="#i-ext"/></svg>Erweiterungen</button>
+          <button class="nav" data-page="news"><svg><use href="#i-news"/></svg>News</button>
           <button class="nav" data-page="support"><svg><use href="#i-ticket"/></svg>Support <span class="nav-badge hidden" id="support-badge"></span></button>
           <button class="nav hidden" data-page="admin" id="nav-admin"><svg><use href="#i-team"/></svg>Team</button>
           <button class="nav" data-page="settings"><svg><use href="#i-settings"/></svg>Einstellungen</button>
@@ -778,6 +813,12 @@
         </div>
       </section>
 
+      <!-- NEWS -->
+      <section class="page pad" id="page-news">
+        <div class="page-head"><div><h1>News</h1><p class="muted">Alle Neuigkeiten rund um Granit – neueste zuerst.</p></div></div>
+        <div id="news-all" class="news-page"></div>
+      </section>
+
       <!-- EINSTELLUNGEN -->
       <section class="page pad" id="page-settings">
         <div class="page-head"><div><h1>Einstellungen</h1></div></div>
@@ -850,6 +891,8 @@
     <label class="lbl">Name <input type="text" id="pm-name" class="field" maxlength="32"></label>
     <label class="lbl">Farbe</label>
     <div class="swatches" id="pm-colors"></div>
+    <label class="lbl">Profilbild</label>
+    <div class="swatches" id="pm-icons"></div>
     <div class="two">
       <label class="lbl">Minecraft-Version
         <div class="vpick">
@@ -980,5 +1023,6 @@
 <script src="cosm3d.js"></script>
 <script src="landscape.js"></script>
 <script src="renderer.js"></script>
+<script src="liquid.js"></script>
 </body>
 </html>
