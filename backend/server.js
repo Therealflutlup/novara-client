@@ -15,6 +15,8 @@ const SESSION_SERVER = process.env.SESSION_SERVER || 'https://sessionserver.moja
 const ONLINE_WINDOW_MS = 3 * 60 * 1000; // wer sich 3 Minuten nicht meldet, gilt als offline
 
 // Katalog – die IDs muessen mit der Mod (CosmeticRegistry.java) uebereinstimmen.
+// TEST: Season 2 vorerst nur fuer diese UUID(s) sichtbar. Fuer den Launch auf undefined setzen (= fuer alle).
+const S2_TEST_OWNER = ["ee5b0c1e121e465c8f3d63d20fe99e1d"];
 const CATALOG = {
   hats: [
     { id: 'crown', name: 'Krone' }, { id: 'tophat', name: 'Zylinder' }, { id: 'halo', name: 'Heiligenschein' },
@@ -25,6 +27,7 @@ const CATALOG = {
     { id: 'pirate', name: 'Piratenhut' }, { id: 'beanie', name: 'Wollmütze' }, { id: 'unicorn', name: 'Einhorn' },
     { id: 'headband', name: 'Ninja-Stirnband' }, { id: 'frog', name: 'Froschhut' }, { id: 'astronaut', name: 'Astronautenhelm' },
     { id: 'cowboy', name: 'Cowboyhut' }, { id: 'mushroom', name: 'Pilzhut' }, { id: 'propeller', name: 'Propellermütze' }, { id: 'witch', name: 'Hexenhut' }, { id: 'graduation', name: 'Doktorhut' }, { id: 'reindeer', name: 'Rentiergeweih' }, { id: 'dino', name: 'Dino-Kamm' }, { id: 'sombrero', name: 'Sombrero' }, { id: 'samurai', name: 'Samurai-Helm' },
+    { id: 'starcrown', name: 'Sternenkrone', owners: S2_TEST_OWNER }, // Season 2 – Himmelslichter
   ],
   wings: [
     { id: 'angel', name: 'Engelsflügel' }, { id: 'dragon', name: 'Drachenflügel' },
@@ -33,6 +36,7 @@ const CATALOG = {
     { id: 'ice', name: 'Eisflügel' }, { id: 'mech', name: 'Mech-Flügel' }, { id: 'neonshadow', name: 'Neon-Schatten-Flügel' },
     { id: 'crystal', name: 'Kristallflügel' }, { id: 'golden', name: 'Goldflügel' }, { id: 'sakura', name: 'Kirschblütenflügel' }, { id: 'toxic', name: 'Giftflügel' },
     { id: 'emerald', name: 'Smaragdflügel' }, { id: 'rainbow', name: 'Regenbogenflügel' }, { id: 'void', name: 'Leerenflügel' }, { id: 'lava', name: 'Lavaflügel' }, { id: 'leaf', name: 'Blätterflügel' }, { id: 'starlight', name: 'Sternenflügel' },
+    { id: 'konstellation', name: 'Konstellationsflügel', owners: S2_TEST_OWNER }, // Season 2 – Himmelslichter
   ],
   pets: [
     { id: 'dog', name: 'Hund' }, { id: 'cat', name: 'Katze' }, { id: 'fox', name: 'Fuchs' }, { id: 'parrot', name: 'Papagei' },
@@ -44,6 +48,7 @@ const CATALOG = {
     { id: 'snowgolem', name: 'Schneemann' }, { id: 'bat', name: 'Fledermaus' }, { id: 'vex', name: 'Plagegeist' },
     // Exklusiv: nur die eingetragenen Spieler (UUID) sehen und waehlen es
     { id: 'minigolem', name: 'Mini-Golem', owners: ['ee5b0c1e121e465c8f3d63d20fe99e1d'] }, // StarCometX2
+    { id: 'firefly', name: 'Glühwürmchen', owners: S2_TEST_OWNER }, // Season 2 – Himmelslichter
   ],
   auras: [
     { id: 'hearts', name: 'Herzen' }, { id: 'notes', name: 'Noten' }, { id: 'flames', name: 'Flammen' },
@@ -53,6 +58,7 @@ const CATALOG = {
     { id: 'happy', name: 'Glück' }, { id: 'sculk', name: 'Sculk' },
     { id: 'nautilus', name: 'Meeresleuchten' }, { id: 'crits', name: 'Volltreffer' }, { id: 'spores', name: 'Sporen' }, { id: 'ash', name: 'Asche' }, { id: 'wax', name: 'Bienenwachs' },
     { id: 'fireworks', name: 'Feuerwerk' }, { id: 'ink', name: 'Tinte' }, { id: 'glowink', name: 'Leuchttinte' }, { id: 'reverse', name: 'Rückportal' }, { id: 'tears', name: 'Weinende Tränen' }, { id: 'dolphin', name: 'Delfin' }, { id: 'trial', name: 'Prüfungsfeuer' }, { id: 'mist', name: 'Nebel' },
+    { id: 'aurora', name: 'Nordlicht', owners: S2_TEST_OWNER }, { id: 'prism', name: 'Prisma', owners: S2_TEST_OWNER }, { id: 'meteor', name: 'Meteorschauer', owners: S2_TEST_OWNER }, // Season 2 – Himmelslichter
   ],
   trails: [
     { id: 'flame', name: 'Feuerspur' }, { id: 'soul', name: 'Seelenspur' }, { id: 'snow', name: 'Schneespur' },
@@ -61,6 +67,7 @@ const CATALOG = {
     { id: 'bubbles', name: 'Blubberspur' },
     { id: 'honey', name: 'Honigspur' }, { id: 'crit', name: 'Kampfspur' }, { id: 'leaf', name: 'Grünspur' },
     { id: 'fireworks', name: 'Feuerwerkspur' }, { id: 'ink', name: 'Tintenspur' }, { id: 'smallflame', name: 'Kerzenspur' }, { id: 'copper', name: 'Kupferspur' }, { id: 'mycel', name: 'Pilzspur' }, { id: 'tears', name: 'Tränenspur' }, { id: 'glowink', name: 'Leuchtspur' },
+    { id: 'stardust', name: 'Sternenstaub', owners: S2_TEST_OWNER }, { id: 'shootingstar', name: 'Sternschnuppe', owners: S2_TEST_OWNER }, // Season 2 – Himmelslichter
   ],
 };
 const SLOTS = { cape: null, hat: 'hats', wings: 'wings', pet: 'pets', aura: 'auras', trail: 'trails' };
@@ -320,6 +327,7 @@ const CAPE_NAMES = {
   regenbogen: 'Regenbogen', galaxie: 'Galaxie', feuer: 'Feuer', kirschbluete: 'Kirschblüte', blitz: 'Blitz', eis: 'Eis',
   tarnmuster: 'Tarnmuster', sternennacht: 'Sternennacht', weihnachten: 'Weihnachten', schachbrett: 'Schachbrett',
   schneefall: 'Schneefall', aurora: 'Polarlicht', lava: 'Lava', matrix: 'Matrix', puls: 'Puls', vip: 'VIP', neonschatten: 'Neon-Schatten', granitadmin: 'Granit Team', cyber: 'Cyber', sakura: 'Sakura', drachenschuppen: 'Drachenschuppen', ozeanwelle: 'Ozeanwelle', pixelherz: 'Pixelherz', granitblock: 'Granit-Block', plasma: 'Plasma', herbst: 'Herbstlaub', diamant: 'Diamanterz', tiger: 'Tiger', tiefsee: 'Tiefsee', feuerwerk: 'Feuerwerk', zuckerstange: 'Zuckerstange', lebkuchen: 'Lebkuchen', glitch: 'Glitch', honig: 'Honigwabe',
+  sternbild: 'Sternbild', // Season 2 – Himmelslichter
 };
 
 function listCapes() {
