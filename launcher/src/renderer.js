@@ -322,7 +322,7 @@ function renderProfiles() {
       </div>
       <div class="pactions">
         <button class="btn ${p.id === sel ? '' : 'primary'}" data-act="select" ${p.id === sel ? 'disabled' : ''}>${p.id === sel ? 'Ausgewählt' : 'Auswählen'}</button>
-        <button class="btn icon" data-act="mods" title="Mods &amp; Shader für dieses Profil"><svg><use href="#i-mods"/></svg></button>
+        <button class="btn" data-act="mods" title="Mods &amp; Shader für dieses Profil"><svg><use href="#i-mods"/></svg>Mods</button>
         <button class="btn" data-act="edit">Bearbeiten</button>
         <button class="btn icon" data-act="folder" title="Spielordner öffnen"><svg><use href="#i-folder"/></svg></button>
       </div>
@@ -1157,6 +1157,12 @@ const RARITY = {
   legendary: { name: 'Legendär', color: '#ffb02e' }, limited: { name: 'Limitiert', color: '#ff5470' },
   team: { name: 'Team', color: '#2dd4bf' }, vip: { name: 'VIP', color: '#ffd23f' },
 };
+// Kurzer Infotext je Kategorie für die Shop-Karten
+const CATDESC = {
+  capes: 'Umhang auf deinem Rücken', auras: 'Leuchtender Effekt rund um dich', trails: 'Spur, die dir beim Laufen folgt',
+  hats: 'Schmuck auf deinem Kopf', wings: 'Flügel auf deinem Rücken', pets: 'Begleiter an deiner Seite',
+  icons: 'Logo neben deinem Namen', emotes: 'Geste für das Emote-Rad',
+};
 const BOX_ICON = { common: '📦', rare: '🧰', legendary: '💎' };
 function shopPrice(price, base) {
   if (!price && price !== 0) return '';
@@ -1213,10 +1219,12 @@ function renderShop() {
     const rar = RARITY[it.rarity] || RARITY.common;
     const act = it.owned ? '<span class="owned">Gehört dir</span>'
       : `<button class="btn primary" data-buy="${esc(it.category)}|${esc(it.id)}" ${d.coins < it.price ? 'disabled' : ''}>${shopPrice(it.price, it.basePrice)}</button>`;
-    return `<div class="feat-card ${it.owned ? 'is-owned' : ''}" style="--rar:${rar.color}">
-      <span class="rar-badge" style="background:${rar.color}">${esc(rar.name)}</span>
-      <div class="feat-pic">${shopPic(it.category, it.id, it.glyph)}</div>
-      <b>${esc(it.name)}</b><small class="muted">${esc(CATN[it.category] || it.category)}</small>${act}</div>`;
+    return `<div class="feat-card ${it.owned ? 'is-owned' : ''}">
+      <div class="fc-viz">${shopPic(it.category, it.id, it.glyph)}</div>
+      <b>${esc(it.name)}</b>
+      <small class="fc-info">${esc(CATDESC[it.category] || CATN[it.category] || it.category)}</small>
+      <div class="fc-meta"><span class="fc-chip">${esc(CATN[it.category] || it.category)}</span><span class="fc-chip" style="color:${rar.color};border-color:${rar.color}66">${esc(rar.name)}</span></div>
+      ${act}</div>`;
   }).join('') || '<p class="muted">Heute ist alles ausverkauft – morgen gibt es Neues.</p>';
   $$('#feat-grid canvas[data-cape]').forEach(drawCapePreview);
   $$('#feat-grid [data-buy]').forEach((b) => {
